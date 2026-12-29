@@ -1,11 +1,11 @@
 {
   "name": "goalie-vr",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "license": "MIT",
   "author": "Ingmar Ross",
   "type": "module",
-  "description": "Ice hockey goalie trainer for Meta Quest, runs in the headset browser (WebXR)",
+  "description": "I Gooli! Ice hockey goalie trainer for Meta Quest, runs in the headset browser (WebXR)",
   "scripts": {
     "start": "node serve.mjs",
     "quest": "node tools/quest.mjs open",

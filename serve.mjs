@@ -20,4 +20,4 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'last-modified': await changed() });
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404); res.end('Not found'); }
-}).listen(8137, '127.0.0.1', () => console.log('Goalie trainer: http://localhost:8137'));
+}).listen(8137, '127.0.0.1', () => console.log('I Gooli!: http://localhost:8137'));

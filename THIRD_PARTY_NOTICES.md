@@ -1,6 +1,6 @@
 # Third-party notices
 
-Goalie trainer's own code (everything outside `vendor/`) is under the [MIT License](LICENSE).
+I Gooli!'s own code (everything outside `vendor/`) is under the [MIT License](LICENSE).
 The only third-party code in this repository is three.js, in `vendor/`. The only third-party 3D model is
 the shooters' head and neck, and the skeleton's proportions, in `assets/player.bin` and `assets/player.json`
 (below). The shooters' clothes, skates and helmet, their movement, the goalie's gear, the rink and the
@@ -25,9 +25,9 @@ CC0 asks for no credit; it is given with thanks.
 The shooters' jersey is drawn in code in the colours of the Finnish hockey club Kiekko-Vantaa. It uses no club
 logo, sponsor logo or photo. This project is not connected to or endorsed by the club.
 
-## Software Goalie trainer runs with (not included)
+## Software I Gooli! runs with (not included)
 
-| Software | License | How Goalie trainer uses it |
+| Software | License | How I Gooli! uses it |
 |---|---|---|
 | [Node.js](https://nodejs.org) | MIT | Installed separately by the user. Runs the small local web server (`serve.mjs`) and the tests. |
 | [FFmpeg](https://ffmpeg.org) | LGPL-2.1 or later | Installed separately, only for rebuilding the shooter model with `tools/bake-player.mjs`. |
@@ -43,4 +43,4 @@ or redistributed.
 
 "Meta", "Meta Quest", "Meta Horizon" and "Oculus" are trademarks of Meta Platforms, Inc. or its affiliates.
 Other names may be trademarks of their respective owners. They are used here only to describe
-compatibility. Goalie trainer is not affiliated with, endorsed by or sponsored by any of them.
+compatibility. I Gooli! is not affiliated with, endorsed by or sponsored by any of them.

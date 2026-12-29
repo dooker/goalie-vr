@@ -31,12 +31,14 @@ export function buildMenu(scene) {
   }
   function menu(g, s) {
     if (s.update) { button('update', 50, 24, 924, 80, false, YEL); text(g, `${s.update} is ready: press to get it`, 512, 65, 42, NAVY, 'center'); }
-    else { text(g, 'Choose a drill', 50, 66, 50); if (s.version) text(g, s.version, 974, 66, 26, '#dbe8f0', 'right', 400); }
-    DRILLS.forEach((d, i) => {
-      const y = 110 + i * 65; button('drill:' + d.id, 50, y, 924, 58, s.drill === d.id);
-      text(g, d.name, 80, y + 30, 35); text(g, d.note, 370, y + 30, 28, '#dbe8f0', 'left', 400);
-      const best = s.best[bestKey({ ...s, drill: d.id })]; if (best != null) text(g, best + '%', 945, y + 30, 30, YEL, 'right');
+    else { text(g, 'I Gooli!', 50, 66, 56); if (s.version) text(g, s.version, 974, 66, 26, '#dbe8f0', 'right', 400); }
+    DRILLS.forEach((d, i) => { // three columns; the note of the chosen one, or the one you point at, is below
+      const x = 50 + i % 3 * 312, y = 106 + Math.floor(i / 3) * 67, best = s.best[bestKey({ ...s, drill: d.id })]; button('drill:' + d.id, x, y, 300, 60, s.drill === d.id);
+      text(g, d.name, x + 16, y + 32, 30); const room = best == null ? 270 : 206, wide = g.measureText(d.name).width; // long names shrink to fit
+      if (wide > room) { button('drill:' + d.id, x, y, 300, 60, s.drill === d.id); buttons.pop(); text(g, d.name, x + 16, y + 32, 30 * room / wide); }
+      if (best != null) text(g, best + '%', x + 288, y + 32, 26, YEL, 'right');
     });
+    text(g, DRILLS.find(d => hover === 'drill:' + d.id)?.note ?? DRILLS.find(d => d.id === s.drill).note, 512, 471, 32, '#dbe8f0', 'center', 400);
     text(g, 'Shooters', 50, 538, 32, '#dbe8f0', 'left', 400);
     LEVELS.forEach((l, i) => { button('level:' + i, 220 + i * 256, 505, 242, 66, s.level === i); text(g, l.name, 341 + i * 256, 539, 36, '#fff', 'center'); });
     button('slower', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
@@ -95,7 +97,7 @@ export function buildScoreboard(scene) {
   let hint = '';
   return { mesh: p.mesh, hint(s) { hint = s; }, draw(big, small, color = '#fff') { // hint: a line that stays below the score
     const { g } = p; g.fillStyle = '#06141f'; g.fillRect(0, 0, 1024, 410); g.fillStyle = RED; g.fillRect(0, 0, 1024, 12);
-    text(g, big, 512, 128, 116, '#fff', 'center'); text(g, small, 512, hint ? 236 : 262, 66, color, 'center'); if (hint) text(g, hint, 512, 346, 58, YEL, 'center'); p.tex.needsUpdate = true;
+    text(g, big, 512, 128, 116, '#fff', 'center'); g.font = `600 66px ${FONT}`; text(g, small, 512, hint ? 236 : 262, Math.min(66, 66 * 980 / g.measureText(small).width), color, 'center'); if (hint) text(g, hint, 512, 346, 58, YEL, 'center'); p.tex.needsUpdate = true;
   } };
 }
 export const clampSpeed = v => Math.min(MAX_SPEED, Math.max(MIN_SPEED, v));

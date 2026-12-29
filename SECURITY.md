@@ -11,7 +11,7 @@ Include what you found and how to reproduce it. You can expect an acknowledgemen
 
 ## Scope
 
-Goalie trainer is a static web page. It sends nothing anywhere, has no accounts, and stores only its own
+I Gooli! is a static web page. It sends nothing anywhere, has no accounts, and stores only its own
 settings and best scores in the browser's local storage.
 
 The local server (`serve.mjs`) listens on `127.0.0.1` only and serves only the files of this folder. Ways to
