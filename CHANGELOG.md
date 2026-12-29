@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.11.1 (preview), 2026-12-29
+
+- **The body goes with your hands.** Move both hands to one side and the hips and pads follow, up to 40 cm, with the chest
+  leaning between them and your head. One hand reaching for a puck takes the body about half as far.
+- **The catcher closes.** Hold the trigger of the catcher hand and it folds shut; let go and it opens. Close it on the puck:
+  a catcher that was already shut lets the puck bounce off. Open it after a catch and the puck falls out.
+
 ## 0.11.0 (preview), 2026-12-29
 
 - **Stats for every drill.** The menu shows your save percentage next to each drill, at the level you have chosen. The new

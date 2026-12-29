@@ -20,6 +20,8 @@ WebXR ice hockey goalie trainer, target device Meta Quest 2 with Touch controlle
 - Gear colours (`src/paint.js`): the models in `src/gear.js` use the words `a`, `b`, `c` (main, second, third) and `wear` fills them in. The set `gooli` must look as the gear always has. Mirrored parts (one pad, a right-hand catcher's blocker and stick) get their letters drawn the other way round. No real brands in the repo; the owner may type one.
 - The menu pages behind the first are in `src/pages.js`; `src/preview.js` draws the gear picture, only when something changed.
 - The goalie's body (`src/body.js`) is worked out from the head and the hands and exists only in VR. Its jersey swallows the puck (`BOUNCE.body.soft`); less, and pucks slide down the chest into the net. It has no head: the goalie would look into it.
+- Hips and pads follow the hands to the side (`shiftTo`, `SHIFT` in `src/body.js`); the head is always where the headset says.
+- The catcher's trigger closes it while held (`squeeze` in `src/logic.js`, `foldable` in `src/gear.js`: a second shape for the same points). Shut for longer than `SHUT` it is a `closed glove`, which bounces; closing on the puck is a catch.
 - "Where goals go in" (`goalPlace`, `PLACES`) follows the owner's own goal sheet: keep the names and their order.
 - Units are metres; the goalie looks towards -z, goal line at z=0.9, left is -x.
 - Quest cannot track legs: pads and body are estimated from head height. A pad keeps its size (`PAD`) and only tilts (`padPose`). The stick is one stiff piece fixed in the blocker hand (`STICK`, `stickPose` in `src/logic.js`) with the sizes of a real senior stick; only the ice turns it. `src/gear.js` draws it from the same numbers the bounces use.
