@@ -15,6 +15,7 @@ Versions follow [semantic versioning](https://semver.org). The version lives in 
 - The game works out by itself who can pass to whom in your formation, and names the player who is in the way.
 - **Your own gear.** Twelve colours for the pads, catcher, blocker, stick and jersey, five ready sets, and a brand name on the
   pads, blocker and stick: a made-up one, or one you type. Settings > Your gear. The jersey is the one you see on your own arms.
+- Fixed: a puck stuck between the body and a pad no longer rattles and buzzes. After eight touches it stops.
 
 ## 0.10.0 (preview), 2026-12-29
 

@@ -182,7 +182,7 @@ function press(id) {
   save(); redraw();
 }
 function startRound() {
-  Object.assign(game, { total: set.shots, shots: 0, saves: 0, posts: 0, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
+  Object.assign(game, { total: set.shots, shots: 0, saves: 0, posts: 0, knocks: 0, knocker: '', knockAt: 0, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
   setCast(drill()); team.forEach(m => { m.play = null; }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting);
   score.hint(renderer.xr.isPresenting ? `${set.tapDown ? 'Tap trigger: down, up' : 'Hold trigger: down'}    A or X: menu` : ''); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
 }
@@ -215,17 +215,19 @@ function finish(saved, part, point) {
 function looseShot() {
   game.again = false; if (!game.fly.path) return;
   const r = planRebound({ team, fly: game.fly, flown: game.flown, drill: drill(), level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft });
-  if (r) { Object.assign(team[r.i], { play: r.play, t: 0 }); game.loose = r; game.phase = 'loose'; }
+  if (r) { Object.assign(team[r.i], { play: r.play, t: 0 }); game.loose = r; game.knocks = 0; game.phase = 'loose'; }
 }
 // The puck moves on from `seen` to `t` and bounces off whatever it meets. Returns what the glove or the net caught.
+const KNOCKS = 8; // after so many touches the puck is stuck between two parts: it stops, or it would rattle there
 function flyOn(dt, now, gloves) {
   let f = game.fly, end = null; const old = game.before;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 4 && game.knocks < KNOCKS; i++) {
     const hit = L.firstTouch(f, game.seen, game.flown, old, gloves ? now : now.map(s => (s.name === 'glove' ? NOTHING : s)));
     if (!hit) break;
     if (hit.part === 'glove') { end = hit; break; }
-    game.first ??= hit.part; sound(hitSound(hit.part), hit.point); if (hit.part !== 'post') buzz(hit.part, 1, 90);
-    f = game.fly = L.freePath(hit.point, hit.v); game.flown -= hit.t; game.seen = 0;
+    game.first ??= hit.part; const again = hit.part === game.knocker && clock - game.knockAt < 0.15; game.knocker = hit.part; game.knockAt = clock;
+    if (!again) { sound(hitSound(hit.part), hit.point); if (hit.part !== 'post') buzz(hit.part, 1, 90); }
+    f = game.fly = L.freePath(hit.point, ++game.knocks < KNOCKS ? hit.v : { x: 0, y: 0, z: 0 }); game.flown -= hit.t; game.seen = 0;
   }
   game.seen = game.flown; return end;
 }
@@ -295,7 +297,7 @@ function step(dt) {
   if (game.phase === 'wait' && game.t > 0) nextShot();
   else if (game.phase === 'rush') {
     const m = game.active;
-    if (m.t >= m.play.tR) { game.phase = 'fly'; game.fly = s; game.flown = m.t - m.play.tR; game.seen = 0; game.first = null; sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); }
+    if (m.t >= m.play.tR) { game.phase = 'fly'; game.fly = s; game.flown = m.t - m.play.tR; game.seen = 0; game.first = null; game.knocks = 0; sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); }
     const flying = game.plan.passes.findIndex(p => m.t > p.t0 && m.t < p.t1); if (flying !== game.pass) { const p = game.plan.passes[Math.max(flying, game.pass ?? -1)]; if (p && game.phase === 'rush') sound('pass', flying < 0 ? p.to : p.from); game.pass = flying; } // off one blade, onto the next
     if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.flown) : game.plan.puck(m.t));
   } else if (game.phase === 'fly') {
@@ -310,7 +312,7 @@ function step(dt) {
     const r = game.loose, was = game.fly; game.flown += dt; const caught = flyOn(dt, now, true), p = L.puckAt(game.fly, game.flown);
     if (caught) { game.phase = 'after'; game.t0 = 0; game.part = 'glove'; game.done = true; sound('glove'); buzz('glove', 1, 90); }
     else if (game.fly !== was) { game.phase = 'after'; game.t0 = 0; game.done = false; } // the goalie got a pad or stick on it
-    else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = team[r.i].t - r.T; game.seen = 0; game.first = null; sound('wrist', r.shot.from); }
+    else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = team[r.i].t - r.T; game.seen = 0; game.first = null; game.knocks = 0; sound('wrist', r.shot.from); }
     puck.set(game.phase === 'fly' ? r.shot.from : p);
   } else if (game.phase === 'after') {
     game.t0 += dt;
