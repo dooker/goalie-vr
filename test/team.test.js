@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as L from '../src/logic.js';
 import { samplePlay, idlePose } from '../src/play.js';
-import { CASTS, castOf, makeScene, planRebound } from '../src/team.js';
+import { CASTS, castOf, makeScene, planRebound, formsOf } from '../src/team.js';
 import { makeRig, solve } from '../src/pose.js';
 
 function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; }; }
 const drills = L.DRILLS.filter(d => d.cast), all = [];
-for (const drill of drills) for (let level = 0; level < 3; level++) for (let i = 0; i < 40; i++) { const C = castOf(drill); all.push({ drill, level, C, S: makeScene({ drill, group: C.groups[i % C.groups.length], level, kmh: 40 + (i % 6) * 20, gloveLeft: i % 2 === 0, rnd: rng(i * 97 + level * 7 + 1) }) }); }
+for (const drill of drills) for (const level of [0, 3, 5]) for (let i = 0; i < 40; i++) { const C = castOf(drill); all.push({ drill, level, C, S: makeScene({ drill, group: C.groups[i % C.groups.length], level, kmh: 40 + (i % 6) * 20, gloveLeft: i % 2 === 0, rnd: rng(i * 97 + level * 7 + 1) }) }); }
 const name = p => `${p.drill.id}, level ${p.level}`, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 test('the puck goes from stick to stick and never jumps, and the shot hits its target', () => {
@@ -57,7 +57,7 @@ test('hands stay on the stick in team plays, without jitter', () => {
 });
 test('each drill is what it says', () => {
   const of = id => all.filter(p => p.drill.id === id); for (const p of of('stand')) assert.ok(!p.S.passes.length && Object.keys(p.S.men).length === 1); assert.ok(of('two').every(p => p.S.passes.length)); assert.ok(of('kill').every(p => p.S.passes.length && Object.keys(p.S.men).length === 9));
-  assert.ok(!all.some(p => p.level === 0 && p.S.once) && all.some(p => p.level === 2 && p.S.once)); assert.equal(CASTS.kill.men.filter(m => m.defend).length, 4);
+  assert.ok(!all.some(p => p.level === 0 && p.S.once) && all.some(p => p.level === 5 && p.S.once)); assert.equal(CASTS.kill.men.filter(m => m.defend).length, 4);
 });
 test('3 on 2: the middle man drives to the net or comes late, and all three get to shoot', () => {
   const a = all.filter(p => p.drill.id === 'three'), late = a.filter(p => p.S.late), depth = p => samplePlay(p.S.men[1], p.S.tR).z; assert.ok(a.every(p => Object.keys(p.S.men).length === 5 && p.S.end - p.S.tR < 6));

@@ -7,7 +7,7 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Fourteen drills, 5 to 100 shots a round, up to 140 km/h, with a map of what you saved.
+Fourteen drills, formations, six levels from U16 to SM-liiga, 5 to 100 shots a round, and a table of where goals go in.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Penalty kill as the goalie sees it: nine players, one of them blocking the view](docs/screenshot.jpg)
@@ -66,8 +66,12 @@ off centre, change the crop in `tools/quest.mjs`.
 
 On a TV, either:
 
-- in the headset, open the camera or sharing menu, choose Cast and pick the TV (it needs Google Cast), or
+- in the headset, press the Meta button, open the quick controls, choose Cast and pick the TV (it needs Google Cast), or
 - connect the Mac to the TV (Control Centre > Screen Mirroring), then `npm run quest:tv`: it opens on the TV.
+
+Without any of this project's tools: open https://horizon.meta.com/casting in Chrome or Edge on a computer in the same
+Wi-Fi, sign in with the headset's account, and choose Cast > Computer in the headset. The steps are in the menu too:
+Settings > Show the game on another screen.
 
 ## Which version is where
 
@@ -91,16 +95,30 @@ It runs the tests, pushes the branch, opens a pull request, waits for the tests 
 then tags the version and publishes it with its part of the changelog. `npm run release:check` only looks whether
 everything is ready.
 
-## Run it without cable or developer mode
+## Play it from the web
 
-Upload this folder to any https static host (for example Netlify Drop, https://app.netlify.com/drop)
-and open the address in the Quest browser. Anyone with the address can open it.
+Open https://dooker.github.io/goalie-vr/ in the Quest browser and press "Enter VR". No cable, no developer mode.
+
+## An app icon in the headset
+
+A small app that opens the web address straight in VR. Developer mode must be on (see "Run it on the Quest over USB").
+
+1. `npm run app` builds and signs `.app/I-Gooli.apk`. It needs Java 21 (`brew install openjdk@21`) and the Android SDK.
+2. Connect the headset with the cable: `npm run app:install`
+3. In the headset: App library, the filter at the top, Unknown Sources, I Gooli!
+
+The game is not inside the app, so a new version on the web needs no new app. Install again only for a new icon, name or
+address. Results are kept apart from the ones you played from the Mac.
+
+The app only opens in VR when the web address vouches for it: `/.well-known/assetlinks.json` on the same host must hold
+the fingerprint of the signing key. `npm run app` writes that file to `.app/`. The key is made on the first run, in
+`~/.i-gooli-key`; keep a copy, never put it in git. To publish your own copy, change `HOST`, `PATH` and `ID` in `tools/app.mjs`.
 
 ## Controls
 
 - Menu: point and pull the trigger
 - Left and right controller: catcher and blocker, each on its own hand. On screen the mouse moves the nearest one.
-- Trigger of the stick hand (space bar on screen): down on the pads. "Go down" in the menu sets how: hold it to stay
+- Trigger of the stick hand (space bar on screen): down on the pads. "Go down" in Settings sets how: hold it to stay
   down, or tap once for down and once more for up
 - A or X: leave the round
 - In Tips and rebounds, Behind the net and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
@@ -123,12 +141,31 @@ and open the address in the Quest browser. Anyone with the address can open it.
 | 3 on 2 | Two wings and a middle man against two of your defenders. He drives to the net or comes late. They shoot pucks you leave lying |
 | Behind the net | Look over your shoulder: a player comes round the net, or passes out front |
 
+## Players
+
+- **Level:** U16, U18, U20, Suomi-sarja, Mestis, SM-liiga. The names only say how hard it is; the steps are estimates.
+  Choosing one sets the shot speed too, and + and - change that.
+- **Formation and players:** choose the formation, then press a player in the drawing. Red shoots early, blue is mixed,
+  green waits for the perfect shot.
+
+## Where goals go in
+
+| | |
+|---|---|
+| High glove, bardown / top center, high blocker | Over 60 cm |
+| Far glove, far blocker | Low, across from the other side of the ice |
+| Low glove, 5-hole, low blocker | Low, on the near side, or right through the middle |
+| Off pad / body | It touched you first |
+| Out of position | It went past more than 85 cm from your head |
+
 ## Where to tune
 
 - `src/logic.js`: drills, shot zones, speeds, size of the body and pads
-- `src/play.js`: how shooters skate, deke, fake and shoot, and the Clear / Game / Tricky levels
-- `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders
+- `src/play.js`: how shooters skate, deke, fake and shoot, the levels (`LEVELS`) and shooting early or late (`STYLES`)
+- `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
 - `src/pose.js`: how the body follows the skates and the stick
+- `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
+- `src/ice.js`, `src/horn.js`, `src/flourish.js`: the sounds, made in code
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
 - `src/world.js`: the rink

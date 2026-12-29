@@ -5,7 +5,7 @@ The only third-party code in this repository is three.js, in `vendor/`. The only
 the shooters' head and neck, and the skeleton's proportions, in `assets/player.bin` and `assets/player.json`
 (below). The shooters' clothes, skates and helmet, their movement, the goalie's gear, the rink and the
 sounds are made in code. There are no third-party fonts, photos or sounds.
-The logo (`assets/logo.webp`, `assets/icon.png`) was generated with Google Gemini from a written description made for this
+The logo (`assets/logo.webp`, `assets/icon*.png`) was generated with Google Gemini from a written description made for this
 project, then cut out. It shows no real person, club or brand.
 
 ## Included: three.js (`vendor/`)
@@ -34,6 +34,7 @@ logo, sponsor logo or photo. This project is not connected to or endorsed by the
 | [Node.js](https://nodejs.org) | MIT | Installed separately by the user. Runs the small local web server (`serve.mjs`) and the tests. |
 | [FFmpeg](https://ffmpeg.org) | LGPL-2.1 or later | Installed separately, only for rebuilding the shooter model with `tools/bake-player.mjs`. |
 | Android Debug Bridge (`adb`), Android SDK Platform-Tools | Android Software Development Kit License Agreement | Installed separately by the user, only for running over USB. |
+| [Meta Quest Bubblewrap](https://github.com/meta-quest/bubblewrap) (`@meta-quest/bubblewrap-core`) | Apache-2.0 | Fetched by `npm run app`, only for building the headset app. Its app template and Meta's `androidbrowserhelper` library end up in the built app, which is not in this repository. |
 | Meta Quest Browser | Proprietary, © Meta | Opens the page on the headset and provides WebXR. |
 
 ## Fonts

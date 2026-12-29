@@ -1,7 +1,7 @@
 // One rush by one player, planned up front: skating path, dekes, fakes, shot.
 // Pure like logic.js (no 3D library), so `npm test` can check it.
 // Local frame of a player: a = towards the forehand side, b = forwards.
-import { GOAL_Z, PUCK_R, launch, pickTarget } from './logic.js';
+import { GOAL_Z, PUCK_R, launch, pickTarget, atPost } from './logic.js';
 
 // s: 1 shoots right (stick on the right side), -1 shoots left.
 export const PLAYERS = [
@@ -10,11 +10,31 @@ export const PLAYERS = [
 
 // tell: seconds before release from which the blade shows the true direction.
 // load: how long the shot is prepared. lie: head keeps looking at the wrong corner.
+// kmh: how hard they shoot at most. pass: m/s, hold: shortest time on the stick, once: chance of a one-timer, react: seconds to a
+// rebound. tier: 0..2 for lists with three entries (team.js). key: the number older versions saved results under.
+// The steps between the leagues are estimates, not measurements.
 export const LEVELS = [
-  { id: 'clear', name: 'Clear', tell: 0.45, load: 1.35, fake: 0, moves: [0, 1], spread: 0.5, lie: 0 },
-  { id: 'game', name: 'Game', tell: 0.28, load: 1, fake: 0.4, moves: [0, 2], spread: 0.8, lie: 0.25 },
-  { id: 'tricky', name: 'Tricky', tell: 0.16, load: 0.8, fake: 0.65, moves: [1, 3], spread: 1, lie: 0.7 },
+  { name: 'U16', key: 0, tier: 0, kmh: 60, tell: 0.45, load: 1.35, fake: 0, moves: [0, 1], spread: 0.5, lie: 0, pass: 10, hold: 0.95, once: 0, react: 0.75 },
+  { name: 'U18', key: 3, tier: 0, kmh: 75, tell: 0.36, load: 1.18, fake: 0.2, moves: [0, 1], spread: 0.65, lie: 0.12, pass: 11.5, hold: 0.8, once: 0.2, react: 0.66 },
+  { name: 'U20', key: 4, tier: 1, kmh: 85, tell: 0.32, load: 1.08, fake: 0.3, moves: [0, 2], spread: 0.75, lie: 0.18, pass: 12.3, hold: 0.72, once: 0.35, react: 0.62 },
+  { name: 'Suomi-sarja', key: 1, tier: 1, kmh: 95, tell: 0.28, load: 1, fake: 0.4, moves: [0, 2], spread: 0.8, lie: 0.25, pass: 13, hold: 0.65, once: 0.45, react: 0.58 },
+  { name: 'Mestis', key: 5, tier: 2, kmh: 110, tell: 0.22, load: 0.9, fake: 0.52, moves: [1, 2], spread: 0.9, lie: 0.45, pass: 14.5, hold: 0.58, once: 0.58, react: 0.51 },
+  { name: 'SM-liiga', key: 2, tier: 2, kmh: 125, tell: 0.16, load: 0.8, fake: 0.65, moves: [1, 3], spread: 1, lie: 0.7, pass: 16, hold: 0.52, once: 0.7, react: 0.45 },
 ];
+// What a player does with the puck. shoot: gets it away at once, from where he is, not so well aimed. wait: looks for the
+// perfect shot, with more moves, more passes and the corners. eager: how likely he shoots instead of passing on.
+export const STYLES = [{ id: 'shoot', name: 'Shoots early', eager: 0.75 }, { id: 'mixed', name: 'Mixed', eager: 0.4 }, { id: 'wait', name: 'Waits', eager: 0.12 }];
+export const nextStyle = id => STYLES[(STYLES.findIndex(s => s.id === id) + 1) % STYLES.length].id;
+export function styled(lv, style) {
+  if (style === 'shoot') return { ...lv, load: lv.load * 0.85, moves: [0, lv.moves[0]], fake: lv.fake * 0.4, lie: lv.lie * 0.5, hold: lv.hold * 0.75, once: Math.min(0.9, lv.once * 1.4) };
+  if (style === 'wait') return { ...lv, moves: lv.moves.map(n => Math.min(3, n + 1)), fake: Math.min(0.8, lv.fake + 0.15), hold: lv.hold * 1.35 + 0.1, once: lv.once * 0.6 };
+  return lv;
+}
+export function finer(p, style, rnd) { // mixed keeps the target
+  const s = Math.sign(p.x); if (Math.abs(p.x) < 0.2) return p;
+  if (style === 'shoot') return { ...p, x: p.x * 0.78, y: p.y > 0.4 ? p.y - 0.12 * rnd() : p.y }; if (style === 'wait') return { ...p, x: s * (0.7 + rnd() * 0.12), y: p.y > 0.4 ? 0.95 + rnd() * 0.17 : p.y };
+  return p;
+}
 
 // load: seconds; pace: share of the drill's top speed.
 export const SHOTS_BY = {
@@ -177,9 +197,9 @@ export function rushPath(H, R, vR, tR, rnd, sway = 2.6) {
 }
 
 /* ---------- the plan ---------- */
-export function makePlay({ player, drill, level, kmh, gloveLeft, rnd = Math.random }) {
-  const pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))], P = PLAYERS[player], lv = LEVELS[level];
-  const kind = drill.kind || 'rush', zone = pick(drill.zones), target = pickTarget(zone, gloveLeft, rnd);
+export function makePlay({ player, drill, level, kmh, gloveLeft, style = 'mixed', iron = 0, rnd = Math.random }) {
+  const pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))], P = PLAYERS[player], lv = styled(LEVELS[level], style);
+  const kind = drill.kind || 'rush', zone = pick(drill.zones), good = finer(pickTarget(zone, gloveLeft, rnd), style, rnd), target = iron && rnd() < iron ? atPost(good, rnd) : good; // iron: how often it hits the post
   const type = pick(MIX[kind]), S = SHOTS_BY[type], load = S.load * lv.load;
   const wrong = { x: target.x > 0.1 ? -0.6 : target.x < -0.1 ? 0.6 : pick([-0.6, 0.6]), y: rnd() < 0.5 ? 0.9 : 0.1 };
 
