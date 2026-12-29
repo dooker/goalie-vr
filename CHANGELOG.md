@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.8.1 (preview), 2026-12-29
+
+- **A logo:** a huge, angry goalie chewing on a puck. On the start page, the browser tab and the project page, and in the
+  rink above the menu and on top of the scoreboard.
+- The line about the chosen drill always fits inside the menu.
+- `npm run versions` no longer says "server not running" when it is only slow to find the headset.
+
 ## 0.8.0 (preview), 2026-12-29
 
 - **New drill: 3 on 2.** Two wings and a middle man against two of your defenders. The middle man drives to the net or

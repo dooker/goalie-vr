@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
+<link rel="icon" href="assets/icon.png">
 <title>I Gooli!</title>
 <meta name="claude:search" content="Ice hockey goalie training game for a Meta Quest headset, with an on-screen mode for mouse or touch. You stand in the crease and stop pucks with glove, blocker, stick and pads. Pick a drill, shot speed and glove hand, then see a save map of the net.">
 <style>
@@ -12,6 +12,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b2233;color:#fff;fon
 canvas{display:block;touch-action:none}
 #start{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:24px max(24px,calc(50vw - 260px)) 32px;background:linear-gradient(#0b223300 15%,#0b2233e6 60%)}
 h1{font-size:clamp(36px,9vw,56px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h1 img{display:block;width:min(50vh,100%,400px);height:auto;margin:0 0 4px -8px}
 p{margin:0;max-width:52ch}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 button{font:600 18px/1 system-ui,sans-serif;min-height:52px;padding:0 24px;border-radius:8px;border:2px solid #fff;background:#0b2233;color:#fff;cursor:pointer}
@@ -25,7 +26,7 @@ button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
 </head>
 <body>
 <div id="start">
-  <h1>I Gooli!</h1>
+  <h1><img src="assets/logo.webp" width="640" height="640" alt="I Gooli!"></h1>
   <p>Stop the puck with your glove, blocker, stick and pads. 5 to 100 shots per round.</p>
   <div class="row"><button id="vr" class="main" hidden>Enter VR</button><button id="screen">Play on screen</button></div>
   <p id="msg" aria-live="polite">Loading the rink…</p>

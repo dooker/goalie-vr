@@ -10,12 +10,19 @@ function panel(w, h, px, py) {
   const mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, fog: false }));
   return { c, g: c.getContext('2d'), tex, mesh };
 }
+// The logo hangs above the menu and on top of the scoreboard. It is only there to be seen: the pointer goes through it.
+let logoTex = null;
+function hangLogo(mesh, size, y) {
+  const m = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false }), logo = new T.Mesh(new T.PlaneGeometry(size, size), m); logo.position.set(0, y, 0.01); logo.raycast = () => {}; logo.visible = false; mesh.add(logo);
+  logoTex ??= new T.TextureLoader().loadAsync('./assets/logo.webp').then(t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; });
+  logoTex.then(t => { m.map = t; m.needsUpdate = true; logo.visible = true; }).catch(() => {}); // without it the game plays the same
+}
 function text(g, s, x, y, size, color = '#fff', align = 'left', weight = 600) {
   g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y);
 }
 
 export function buildMenu(scene) {
-  const W = 1024, H = 1024, p = panel(1.5, 1.5, W, H); p.mesh.position.set(0, 1.4, -2.1); scene.add(p.mesh);
+  const W = 1024, H = 1024, p = panel(1.5, 1.5, W, H); p.mesh.position.set(0, 1.4, -2.1); scene.add(p.mesh); hangLogo(p.mesh, 0.84, 1.18);
   const BAR = { x: 250, w: 560, y: 779 }; // the shots slider
   let buttons = [], hover = null, last = null;
   const button = (id, x, y, w, h, on, fill) => {
@@ -38,7 +45,7 @@ export function buildMenu(scene) {
       if (wide > room) { button('drill:' + d.id, x, y, 300, 60, s.drill === d.id); buttons.pop(); text(g, d.name, x + 16, y + 32, 30 * room / wide); }
       if (best != null) text(g, best + '%', x + 288, y + 32, 26, YEL, 'right');
     });
-    text(g, DRILLS.find(d => hover === 'drill:' + d.id)?.note ?? DRILLS.find(d => d.id === s.drill).note, 512, 471, 32, '#dbe8f0', 'center', 400);
+    const note = (DRILLS.find(d => hover === 'drill:' + d.id) ?? DRILLS.find(d => d.id === s.drill)).note; g.font = `400 32px ${FONT}`; text(g, note, 512, 471, Math.min(32, 32 * 924 / g.measureText(note).width), '#dbe8f0', 'center', 400);
     text(g, 'Shooters', 50, 538, 32, '#dbe8f0', 'left', 400);
     LEVELS.forEach((l, i) => { button('level:' + i, 220 + i * 256, 505, 242, 66, s.level === i); text(g, l.name, 341 + i * 256, 539, 36, '#fff', 'center'); });
     button('slower', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
@@ -93,7 +100,7 @@ export function buildMenu(scene) {
 }
 
 export function buildScoreboard(scene) {
-  const p = panel(6, 2.4, 1024, 410); p.mesh.position.set(0, 4.4, -15); scene.add(p.mesh);
+  const p = panel(6, 2.4, 1024, 410); p.mesh.position.set(0, 4.4, -15); scene.add(p.mesh); hangLogo(p.mesh, 2.8, 2.6);
   let hint = '';
   return { mesh: p.mesh, hint(s) { hint = s; }, draw(big, small, color = '#fff') { // hint: a line that stays below the score
     const { g } = p; g.fillStyle = '#06141f'; g.fillRect(0, 0, 1024, 410); g.fillStyle = RED; g.fillRect(0, 0, 1024, 12);

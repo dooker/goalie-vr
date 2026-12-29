@@ -18,7 +18,7 @@ export const DRILLS = [
   { id: 'kill', name: 'Penalty kill', note: '5 on 4 against you: passes, one-timers and a screen', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'kill' },
   { id: 'tips', name: 'Tips and rebounds', note: 'The player in front redirects shots and shoots loose pucks', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'tips', rebound: true },
   { id: 'behind', name: 'Behind the net', note: 'Look over your shoulder: round the net, or a pass out front', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'behind', rebound: true },
-  { id: 'three', name: '3 on 2', note: 'Three attackers against two of your defenders: wide, middle or the late man', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'three', rebound: true },
+  { id: 'three', name: '3 on 2', note: 'Three against two of your defenders: find the late man', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'three', rebound: true },
 ];
 export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole' };
 export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }, MIN_SPEED = 40, MAX_SPEED = 140; // shots per round

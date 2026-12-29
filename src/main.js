@@ -99,7 +99,7 @@ const drill = () => L.DRILLS.find(d => d.id === set.drill);
 const app = { version: '', update: '', info: null }; // update: the newer version's name, once there is one
 const redraw = () => menu.draw({ ...set, result: game.result, version: app.version, update: app.update, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
-  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m !== 'start';
+  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m === 'play';
   rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
 function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
