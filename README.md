@@ -8,7 +8,7 @@ Human shooters skate in, deke, fake and shoot. The stick blade shows where the p
 Thirteen drills, 5 to 100 shots a round, up to 140 km/h, with a map of what you saved.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
-![A shot on its way to the net, in the on-screen mode](docs/screenshot.jpg)
+![Penalty kill as the goalie sees it: nine players, one of them blocking the view](docs/screenshot.jpg)
 
 > **Preview.** Runs at 90 frames per second on a real Quest 2. Still being tuned.
 
