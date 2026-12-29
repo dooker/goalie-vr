@@ -59,9 +59,26 @@ test('each drill is what it says', () => {
   const of = id => all.filter(p => p.drill.id === id); for (const p of of('stand')) assert.ok(!p.S.passes.length && Object.keys(p.S.men).length === 1); assert.ok(of('two').every(p => p.S.passes.length)); assert.ok(of('kill').every(p => p.S.passes.length && Object.keys(p.S.men).length === 9));
   assert.ok(!all.some(p => p.level === 0 && p.S.once) && all.some(p => p.level === 2 && p.S.once)); assert.equal(CASTS.kill.men.filter(m => m.defend).length, 4);
 });
+test('3 on 2: the middle man drives to the net or comes late, and all three get to shoot', () => {
+  const a = all.filter(p => p.drill.id === 'three'), late = a.filter(p => p.S.late), depth = p => samplePlay(p.S.men[1], p.S.tR).z; assert.ok(a.every(p => Object.keys(p.S.men).length === 5 && p.S.end - p.S.tR < 6));
+  assert.ok(late.length > 30 && late.length < 90 && late.every(p => depth(p) < -7) && a.filter(p => !p.S.late).every(p => depth(p) > -4.6)); for (const i of [0, 1, 2]) assert.ok(a.filter(p => p.S.shooter === i).length > 15, `${i} hardly shoots`);
+  for (const p of a) for (const i of [3, 4]) assert.ok(gap(samplePlay(p.S.men[i], p.S.tR), { x: 0, z: 0 }) < 6.5, `${name(p)}: defender ${i} is not back`);
+});
 test('from behind the net: he comes round it himself or passes out front, on both sides', () => {
   const a = all.filter(p => p.drill.id === 'behind'), r = a.filter(p => p.S.round); assert.ok(r.length > 20 && a.length - r.length > 40 && r.some(p => p.S.shot.from.x > 1) && r.some(p => p.S.shot.from.x < -1)); assert.ok(a.every(p => S0(p).z > 1.9));
   function S0(p) { return p.S.puck(0); }
+});
+test('rebounds in 3 on 2 go past your own defenders, and nobody is run over', () => {
+  const rnd = rng(9); let n = 0, tries = 0;
+  for (const p of all.filter(p => p.drill.id === 'three')) for (let k = 0; k < 3; k++) {
+    const { S, C } = p, t0 = S.tR + S.shot.time * 0.85, fly = L.freePath({ x: (rnd() - 0.5) * 1.4, y: 0.1, z: -0.3 }, { x: (rnd() - 0.5) * 3, y: 0, z: -1 - rnd() * 4 }), team = C.men.map((man, i) => ({ man, play: S.men[i], t: t0 }));
+    tries++; const r = planRebound({ team, fly, flown: 0.02, drill: p.drill, level: p.level, kmh: 80, gloveLeft: true, rnd }); if (!r) continue; n++; assert.ok(!C.men[r.i].defend);
+    for (let t = 0; t < r.play.end; t += 1 / 30) {
+      const o = samplePlay(r.play, t), puck = t < r.T ? L.puckAt(fly, 0.02 + t) : t < r.T + r.shot.time ? L.puckAt(r.shot, t - r.T) : null;
+      team.forEach((m, j) => { if (j === r.i) return; const q = t0 + t < m.play.end ? samplePlay(m.play, t0 + t) : idlePose(m.man); assert.ok(gap(o, q) > 0.4, `${name(p)}: ${r.i} runs into ${j}, ${(t - r.T).toFixed(2)} s after the rebound`); if (puck) assert.ok(gap(q, puck) > 0.33, `${name(p)}: the puck goes through ${j}`); });
+    }
+  }
+  assert.ok(n > tries * 0.4, `${n} of ${tries}`);
 });
 test('rebounds: an attacker gets to the loose puck, his blade meets it and he moves on smoothly', () => {
   const rnd = rng(5); let n = 0, tries = 0;
