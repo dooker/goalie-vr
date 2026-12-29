@@ -71,7 +71,7 @@ export function buildMenu(scene) {
   function settings(g, s) {
     text(g, 'Settings', 50, 72, 56);
     row(g, 'Glove on', 170, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]]);
-    row(g, 'Go down', 290, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'The trigger of the stick hand takes you down on the pads.', 244, 392, 28, '#dbe8f0', 'left', 400);
+    row(g, 'Go down', 290, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'Trigger of the stick hand: down. Of the catcher: closes it.', 244, 392, 28, '#dbe8f0', 'left', 400);
     row(g, 'Sounds', 450, [['sounds:real', 'Real hockey', s.sounds !== 'few'], ['sounds:few', 'Only shots and saves', s.sounds === 'few']]);
     text(g, 'Real hockey adds skates, passes and the posts.', 244, 552, 28, '#dbe8f0', 'left', 400);
     button('page:gear', 50, 620, 924, 96); text(g, 'Your gear: colors and brand', 512, 670, 38, '#fff', 'center'); button('page:cast', 50, 736, 924, 96); text(g, 'Show the game on another screen', 512, 786, 38, '#fff', 'center'); back(g);
@@ -142,7 +142,7 @@ export function buildScoreboard(scene) {
   let hint = '';
   return { mesh: p.mesh, hint(s) { hint = s; }, draw(big, small, color = '#fff') { // hint: a line that stays below the score
     const { g } = p; g.fillStyle = '#06141f'; g.fillRect(0, 0, 1024, 410); g.fillStyle = RED; g.fillRect(0, 0, 1024, 12);
-    text(g, big, 512, 128, 116, '#fff', 'center'); g.font = `600 66px ${FONT}`; text(g, small, 512, hint ? 236 : 262, Math.min(66, 66 * 980 / g.measureText(small).width), color, 'center'); if (hint) text(g, hint, 512, 346, 58, YEL, 'center'); p.tex.needsUpdate = true;
+    text(g, big, 512, 128, 116, '#fff', 'center'); g.font = `600 66px ${FONT}`; text(g, small, 512, hint ? 236 : 262, Math.min(66, 66 * 980 / g.measureText(small).width), color, 'center'); if (hint) { g.font = `600 58px ${FONT}`; text(g, hint, 512, 346, Math.min(58, 58 * 980 / g.measureText(hint).width), YEL, 'center'); } p.tex.needsUpdate = true;
   } };
 }
 export const clampSpeed = v => Math.min(MAX_SPEED, Math.max(MIN_SPEED, v));

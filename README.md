@@ -121,6 +121,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - Left and right controller: catcher and blocker, each on its own hand. On screen the mouse moves the nearest one.
 - Trigger of the stick hand (space bar on screen): down on the pads. "Go down" in Settings sets how: hold it to stay
   down, or tap once for down and once more for up
+- Trigger of the catcher hand (mouse button on screen): closes the catcher while you hold it, opens it when you let go. Close
+  it on the puck: a catcher that was already shut lets the puck bounce off. Open it after a catch and the puck falls out.
+- The body goes with your hands: move both to one side and the hips and pads follow, up to 40 cm. The head is your own.
 - A or X: leave the round
 - In Tips and rebounds, Behind the net and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.

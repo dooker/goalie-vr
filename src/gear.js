@@ -82,6 +82,18 @@ function dish(r, t, off = 0) { // r 0..1 from the middle to the rim; off: thickn
   const [u, v, x] = rimAt(t, r), d = Math.sqrt(Math.max(0, 1 - (r * 0.985) ** 2.4)), g = 1 + off * 3.2;
   return [x - DEEP * d - off * (0.35 + 0.65 * d), -(0.082 + (v - 0.082) * g), -(0.045 + (u - 0.045) * g)];
 }
+// The catcher closed: thumb side and finger side fold towards each other round a line from the heel of the hand to the T. The cuff
+// stays. A second shape for the same points; `squeeze` in buildGear says how far.
+function foldable(mesh) {
+  const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, pos = [], nor = [], T0 = 0.97, along = [-Math.sin(T0), -Math.cos(T0)], side = [along[1], -along[0]], p = new T.Vector3(), n = new T.Vector3(), axis = new T.Vector3(0, ...along), foot = new T.Vector3(-0.02, -0.082, -0.045);
+  for (let i = 0; i < P.count; i++) {
+    p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); const s = (p.y - foot.y) * side[0] + (p.z - foot.z) * side[1], ease = (v, a, b) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const a = -Math.sign(s) * FOLD * ease(Math.abs(s), 0, 0.075) * ease(-p.y, -0.035, 0.045), l = p.clone().sub(foot).dot(axis), on = foot.clone().addScaledVector(axis, l);
+    p.sub(on).applyAxisAngle(axis, a).add(on); n.applyAxisAngle(axis, a); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z);
+  }
+  g.morphAttributes.position = [new T.Float32BufferAttribute(pos, 3)]; g.morphAttributes.normal = [new T.Float32BufferAttribute(nor, 3)]; mesh.updateMorphTargets(); mesh.frustumCulled = false;
+}
+const FOLD = 0.62; // radians for each half
 function buildCatcher() {
   const g = new T.Group(), K = kit(), TAU = Math.PI * 2, inWeb = (r, t) => r > 0.4 && t > 0.42 && t < 1.55;
 
@@ -125,7 +137,7 @@ function buildCatcher() {
   for (let i = 0; i < nr; i++) for (let j = 0; j < nt; j++) { const a = i * (nt + 1) + j, b = a + nt + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   D.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); D.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); D.setIndex(idx); D.computeVertexNormals();
   g.add(new T.Mesh(D, new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: T.DoubleSide })));
-  return g;
+  g.children.forEach(foldable); return g;
 }
 
 /* ---------- blocker ---------- */
@@ -246,6 +258,7 @@ export function buildGear(scene) {
   return {
     glove, blocker, stick, pads, own,
     // which hand wears what: the models are mirrored for the other hand
+    squeeze(k) { for (const m of glove.children) m.morphTargetInfluences[0] = k; }, // 0 open, 1 closed
     hands(gloveLeft) { if (gloveLeft === left) return; left = gloveLeft; glove.scale.x = blocker.scale.x = stick.scale.z = gloveLeft ? 1 : -1; redo(blocker.children[0], worn.blocker, worn.brand, !left); this.name(); },
     // puts on the colours and the brand from paint.js
     wear(g) {

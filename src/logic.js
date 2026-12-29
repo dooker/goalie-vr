@@ -90,6 +90,12 @@ export function goDownButton(b, pressed, tap) {
   const now = pressed && b.ready, fresh = now && !b.was; if (!pressed) b.ready = true;
   b.on = tap ? b.on !== fresh : now; b.was = now; return b.on;
 }
+// The catcher's trigger: closed while it is held, open again when it is let go. k: 0..1, how far it is closed; held: for how long.
+// Closing on the puck is a catch. Only a catcher that was shut before the puck came lets it bounce off.
+export const SHUT = 0.2;
+export function squeeze(g, pressed, dt) {
+  g.held = pressed ? g.held + dt : 0; const d = Math.min(1, dt / 0.09); g.k = Math.min(1, Math.max(0, g.k + (pressed ? d : -d))); g.shut = g.held > SHUT; return g;
+}
 export function dropAmount(headY, standY) {
   return Math.min(1, Math.max(0, (0.96 - headY / standY) / 0.24));
 }
@@ -185,7 +191,7 @@ export function goalPlace({ at, from, off, head, gloveLeft }) {
 // e: how much speed comes back straight off the surface, grip: how much it slows the puck along the surface.
 // soft: the most it can take off that speed; a jersey over a chest protector swallows the puck.
 // Estimates for a cold puck: no measured values for goalie gear were found.
-export const BOUNCE = { stick: { e: 0.35, grip: 0.2 }, blocker: { e: 0.4, grip: 0.25 }, pad: { e: 0.35, grip: 0.35 }, mask: { e: 0.4, grip: 0.2 }, body: { e: 0.08, grip: 3, soft: 0.98 }, arm: { e: 0.12, grip: 1.2, soft: 0.8 }, post: { e: 0.55, grip: 0.1 } };
+export const BOUNCE = { 'closed glove': { e: 0.25, grip: 0.4 }, stick: { e: 0.35, grip: 0.2 }, blocker: { e: 0.4, grip: 0.25 }, pad: { e: 0.35, grip: 0.35 }, mask: { e: 0.4, grip: 0.2 }, body: { e: 0.08, grip: 3, soft: 0.98 }, arm: { e: 0.12, grip: 1.2, soft: 0.8 }, post: { e: 0.55, grip: 0.1 } };
 const matter = name => BOUNCE[name.endsWith('pad') ? 'pad' : name] ?? BOUNCE.body;
 // Which way the surface faces where the puck touches it.
 export function normalAt(p, s) {
