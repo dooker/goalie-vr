@@ -3,7 +3,7 @@
 import { DRILLS } from './logic.js';
 import { LEVELS, STYLES } from './play.js';
 import { OWN_MAX, roomFor } from './team.js';
-import { PAINTS, PARTS, SLOTS, SETS, BRANDS, css, setOf } from './paint.js';
+import { PAINTS, PARTS, AREAS, MAKES, SETS, FIXED, css, hex, makeOf, setOf, shared, tints } from './paint.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8';
 export const PREVIEW = { x: 50, y: 96, w: 924, h: 300 }; // where the picture of the gear hangs, in the menu's pixels
 const day = minutes => { const d = new Date(minutes * 60000); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
@@ -75,13 +75,20 @@ export function buildPages({ text, fit, button, area, row, back, goals, hovered 
   }
 
   /* ---------- your gear ---------- */
+  // Everything below the pieces is for the piece you chose, or for all of them.
   function gear(g, s) {
-    const W = s.gear, part = s.part ?? 'all', parts = part === 'all' ? PARTS.map(p => p[0]) : [part]; text(g, 'Your gear', 50, 54, 50); text(g, 'The catcher from both sides', 974, 58, 28, SOFT, 'right', 400);
-    row(g, 'Ready sets', 408, SETS.map(x => ['set:' + x.id, x.name, setOf(W) === x.id]), 58); row(g, 'Paint', 476, [['part:all', 'All', part === 'all'], ...PARTS.map(([id, n]) => ['part:' + id, n, part === id])], 58);
-    SLOTS.forEach((name, k) => { const y = 548 + k * 66; text(g, name, 50, y + 28, 32, SOFT, 'left', 400); const on = parts.every(p => W[p][k] === W[parts[0]][k]) ? W[parts[0]][k] : -1;
-      PAINTS.forEach((p, i) => { button(`paint:${k}:${i}`, 244 + i * 61.5, y, 54, 56, on === i, css(i)); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.55)'; g.stroke(); if (on === i) { g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = NAVY; g.stroke(); } }); });
-    const made = BRANDS.includes(W.brand); row(g, 'Brand', 754, [...BRANDS.map((b, i) => ['brand:' + i, b || 'None', W.brand === b]), ['brand:own', made ? 'Type one' : W.brand, !made]], 60);
-    fit(g, 'On the pads, the blocker and the stick. It stays in this headset.', 512, 844, 26, 924); back(g, 'page:settings');
+    const W = s.gear, part = s.part, area = s.area, of = f => shared(W, part, f), make = of(o => o.make), name = of(o => o.name), color = k => shared(W, part, (o, p) => tints(p, o)[k]);
+    text(g, 'Your gear', 50, 54, 50); const M = make && makeOf(make), typed = !!name && name !== M?.name; text(g, M ? `${M.name} is ${M.note}` : 'Mixed brands', 974, 58, 28, SOFT, 'right', 400);
+    row(g, 'Piece', 406, [['part:all', 'All', part === 'all'], ...PARTS.map(([id, n]) => ['part:' + id, n, part === id])], 52); row(g, 'Brand', 466, MAKES.map(m => ['make:' + m.id, m.name, make === m.id]), 52);
+    row(g, 'Name on it', 526, [['name:none', 'None', name === ''], ['name:brand', M ? M.name : 'Its brand', !!name && !typed || name === undefined && PARTS.every(([p]) => W[p].name === makeOf(W[p].make).name)], ['name:own', typed ? name : 'Type one', typed]], 52);
+    row(g, 'Colors', 586, SETS.map(x => ['set:' + x.id, x.name, setOf(W, part) === x.id]), 52);
+    // the areas, each with the colour it has now; then the colours for the chosen one
+    AREAS[part].forEach((t, k) => { const x = 50 + k % 4 * 234, y = 652 + Math.floor(k / 4) * 60, c = color(k); button('area:' + k, x, y, 222, 52, area === k); g.fillStyle = c === undefined ? '#17384f' : css(c); g.beginPath(); g.roundRect(x + 10, y + 10, 32, 32, 8); g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.7)'; g.stroke(); if (c === undefined) text(g, '?', x + 26, y + 27, 24, SOFT, 'center'); fit(g, t, x + 130, y + 27, 30, 160, '#fff', 600); });
+    if (part === 'all') fit(g, 'Choose a piece to paint more of it.', 512, 738, 28, 924);
+    const free = area >= FIXED, on = of(o => o.paint[area]), n = PAINTS.length + (free ? 1 : 0), w = 924 / n, y = 784;
+    if (free) { button('paint:auto', 50, y, w - 8, 76, on === null); fit(g, 'Auto', 50 + (w - 8) / 2, y + 39, 28, w - 18, '#fff', 600); }
+    PAINTS.forEach((p, i) => { button('paint:' + i, 50 + (i + (free ? 1 : 0)) * w, y, w - 8, 76, on === i, css(hex(i))); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.55)'; g.stroke(); if (on === i) { g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = NAVY; g.stroke(); } });
+    back(g, 'page:settings');
   }
 
   /* ---------- a keyboard, for names ---------- */

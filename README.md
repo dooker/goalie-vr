@@ -166,8 +166,13 @@ clearing its data deletes them.
 
 ## Your gear
 
-Settings > Your gear: ready sets, three colours for each part, and a brand name on the pads, blocker and stick. There are
-a few made-up names, or type your own. No real brands are included.
+Settings > Your gear. Choose a piece (pads, catcher, blocker, stick, jersey) or all of them, and then:
+
+- **Brand:** four made-up ones, each with its own shapes and pictures. They only look different; pucks bounce off them the same way.
+- **Name on it:** the brand's, one you type, or none.
+- **Colors:** ready sets, or press an area and then a color. Each piece has up to eight areas. "Auto" lets an area follow the others.
+
+No real brands are included. What you type stays in the headset.
 
 ## Where goals go in
 
@@ -187,7 +192,7 @@ a few made-up names, or type your own. No real brands are included.
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
 - `src/stats.js`: what is kept of each round, and the sums
-- `src/paint.js`: colours, ready sets and brand names of your gear
+- `src/paint.js`: colours, areas, ready sets and brands of your gear; `src/makes.js`: the shapes and pictures of each brand
 - `src/ice.js`, `src/horn.js`, `src/flourish.js`: the sounds, made in code
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks

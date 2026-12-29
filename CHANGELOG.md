@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.13.0 (preview), 2026-12-29
+
+- **Four brands of gear, and they look different.** I GOOLI! is the usual gear, ROUTA is square and flat, HALLA round and
+  classic with rolls and a fine net, TUISKU curved with sweeping waves. Each makes its own pads, catcher, blocker, stick and
+  jersey. All of them stop the puck the same way: only the look differs.
+- **Mix them.** Choose the brand and the name for each piece, or for all at once. The name can be the brand's, one you type, or none.
+  It is now on the catcher's cuff and the chest of the jersey too.
+- **More to paint:** up to eight areas on each piece instead of three, such as straps, binding, palm, webbing, blade, sleeves
+  and the name itself. The twelve colors are the same. Areas you leave on Auto follow the others.
+- The picture on the gear page shows the piece you are working on up close, from the front and the back.
+- Gear you had already chosen keeps its look and its name. The name now also shows on the catcher and the jersey; choose None there to take it off.
+
 ## 0.12.0 (preview), 2026-12-29
 
 - **You have to close the catcher to catch.** Squeeze its trigger just before the puck arrives or just after it lands in the

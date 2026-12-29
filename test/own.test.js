@@ -4,6 +4,7 @@ import * as L from '../src/logic.js';
 import * as S from '../src/stats.js';
 import * as T from '../src/team.js';
 import * as P from '../src/paint.js';
+import * as M from '../src/makes.js';
 import { samplePlay, idlePose } from '../src/play.js';
 const rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; }, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const goal = place => ({ saved: false, place }), save = { saved: true }, post = { saved: true, post: true }, round = (drill, level, log, o) => S.roundOf({ drill, level, kmh: 80, log, now: 6e4, ...o });
@@ -42,7 +43,27 @@ test('a formation of your own survives being saved, and nonsense does not', () =
 test('a shooter with a player in front of him is named and does not shoot', () => {
   const stand = L.DRILLS.find(d => d.id === 'stand'); T.setOwn({ stand: [{ id: 'own1', name: 'x', from: 'usual', men: { 1: [0, -10] } }] }); const C = T.castOf(stand, 'own1'); assert.match(C.say.join(), /^2 has a player in front/); assert.ok(!C.groups.flat().includes(1)); T.setOwn({});
 });
-test('gear: every set is paintable, choices survive saving and nonsense becomes the usual gear', () => {
-  for (const s of P.SETS) { const g = P.dress(s.id, 'X'); assert.equal(P.setOf(g), s.id); assert.deepEqual(P.cleanGear(JSON.parse(JSON.stringify(g))), g); for (const [p] of P.PARTS) assert.ok(g[p].every(c => P.PAINTS[c])); }
-  assert.deepEqual(P.cleanGear({ pads: [99, 0, 0], glove: 'x', brand: 5 }), P.plain()); assert.equal(P.cleanGear({ brand: 'ABCDEFGHIJKLM' }).brand.length, P.BRAND_MAX); assert.ok(P.BRANDS.every(b => b.length <= P.BRAND_MAX));
+const copy = v => JSON.parse(JSON.stringify(v));
+test('gear: every ready set goes on, choices survive saving and nonsense becomes the usual gear', () => {
+  for (const s of P.SETS) { const g = P.dress(P.plain(), s.id); assert.equal(P.setOf(g), s.id); assert.deepEqual(P.cleanGear(copy(g)), g); }
+  const g = P.plain(); g.glove = { make: 'halla', name: 'KARI', paint: [1, 2, 3, null, 5, null, 7, 0] }; g.stick.paint[6] = 0; assert.deepEqual(P.cleanGear(copy(g)), g); assert.equal(P.setOf(g), undefined);
+  P.dress(g, 'night', 'glove'); assert.equal(P.setOf(g, 'glove'), 'night'); assert.equal(P.setOf(g, 'pads'), 'gooli'); assert.deepEqual([g.glove.make, g.glove.name], ['halla', 'KARI'], 'ready colours leave brand and name alone');
+  assert.deepEqual(P.cleanGear({ pads: [99, 0, 0], glove: 'x', brand: 5, stick: { make: 'gone', name: 7, paint: [0, 1] }, jersey: { paint: [0, 1, 'x'] } }), P.plain()); assert.deepEqual(P.cleanGear(null), P.plain());
+  assert.equal(P.cleanGear({ pads: { name: 'ABCDEFGHIJKLM' } }).pads.name.length, P.NAME_MAX); assert.deepEqual(P.cleanGear({ pads: { paint: [0, 1, 2, 99, -1, 'x', 1.5, 4, 5] } }).pads.paint, [0, 1, 2, null, null, null, null, 4]);
+});
+test('gear saved before 0.13 looks the same: three colours for each piece and one name on everything', () => {
+  const g = P.cleanGear({ brand: 'KIEKKO', pads: [2, 4, 9], glove: [2, 4, 9], blocker: [0, 7, 3], stick: [1, 7, 2], jersey: [3, 7, 9] });
+  for (const [p] of P.PARTS) { assert.deepEqual([g[p].make, g[p].name, g[p].paint.length], ['gooli', 'KIEKKO', P.AREAS[p].length]); assert.ok(g[p].paint.slice(3).every(c => c === null)); }
+  const t = Object.fromEntries(P.PARTS.map(([p]) => [p, P.tints(p, g[p])])); assert.deepEqual(t.pads.slice(4), [P.hex(2), P.hex(4), 0x241a14, P.hex(9)]); assert.deepEqual(t.glove.slice(4), [P.hex(4), 0x241a14, 0xb98350, 0x2b2019]); assert.deepEqual(t.jersey.slice(4), [P.hex(7), P.hex(3), P.hex(7), 0x16202a]);
+  assert.equal(t.pads[P.NAME], 0xf3f5f6, 'light letters on black'); assert.equal(t.blocker[P.NAME], 0x16293a, 'dark ones on white');
+});
+test('every brand has every piece, with a colour for every area, in the size the bounces use', () => {
+  assert.equal(new Set(P.MAKES.map(m => m.name)).size, P.MAKES.length);
+  for (const { id, name } of P.MAKES) {
+    assert.ok(name.length <= P.NAME_MAX); for (const table of [M.PADS, M.PAD_ART, M.BLOCKERS, M.BLOCKER_ART, M.CATCHERS, M.CUFFS, M.STICKS, M.JERSEYS, M.FONTS]) assert.ok(table[id], id);
+    for (const [p] of P.PARTS) { const t = P.tints(p, { make: id, name: '', paint: P.plain()[p].paint }); assert.equal(t.length, P.AREAS[p].length); assert.ok(t.every(c => Number.isInteger(c) && c >= 0 && c <= 0xffffff), `${id} ${p}`); }
+    const s = M.STICKS[id]; assert.ok(s.waist > 0.8 && s.waist <= 1 && s.tape[0] >= 0 && s.tape[1] <= L.STICK.blade); for (const [a, b, tilt] of s.bands) assert.ok(a < b && a >= 0.04 && b + tilt < L.STICK.paddle, `${id}: a band runs off the paddle`);
+    assert.ok(M.PADS[id].shin <= 0.02 && M.PADS[id].taper <= 0.05 && M.BLOCKERS[id].flare < 0.06);
+    const letters = v => typeof v === 'number' || 'abcefgh'.includes(v); for (let i = 0; i <= 20; i++) assert.ok(letters(M.JERSEYS[id].body(i / 20)) && letters(M.CUFFS[id].at(i / 20, 0))); for (let i = 0; i <= 12; i++) assert.ok(letters(M.JERSEYS[id].upper(i)) && letters(M.JERSEYS[id].fore(i)));
+  }
 });
