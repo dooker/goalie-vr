@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.8.0 (preview), 2026-12-29
+
+- **New drill: 3 on 2.** Two wings and a middle man against two of your defenders. The middle man drives to the net or
+  comes late behind the others, so look for him before the pass. All three shoot.
+- **Rebounds in 3 on 2.** Leave the puck in front and the nearest attacker shoots it again, past your defenders. That
+  counts as a new shot. Catch the puck and it is dead.
+- Your two defenders back up level with the rush and stay out of the passing and shooting lanes.
+
 ## 0.7.0 (preview), 2026-12-29
 
 - **The app is now called I Gooli!** Your results and settings stay.

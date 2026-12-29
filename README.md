@@ -5,7 +5,7 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Thirteen drills, 5 to 100 shots a round, up to 140 km/h, with a map of what you saved.
+Fourteen drills, 5 to 100 shots a round, up to 140 km/h, with a map of what you saved.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Penalty kill as the goalie sees it: nine players, one of them blocking the view](docs/screenshot.jpg)
@@ -101,7 +101,7 @@ and open the address in the Quest browser. Anyone with the address can open it.
 - Trigger of the stick hand (space bar on screen): down on the pads. "Go down" in the menu sets how: hold it to stay
   down, or tap once for down and once more for up
 - A or X: leave the round
-- In Tips and rebounds and Behind the net, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
+- In Tips and rebounds, Behind the net and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.
   Lean down or drop to your knees and the pads tilt with the skates sliding out: the gap between the knees stays, and
   there is room under the pads. The go-down button lays them flat and closes the gap.
@@ -118,6 +118,7 @@ and open the address in the Quest browser. Anyone with the address can open it.
 | Power play | Your team lost the puck: 2 on 1 the other way |
 | Penalty kill | 5 on 4 against you: passes, one-timers and a screen |
 | Tips and rebounds | The player in front redirects shots, and shoots pucks you leave lying |
+| 3 on 2 | Two wings and a middle man against two of your defenders. He drives to the net or comes late. They shoot pucks you leave lying |
 | Behind the net | Look over your shoulder: a player comes round the net, or passes out front |
 
 ## Where to tune
