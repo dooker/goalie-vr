@@ -9,7 +9,9 @@ WebXR ice hockey goalie trainer, target device Meta Quest 2 with Touch controlle
 - The version lives in `package.json` (shown in the menu by `src/version.js`). Raise it with a `CHANGELOG.md` entry of the same number for every version that is shared; a test checks they match. `npm run versions` shows what runs where.
 - Outside the headset's boundary the picture goes dark; no web page can prevent that. `src/area.js` warns about a small one. Nothing in the frame loop may throw: a thrown frame is a black frame. `goalie.trace` lists when the headset took the picture away and where the head was.
 - Units are metres; the goalie looks towards -z, goal line at z=0.9, left is -x.
-- Quest cannot track legs: pads and body are estimated from head height. The stick is fixed in the blocker hand (`STICK`, `stickPose` in `src/logic.js`); only the ice moves it.
+- Quest cannot track legs: pads and body are estimated from head height. The stick is one stiff piece fixed in the blocker hand (`STICK`, `stickPose` in `src/logic.js`) with the sizes of a real senior stick; only the ice turns it. `src/gear.js` draws it from the same numbers the bounces use.
+- After a touch the puck flies on by `bounce` and `freePath`; a save counts once `outcome` says it cannot go in. `BOUNCE` holds estimates, not measurements.
+- Holding the stick hand's trigger sinks the `rig` (eyes and hands) to butterfly height.
 - Performance budget is tight on Quest 2: no shadows, few draw calls, instanced crowd.
 - Third-party code goes in `vendor/` with its license, and is listed in `THIRD_PARTY_NOTICES.md`.
-- First run on a real Quest 2: 2026-12-29, over USB (`npm run quest`). 90 fps, and the catcher and blocker (`src/gear.js`) sit right on the hands: do not change how they sit unless asked. The same goes for the stick's angle and length in the hand (`STICK`), confirmed on the headset with 0.3.0.
+- First run on a real Quest 2: 2026-12-29, over USB (`npm run quest`). 90 fps, and the catcher and blocker (`src/gear.js`) sit right on the hands: do not change how they sit unless asked.

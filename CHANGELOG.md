@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.4.0 (preview), 2026-12-29
+
+- **Down on the pads with a button.** Hold the trigger of the stick hand to drop into the butterfly, let go to get
+  up (space bar on screen). Really going down still works too.
+- **A stick of real size:** 66 cm paddle, 39 cm blade, lie 14, one stiff piece from blade to shaft end. The hand holds
+  it just above the paddle, so the blade lies flat on the ice with the hand about 62 cm up.
+- **The puck bounces off the angle it hits.** Stick, blocker, pads, mask and body send it on by their angle, their
+  own movement and how bouncy they are. It can hit a second thing, or go in off the stick.
+- `npm run quest:tv` shows the goalie's view on a TV the Mac is connected to.
+
 ## 0.3.0 (preview), 2026-12-29
 
 - **Shots per round: 5 to 100.** Drag the slider in the menu. The best result is kept for each round length.

@@ -4,7 +4,7 @@
 // thumb side. The catcher is drawn for a left hand (palm towards +x), the blocker
 // for a right hand (back of the hand towards +x); the other hand gets the mirror image.
 import * as T from 'three';
-import { STICK } from './logic.js';
+import { STICK, onShaft } from './logic.js';
 
 const RED = 0xc4202c, WHITE = 0xf3f5f6, NAVY = 0x16293a, TAN = 0xb98350, DARK = 0x241a14;
 // where the puck is stopped, in the same space (used by the save check)
@@ -154,17 +154,25 @@ export function buildGear(scene) {
   const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o }), wood = mat(0xe9e4d8), black = mat(0x1b1f24), white = mat(WHITE), red = mat(RED);
   const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
   const glove = buildCatcher(), blocker = buildBlocker();
-  // stick: +y runs from the hand down to the blade, wide paddle below the hand. Blade: +x is the toe, the shaft comes in at the heel
-  const shaft = new T.Group(), paddle = box(0.088, 0.94, 0.026, wood, 0, 0.03, 0), band = box(0.09, 0.05, 0.028, red, 0, 0.1, 0), blade = new T.Group();
-  shaft.add(paddle, band); blade.add(box(0.38, 0.09, 0.028, black), box(0.1, 0.12, 0.027, wood, -STICK.blade, 0.05, 0)); shaft.scale.y = STICK.length;
-  const butt = box(0.022, 0.26, 0.03, wood); scene.add(butt);
+  // the stick, drawn flat (x along the blade from the heel, y up) at its real size, then given thickness
+  const stick = new T.Group(), slab = (pts, thick, m) => {
+    const g = new T.ExtrudeGeometry(new T.Shape(pts.map(p => new T.Vector2(p.x, p.y))), { depth: thick - 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1, steps: 1 }); g.translate(0, 0, -thick / 2 + 0.002);
+    const o = new T.Mesh(g, m); stick.add(o); return g;
+  };
+  const { blade: B, high: BH, width: PW, paddle: P, grip, above, curve } = STICK, w = PW / 2, on = onShaft, bar = (a, b, k) => [on(a, k), on(b, k), on(b, -k), on(a, -k)];
+  slab([on(0.04, w), on(P - 0.05, w), on(P + 0.01, 0.0155), on(P + 0.01, -0.0155), on(P - 0.05, -w), on(0.04, -w)], STICK.thick, wood); // paddle with its shoulders
+  slab(bar(P, grip + above, 0.0155), 0.02, wood); // shaft up past the fist
+  slab(bar(grip + above - 0.09, grip + above + 0.004, 0.0185), 0.024, black); slab(bar(0.3, 0.35, w + 0.0005), STICK.thick + 0.002, red); // taped end, stripe
+  const top = [], low = []; for (let k = 0; k <= 12; k++) { const x = B * k / 12, end = Math.max(0, (x - B + 0.04) / 0.04); top.push({ x, y: BH - 0.036 * end * end }); low.push({ x, y: 0.012 * end * end }); }
+  const blade = slab([...low, ...top.reverse()], STICK.thin, black), bp = blade.attributes.position; // blade: rounded toe, a slight bend
+  for (let k = 0; k < bp.count; k++) bp.setZ(k, bp.getZ(k) + curve * Math.max(0, bp.getX(k)) ** 2); blade.computeVertexNormals();
   const pads = [0, 1].map(() => { const p = new T.Group(); p.add(box(1, 1, 1, white), box(1.01, 0.12, 1.02, red, 0, 0.25, 0), box(1.01, 0.12, 1.02, red, 0, -0.25, 0)); return p; });
-  const soft = [shaft, blade, butt, ...pads], all = [glove, blocker, ...soft]; scene.add(...all);
+  const soft = [stick, ...pads], all = [glove, blocker, ...soft]; scene.add(...all);
   const mats = [wood, black, white, red];
   return {
-    glove, blocker, shaft, blade, butt, pads,
+    glove, blocker, stick, pads,
     // which hand wears what: the models are mirrored for the other hand
-    hands(gloveLeft) { glove.scale.x = blocker.scale.x = gloveLeft ? 1 : -1; },
+    hands(gloveLeft) { glove.scale.x = blocker.scale.x = stick.scale.z = gloveLeft ? 1 : -1; },
     show(v) { all.forEach(o => { o.visible = v; }); },
     // on a flat screen the pads and stick would hide the puck
     seeThrough(v) { mats.forEach(m => { m.transparent = v; m.opacity = v ? 0.45 : 1; m.depthWrite = !v; m.needsUpdate = true; }); },

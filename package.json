@@ -1,6 +1,6 @@
 {
   "name": "goalie-vr",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "MIT",
   "author": "Ingmar Ross",
@@ -11,6 +11,7 @@
     "quest": "node tools/quest.mjs open",
     "quest:wifi": "node tools/quest.mjs wifi",
     "quest:view": "node tools/quest.mjs view",
+    "quest:tv": "node tools/quest.mjs tv",
     "versions": "node tools/quest.mjs versions",
     "test": "node --test"
   }

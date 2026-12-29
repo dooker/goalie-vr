@@ -31,21 +31,46 @@ test('round length stays on the slider, and each length keeps its own best resul
   assert.notEqual(L.bestKey({ drill: 'mixed', level: 1, shots: 50 }), L.bestKey({ drill: 'mixed', level: 1, shots: 10 }));
 });
 
-test('the stick is fixed in the blocker hand, and only the ice moves it', () => {
-  const mul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
-  const about = (x, y, z, a) => ({ x: x * Math.sin(a / 2), y: y * Math.sin(a / 2), z: z * Math.sin(a / 2), w: Math.cos(a / 2) }), face = about(0, 1, 0, Math.PI / 2); // board to the shooter, fingers down
-  const from = (p, a) => ({ x: p.x - a.x, y: p.y - a.y, z: p.z - a.z }), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-  const a = L.stickPose({ x: 0.4, y: 1.3, z: -0.4 }, face), b = L.stickPose({ x: 0.9, y: 1.5, z: -0.7 }, face);
+const mul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
+const about = (x, y, z, a) => ({ x: x * Math.sin(a / 2), y: y * Math.sin(a / 2), z: z * Math.sin(a / 2), w: Math.cos(a / 2) }), FACE = about(0, 1, 0, Math.PI / 2); // board to the shooter, fingers down
+const from = (p, a) => ({ x: p.x - a.x, y: p.y - a.y, z: p.z - a.z }), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+test('the stick is one stiff piece of real size, fixed in the blocker hand; only the ice turns it', () => {
+  const a = L.stickPose({ x: 0.4, y: 1.3, z: -0.4 }, FACE), b = L.stickPose({ x: 0.9, y: 1.5, z: -0.7 }, FACE);
   assert.ok(a.heel.x < 0.4 && a.heel.z < -0.4 && a.toe.x < -0.99, 'blade in front, towards the middle');
-  assert.ok(gap(from(b.blade, a.blade), { x: 0.5, y: 0.2, z: -0.3 }) < 1e-9, 'follows every centimetre of the hand');
-  const t = L.stickPose({ x: 0.4, y: 1.3, z: -0.4 }, mul(about(0, 0, 1, 0.5), face)); assert.ok(gap(t.blade, a.blade) > 0.3, 'a turned blocker swings the blade');
-  // every way to hold it, also low over the ice: same length, never through the ice, no jumps
+  assert.ok(gap(from(b.heel, a.heel), { x: 0.5, y: 0.2, z: -0.3 }) < 1e-9, 'follows every centimetre of the hand');
+  const t = L.stickPose({ x: 0.4, y: 1.3, z: -0.4 }, mul(about(0, 0, 1, 0.5), FACE)); assert.ok(gap(t.tip, a.tip) > 0.3, 'a turned blocker swings the blade');
+  const stance = L.stickPose({ x: 0.4, y: 0.6, z: -0.4 }, FACE); assert.ok(Math.abs(stance.heel.y - stance.tip.y) < 0.01 && stance.heel.y < 0.01, 'flat on the ice in a stance');
+  // every way to hold it, also low over the ice: same shape, never through the ice, no jumps
   for (let i = 0; i < 300; i++) {
     const axis = [Math.sin(i), Math.cos(i * 1.7), Math.sin(i * 2.3 + 1)], l = Math.hypot(...axis), q0 = about(axis[0] / l, axis[1] / l, axis[2] / l, i * 0.37); let last = null;
     for (let y = 1.5; y > 0.12; y -= 0.004) {
       const hand = { x: 0.3, y, z: -0.4 }, s = L.stickPose(hand, q0, i % 2 ? 1 : -1);
-      assert.ok(Math.abs(gap(s.heel, hand) - L.STICK.length) < 1e-6); assert.ok(s.heel.y > 0.049 && s.heel.y + s.toe.y * 0.3 > 0.049, `through the ice at ${y}`);
-      if (last) assert.ok(gap(s.blade, last) < 0.09, `jumps ${gap(s.blade, last).toFixed(2)} m at ${y.toFixed(2)}`); last = s.blade;
+      assert.ok(Math.abs(gap(s.heel, s.tip) - 0.39) < 1e-6 && Math.abs(Math.acos(dot(s.dir, s.toe)) * 180 / Math.PI - 63) < 0.01, 'shape kept');
+      assert.ok(Math.abs(gap(s.heel, hand) - gap(a.heel, { x: 0.4, y: 1.3, z: -0.4 })) < 0.01, `hand off the stick at ${y}`);
+      assert.ok(Math.min(s.heel.y, s.tip.y) > 0.0035, `through the ice at ${y}`);
+      if (last) assert.ok(gap(s.tip, last) < 0.1, `jumps ${gap(s.tip, last).toFixed(2)} m at ${y.toFixed(2)}`); last = s.tip;
     }
   }
+});
+
+test('the puck leaves a surface by its angle, its speed and how it moves', () => {
+  const v = { x: 0, y: 0, z: 20 }, face = a => ({ x: Math.sin(a), y: 0, z: -Math.cos(a) }), deg = r => Math.atan2(r.x, -r.z) * 180 / Math.PI;
+  const flat = L.bounce(v, face(0), 'stick'); assert.ok(Math.abs(flat.x) < 1e-9 && flat.z < 0 && flat.z > -20, 'straight back, slower');
+  let was = 0; for (const a of [10, 20, 30, 40, 50, 60]) { const r = L.bounce(v, face(a * Math.PI / 180), 'stick'); assert.ok(r.x > 0 && deg(r) > was && deg(r) > a, `turned ${a}`); was = deg(r); assert.ok(Math.hypot(r.x, r.z) < 20); }
+  assert.ok(Math.hypot(...Object.values(L.bounce(v, face(70 * Math.PI / 180), 'stick'))) > 15, 'a glancing touch keeps its speed');
+  assert.ok(L.bounce(v, face(0), 'stick', { x: 0, y: 0, z: 5 }).z > flat.z, 'a stick that gives way kills the puck'); assert.ok(L.bounce(v, face(0), 'stick', { x: 0, y: 0, z: -5 }).z < flat.z, 'a poke sends it out');
+  assert.equal(L.bounce({ x: 0, y: 0, z: -5 }, face(0), 'stick'), null);
+});
+test('a shot along the ice is steered by the blade, out or into the net', () => {
+  const shoot = (yaw, x = 0.05) => {
+    const f = { x, y: L.PUCK_R, z: -8 }, s = { from: f, ...L.launch(f, { x, y: L.PUCK_R, z: L.GOAL_Z }, 80) }, q = mul(about(0, 1, 0, yaw), FACE), one = L.stickPose({ x: 0.3, y: 0.6, z: 0 }, q), mid = one.shapes[0].c;
+    const gear = L.stickPose({ x: 0.3 + x - mid.x, y: 0.6, z: -0.6 - mid.z }, q).shapes; let hit = null; for (let t = 0; t < s.time && !hit; t += 1 / 72) hit = L.firstTouch(s, t, t + 1 / 72, gear, gear);
+    assert.ok(hit, 'hits the blade'); return { hit, path: L.freePath(hit.point, hit.v), gear };
+  };
+  const straight = shoot(0), left = shoot(0.5), right = shoot(-0.5);
+  assert.ok(straight.hit.v.z < 0 && L.outcome(straight.path, straight.gear) === 'clear'); assert.ok(left.hit.v.x * right.hit.v.x < 0, 'to the side it faces');
+  assert.ok(straight.hit.v.y > 0, 'a blade that leans back lifts it');
+  const f = { x: 0.3, y: L.PUCK_R, z: -0.5 }; assert.equal(L.outcome(L.freePath(f, { x: 0.5, y: 0, z: 12 }), []), 'goal'); assert.equal(L.outcome(L.freePath(f, { x: 12, y: 0, z: 8 }), []), 'clear');
+  for (const p of L.freePath({ x: 0, y: 0.6, z: -1 }, { x: 1, y: 2, z: -6 }).path) assert.ok(p.y >= L.PUCK_R - 1e-9);
 });

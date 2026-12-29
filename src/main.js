@@ -44,10 +44,12 @@ function sound(kind) {
 
 /* ---------- controllers ---------- */
 const ray = new T.Raycaster(), M = new T.Matrix4();
+// Eyes and hands hang from the rig: it sinks when the goalie goes down with the button.
+const rig = new T.Group(); scene.add(rig); rig.add(camera);
 const hands = [0, 1].map(i => {
   const aim = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), h = { aim, grip, src: null, wasDown: false };
   h.line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 0, -2.5)]), new T.LineBasicMaterial({ color: 0xffd447 }));
-  aim.add(h.line); scene.add(aim, grip);
+  aim.add(h.line); rig.add(aim, grip);
   aim.addEventListener('connected', e => { h.src = e.data; }); aim.addEventListener('disconnected', () => { h.src = null; });
   aim.addEventListener('selectstart', () => { wakeSound(); if (game.mode !== 'menu') return; const id = pointAt(h); if (id === 'shots') { h.slides = true; setShots(menu.slide(uvAt(h)), h); } else press(id); });
   aim.addEventListener('selectend', () => { h.slides = false; });
@@ -81,16 +83,17 @@ function readPointer(e) {
 renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; const id = readPointer(e); if (mouse.slides) setShots(menu.slide(mouse.uv)); menu.hover(mouse.slides ? 'shots' : id); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { mouse.slides = false; });
 renderer.domElement.addEventListener('pointerdown', e => { if (renderer.xr.isPresenting) return; wakeSound(); const id = readPointer(e); if (id === 'shots') { mouse.slides = true; setShots(menu.slide(mouse.uv)); } else press(id); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && game.mode === 'play') toMenu(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && game.mode === 'play') toMenu(); if (e.code === 'Space' && game.mode === 'play') { down.key = true; e.preventDefault(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') down.key = false; }); addEventListener('blur', () => { down.key = false; });
 
 /* ---------- game ---------- */
-const game = { mode: 'start', shots: 0, saves: 0, log: [], shot: null, t: 0, phase: '', result: null, standY: 1.6, before: null };
+const game = { mode: 'start', shots: 0, saves: 0, log: [], shot: null, t: 0, phase: '', result: null, standY: 1.6, before: null, fly: null, flown: 0, seen: 0, first: null, pos: new T.Vector3() };
 const drill = () => L.DRILLS.find(d => d.id === set.drill);
 const app = { version: '', update: false, info: null };
 const redraw = () => menu.draw({ ...set, result: game.result, version: app.version, update: app.update, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
   game.mode = m; menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m !== 'start';
-  hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
+  rig.position.y = 0; down.ready = false; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
 function toMenu(result = null) { score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; setMode('menu'); redraw(); if (!result) score.draw('Goalie trainer', 'Pick a drill to begin'); lookForUpdate(); }
 function press(id) {
@@ -109,7 +112,7 @@ function press(id) {
 function startRound() {
   Object.assign(game, { total: set.shots, shots: 0, saves: 0, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
   team.forEach(m => { m.play = null; }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting);
-  score.hint(renderer.xr.isPresenting ? 'A or X: back to menu' : ''); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
+  score.hint(renderer.xr.isPresenting ? 'Stick trigger: down    A or X: menu' : ''); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
 }
 // Someone who is back in line gets the puck and leaves after a random pause.
 function nextShot() {
@@ -128,13 +131,25 @@ function moveTeam(dt) {
   });
 }
 function finish(saved, part, point) {
-  const s = game.shot; game.shots++; if (saved) game.saves++;
-  game.log.push({ x: s.target.x, y: s.target.y, saved, part, zone: s.zone, type: s.type });
-  score.draw(`${game.saves} / ${game.shots}`, `${saved ? `Save: ${part}` : `Goal: ${L.ZONE_NAMES[s.zone]}`}, ${s.type} ${Math.round(s.kmh)} km/h`, saved ? '#5fd38a' : '#ff8a91');
-  sound(saved ? 'save' : 'goal'); buzz(part, saved ? 1 : 0.3, saved ? 90 : 250);
-  game.phase = 'after'; game.t = 0; game.part = part; game.pos = new T.Vector3(point.x, point.y, point.z);
-  game.vel = saved ? new T.Vector3(s.v.x * 0.2 + (Math.random() - 0.5) * 3, 1, -s.v.z * 0.25) : new T.Vector3(0, 0, 0);
+  const s = game.shot, off = !saved && part; game.shots++; if (saved) game.saves++;
+  game.log.push({ x: off ? point.x : s.target.x, y: off ? point.y : s.target.y, saved, part, zone: s.zone, type: s.type });
+  score.draw(`${game.saves} / ${game.shots}`, `${saved ? `Save: ${part}` : off ? `Goal off the ${part}` : `Goal: ${L.ZONE_NAMES[s.zone]}`}, ${s.type} ${Math.round(s.kmh)} km/h`, saved ? '#5fd38a' : '#ff8a91');
+  if (!saved || part === 'glove') sound(saved ? 'save' : 'goal'); if (!off) buzz(part, saved ? 1 : 0.3, saved ? 90 : 250);
+  game.phase = 'after'; game.t0 = 0; game.part = part; game.done = !saved || part === 'glove'; game.pos.set(point.x, point.y, point.z);
 }
+// The puck moves on from `seen` to `t` and bounces off whatever it meets. Returns what the glove or the net caught.
+function flyOn(dt, now, gloves) {
+  let f = game.fly, end = null; const old = game.before;
+  for (let i = 0; i < 4; i++) {
+    const hit = L.firstTouch(f, game.seen, game.flown, old, gloves ? now : now.map(s => (s.name === 'glove' ? NOTHING : s)));
+    if (!hit) break;
+    if (hit.part === 'glove') { end = hit; break; }
+    game.first ??= hit.part; sound('save'); buzz(hit.part, 1, 90);
+    f = game.fly = L.freePath(hit.point, hit.v); game.flown -= hit.t; game.seen = 0;
+  }
+  game.seen = game.flown; return end;
+}
+const NOTHING = { name: 'nothing', c: { x: 0, y: -9, z: 0 }, r: 0.01 };
 function endRound() {
   const pct = Math.round(100 * game.saves / game.shots);
   const key = L.bestKey(set); set.best[key] = Math.max(set.best[key] ?? 0, pct); save();
@@ -155,34 +170,36 @@ const FACE = {
 // a point given in the model's space (left-hand catcher, right-hand blocker) -> world
 const inGear = (o, p) => { off.set(p.x * o.scale.x, p.y, p.z).applyQuaternion(o.quaternion).add(o.position); return { x: off.x, y: off.y, z: off.z }; };
 const turnOf = o => { const { x, y, z, w } = o.quaternion; return { x, y, z, w }; };
+const down = { key: false, ready: false, on: false }; // held: on the pads
+function goDown(dt) {
+  const stickHand = handFor(set.gloveLeft ? 'right' : 'left'), held = renderer.xr.isPresenting ? !!stickHand?.src.gamepad?.buttons?.[0]?.pressed : down.key;
+  if (!held) down.ready = true; down.on = held && down.ready; // the press that started the round does not count
+  const to = down.on ? Math.max(0, camera.position.y - L.DOWN * game.standY) : 0; rig.position.y += (-to - rig.position.y) * (1 - Math.exp(-dt * 12)); rig.updateMatrixWorld();
+}
 function moveGear(dt) {
+  goDown(dt);
   const gs = set.gloveLeft ? -1 : 1; gear.hands(set.gloveLeft);
   if (renderer.xr.isPresenting) {
     const a = handFor(set.gloveLeft ? 'left' : 'right'), b = handFor(set.gloveLeft ? 'right' : 'left');
     for (const [h, o] of [[a, gear.glove], [b, gear.blocker]]) {
       if (!h) continue;
-      h.grip.getWorldPosition(o.position); h.grip.getWorldQuaternion(o.quaternion);
+      h.grip.getWorldPosition(o.position); h.grip.getWorldQuaternion(o.quaternion); o.position.y = Math.max(0.1, o.position.y); // not through the ice
     }
   } else {
-    const k = 1 - Math.exp(-dt * 22), onGlove = mouse.x * gs > 0, down = mouse.on && mouse.y < 0.6;
+    const k = 1 - Math.exp(-dt * 22), onGlove = mouse.x * gs > 0, low = mouse.on && mouse.y < 0.6;
     const go = (o, x, y) => { o.position.x += (x - o.position.x) * k; o.position.y += (y - o.position.y) * k; o.position.z = -0.8; o.quaternion.copy(FACE[o === gear.glove ? 'glove' : 'blocker'][o.scale.x]); };
     go(gear.glove, onGlove && mouse.on ? mouse.x : gs * 0.5, onGlove && mouse.on ? mouse.y : 1.1);
     go(gear.blocker, !onGlove && mouse.on ? mouse.x : -gs * 0.5, !onGlove && mouse.on ? mouse.y : 1.1);
-    camera.position.y += ((down ? 1.1 : 1.6) - camera.position.y) * (1 - Math.exp(-dt * 12));
+    camera.position.y += ((low ? 1.1 : 1.6) - camera.position.y) * (1 - Math.exp(-dt * 12));
   }
 }
-const off = new T.Vector3(), along = new T.Vector3(), toe = new T.Vector3(), face = new T.Vector3();
+const off = new T.Vector3();
 function shapes() {
   const head = headPos(), out = [];
   out.push({ name: 'glove', c: inGear(gear.glove, POCKET), r: POCKET.r - L.PUCK_R / 2 }, { name: 'glove', c: inGear(gear.glove, CUFF), h: CUFF.h, q: turnOf(gear.glove) });
   out.push({ name: 'blocker', c: inGear(gear.blocker, BOARD), h: BOARD.h, q: turnOf(gear.blocker) });
-  const hand = gear.blocker.position, st = L.stickPose(hand, turnOf(gear.blocker), gear.blocker.scale.x);
-  along.copy(st.dir); toe.copy(st.toe); face.crossVectors(along, toe).normalize(); // blade and paddle face the same way
-  gear.blade.position.copy(st.blade); gear.blade.quaternion.setFromRotationMatrix(M.makeBasis(toe, off.crossVectors(face, toe), face));
-  gear.shaft.position.copy(hand).addScaledVector(along, L.STICK.length / 2); gear.shaft.quaternion.setFromRotationMatrix(M.makeBasis(off.crossVectors(along, face), along, face));
-  gear.butt.position.copy(hand).addScaledVector(along, -0.13); gear.butt.quaternion.copy(gear.shaft.quaternion);
-  const paddle = off.copy(hand).addScaledVector(along, 0.55); // the wide part below the fist
-  out.push({ name: 'stick', c: st.blade, h: { x: 0.19, y: 0.05, z: 0.03 }, q: turnOf(gear.blade) }, { name: 'stick', c: { x: paddle.x, y: paddle.y, z: paddle.z }, h: { x: 0.044, y: 0.36, z: 0.013 }, q: turnOf(gear.shaft) });
+  const st = L.stickPose(gear.blocker.position, turnOf(gear.blocker), gear.blocker.scale.x); out.push(...st.shapes);
+  gear.stick.position.copy(st.heel); gear.stick.quaternion.copy(st.q);
   const body = L.bodyShapes(head, game.standY);
   gear.pads.forEach((m, i) => { const s = body[2 + i]; m.position.set(s.c.x, s.c.y, s.c.z); m.scale.set(s.h.x * 2, s.h.y * 2, s.h.z * 2); });
   return out.concat(body);
@@ -193,18 +210,21 @@ function step(dt) {
   if (game.phase === 'wait' && game.t > 0) nextShot();
   else if (game.phase === 'rush') {
     const m = game.active;
-    if (m.t >= m.play.tR) { game.phase = 'fly'; game.t = m.t - m.play.tR; sound('shot'); }
-    if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.t) : m.pose.puck);
+    if (m.t >= m.play.tR) { game.phase = 'fly'; game.fly = s; game.flown = m.t - m.play.tR; game.seen = 0; game.first = null; sound('shot'); }
+    if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.flown) : m.pose.puck);
   } else if (game.phase === 'fly') {
-    const hit = L.firstTouch(s, Math.max(0, game.t - dt), game.t, game.before, now);
-    if (hit) finish(true, hit.part, hit.point);
-    else if (game.t >= s.time) finish(false, '', L.puckAt(s, s.time + 0.02));
-    else { puck.set(L.puckAt(s, game.t)); puck.puck.rotation.y += dt * 25; }
+    game.flown += dt; const caught = flyOn(dt, now, true), f = game.fly, p = L.puckAt(f, game.flown);
+    if (caught) finish(true, 'glove', caught.point);
+    else if (!f.path) { if (game.flown >= f.time) finish(false, '', L.puckAt(f, f.time + 0.02)); }
+    else if (f.goal && game.flown >= f.goal.t) finish(false, game.first, L.puckAt(f, f.goal.t));
+    else if (game.flown > 0.9 || (game.seen0 !== f && L.outcome(f, now) === 'clear')) finish(true, game.first, p); // it cannot go in any more
+    game.seen0 = game.fly; if (game.phase === 'fly') { puck.set(p); puck.puck.rotation.y += dt * 25; }
   } else if (game.phase === 'after') {
+    game.t0 += dt;
     if (game.part === 'glove') game.pos.copy(inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }));
-    else { game.vel.y -= L.G * dt; game.pos.addScaledVector(game.vel, dt); if (game.pos.y < L.PUCK_R) { game.pos.y = L.PUCK_R; game.vel.y *= -0.3; } }
+    else if (!game.done) { game.flown += dt; flyOn(dt, now, false); const g = game.fly.goal; if (g && game.flown >= g.t) game.done = true; game.pos.copy(L.puckAt(game.fly, g ? Math.min(g.t - 0.01, game.flown) : game.flown)); }
     puck.set(game.pos);
-    if (game.t > 1.2) { puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = -0.3 - Math.random() * 0.7; } }
+    if (game.t0 > 1.2) { puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = -0.3 - Math.random() * 0.7; } }
   }
   game.before = now;
 }

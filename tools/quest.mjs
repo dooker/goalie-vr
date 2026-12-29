@@ -1,4 +1,4 @@
-// Talks to the headset with adb. npm run quest | quest:wifi | quest:view | versions
+// Talks to the headset with adb. npm run quest | quest:wifi | quest:view | quest:tv | versions
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,10 @@ function quests() {
 }
 function find() {
   let q = quests();
-  if (!q.length && existsSync(SAVED)) { quiet('adb', 'connect', readFileSync(SAVED, 'utf8').trim()); q = quests(); }
+  // a headset that slept leaves a dead connection behind: drop it, then connect again
+  if (!q.length && existsSync(SAVED)) { const to = readFileSync(SAVED, 'utf8').trim(); quiet('adb', 'disconnect', to); quiet('adb', 'connect', to); q = quests(); }
+  // the headset reaches this computer's app through every connection, so taking the cable off does not cut it
+  for (const { id } of q) quiet('adb', '-s', id, 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   return q[0];
 }
 const missing = () => { console.log(/unauthorized/.test(quiet('adb', 'devices')) ? 'The headset is there but has not allowed this computer: put it on and choose Allow.' : 'No Quest found. Wake it and connect the cable. After a restart of the headset, run "npm run quest:wifi" with the cable once.'); process.exit(1); };
@@ -22,8 +25,7 @@ const missing = () => { console.log(/unauthorized/.test(quiet('adb', 'devices'))
 async function open(q = find()) {
   if (!q) missing();
   if (!await get(HERE).then(r => r.ok, () => false)) { console.log('Start the app first, in another terminal: npm start'); process.exit(1); }
-  // on every connection, so taking the cable off does not cut the app from this computer
-  for (const id of new Set([q.id, ...quests().map(d => d.id)])) run('adb', '-s', id, 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+  run('adb', '-s', q.id, 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   run('adb', '-s', q.id, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', HERE);
   console.log(`Opened on the Quest over ${q.wifi ? 'Wi-Fi' : 'the cable'}.`);
 }
@@ -44,11 +46,20 @@ async function wifi() {
 }
 
 // What the goalie sees, in a window on this computer: one eye, picture only.
-async function view() {
+async function view(...more) {
   const q = find(); if (!q) missing();
   if (!quiet('which', 'scrcpy')) { console.log('Install scrcpy first: brew install scrcpy'); process.exit(1); }
   console.log('Close the window to stop.');
-  spawnSync('scrcpy', ['-s', q.id, '--crop=1600:900:2017:510', '--max-size=1280', '--max-fps=30', '--no-audio', '--no-control', '--window-title=Quest'], { stdio: 'inherit' });
+  spawnSync('scrcpy', ['-s', q.id, '--crop=1536:864:2050:620', '--max-size=1280', '--max-fps=30', '--no-audio', '--no-control', '--window-title=Quest', ...more], { stdio: 'inherit' });
+}
+
+// The same, filling the TV. A Mac shows the TV as a second screen or as a copy of its own; both work.
+function tv() {
+  // every screen's name and corner, measured from the top left of the main one
+  const list = quiet('osascript', '-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const s = $.NSScreen.screens.js, H = s[0].frame.size.height; JSON.stringify(s.map(d => ({ name: d.localizedName.js, x: d.frame.origin.x, y: H - d.frame.origin.y - d.frame.size.height, w: d.frame.size.width, h: d.frame.size.height })))`);
+  const all = list ? JSON.parse(list) : [], out = all.find(d => !/built-in|color lcd|retina/i.test(d.name));
+  console.log(out ? `Opening on "${out.name}". Option + F leaves full screen.` : 'No TV found, so it opens on this screen. To use the TV: Control Centre > Screen Mirroring, pick the TV, then run this again.');
+  return view('--fullscreen', ...(out ? [`--window-x=${Math.round(out.x + out.w / 4)}`, `--window-y=${Math.round(out.y + out.h / 4)}`, `--window-width=${Math.round(out.w / 2)}`, `--window-height=${Math.round(out.h / 2)}`] : []));
 }
 
 async function headset() {
@@ -76,4 +87,4 @@ async function versions() {
   ]);
   console.log(`This Mac   ${mac}${unsaved ? `, ${unsaved} files not committed` : ''}\nGitHub     ${hub}\nWeb        ${web}\nHeadset    ${quest}`);
 }
-await ({ open, wifi, view, versions }[process.argv[2]] ?? open)(); process.exit(0);
+await ({ open, wifi, view, tv, versions }[process.argv[2]] ?? open)(); process.exit(0);

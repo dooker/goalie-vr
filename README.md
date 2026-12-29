@@ -58,8 +58,12 @@ home, not on a public network. Restarting the headset closes it.
     npm run quest:view
 
 shows one eye in a window on this computer, over the cable or Wi-Fi. Needs `brew install scrcpy`. If the picture is
-off centre, change the crop in `tools/quest.mjs`. Without tools: Cast in the headset, to the Meta Horizon phone app or
-to a computer's browser.
+off centre, change the crop in `tools/quest.mjs`.
+
+On a TV, either:
+
+- in the headset, open the camera or sharing menu, choose Cast and pick the TV (it needs Google Cast), or
+- connect the Mac to the TV (Control Centre > Screen Mirroring), then `npm run quest:tv`: it opens on the TV.
 
 ## Which version is where
 
@@ -81,6 +85,7 @@ and open the address in the Quest browser. Anyone with the address can open it.
 
 - Menu: point and pull the trigger
 - Left and right controller: catcher and blocker, each on its own hand. On screen the mouse moves the nearest one.
+- Hold the trigger of the stick hand: down on the pads; let go: up (space bar on screen)
 - A or X: leave the round
 - Stand facing the shooters when you press Start; your standing height is measured then.
   Drop to your knees or crouch and the pads go into the butterfly.
