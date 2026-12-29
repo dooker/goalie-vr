@@ -2,10 +2,13 @@
 import * as T from 'three';
 import { makeRig, solve } from './pose.js';
 
-const NUMBERS = ['28', '29', '23'], NAME = 'VANTAA';
+// The shooters first, then the goalie's own defenders in blue.
+const NUMBERS = ['28', '29', '23', '14', '91'], NAME = 'VANTAA', OWN = ['44', '55', '62', '77'];
+const BLUE = { 0xf1f4f7: 0x1d4f9c, 0xf26a21: 0xf4f7fa }; // their jersey: white cloth turns blue, orange stripes turn white
 const SKINS = [0xffffff, 0xd9b08c, 0xf0d2b8]; // tints for three different faces
 
-export async function loadPlayers(scene, count) {
+export const SQUAD = NUMBERS.length; // from this body on they are defenders
+export async function loadPlayers(scene) {
   const [info, data] = await Promise.all([fetch('./assets/player.json').then(r => r.json()), fetch('./assets/player.bin').then(r => r.arrayBuffer())]);
   const P = info.parts, get = (A, k) => new A(data, P[k][0], P[k][1]), names = Object.keys(info.joints);
   const geo = new T.BufferGeometry();
@@ -16,17 +19,18 @@ export async function loadPlayers(scene, count) {
   geo.setAttribute('uv', new T.BufferAttribute(get(Uint16Array, 'uv'), 2, true));
   geo.setIndex(new T.BufferAttribute(get(Uint16Array, 'index'), 1));
   const cloth = (info.triangles - info.marks) * 3; geo.addGroup(0, cloth, 0); geo.addGroup(cloth, info.marks * 3, 1); // body, then number and name
-  const marks = NUMBERS.map(n => new T.MeshLambertMaterial({ map: marksTexture(n), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  const body = new T.MeshLambertMaterial({ vertexColors: true }), wood = new T.MeshLambertMaterial({ vertexColors: true }), tape = new T.MeshLambertMaterial({ color: 0xd8212f });
+  const marks = [...NUMBERS.map(n => marksTexture(n, NAME, '#f26a21', '#1a2747')), ...OWN.map(n => marksTexture(n, '', '#1a2747', '#f4f7fa'))].map(map => new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const body = new T.MeshLambertMaterial({ vertexColors: true }), wood = new T.MeshLambertMaterial({ vertexColors: true }), tape = new T.MeshLambertMaterial({ color: 0xd8212f }), white = new T.MeshLambertMaterial({ color: 0xe9edf0 });
   const soft = new T.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.5, depthWrite: false });
   const shaftGeo = tapedShaft(), bladeGeo = curvedBlade(), blobGeo = new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
 
-  return Array.from({ length: count }, (_, i) => {
+  return marks.map((mark, i) => {
     // same shape, own colours: only the face is tinted
     const g = geo.clone(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.groups = geo.groups;
     const col = new Uint8Array(get(Uint8Array, 'color')), tint = new T.Color().setHex(SKINS[i % 3], T.LinearSRGBColorSpace), lin = new T.Color();
     const out = new Float32Array(info.vertices * 3);
     for (let v = 0; v < info.vertices; v++) {
+      const swap = i >= SQUAD && v >= info.face[1] && BLUE[col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2]]; if (swap) { lin.set(swap).toArray(out, v * 3); continue; }
       lin.setRGB(col[v * 4] / 255, col[v * 4 + 1] / 255, col[v * 4 + 2] / 255, T.SRGBColorSpace);
       if (v >= info.face[0] && v < info.face[1]) lin.multiply(tint);
       lin.toArray(out, v * 3);
@@ -35,10 +39,10 @@ export async function loadPlayers(scene, count) {
 
     const group = new T.Group(), rig = makeRig(info.joints), bones = names.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; group.add(b); return b; });
     const inverse = names.map(n => new T.Matrix4().makeTranslation(-info.joints[n][0], -info.joints[n][1], -info.joints[n][2]));
-    const mesh = new T.SkinnedMesh(g, [body, marks[i % marks.length]]); mesh.bindMode = T.DetachedBindMode; mesh.bind(new T.Skeleton(bones, inverse), new T.Matrix4()); mesh.frustumCulled = false;
-    const shaft = new T.Mesh(shaftGeo, wood), blade = new T.Mesh(bladeGeo, tape), shadow = new T.Mesh(blobGeo, soft); shadow.position.y = 0.008;
+    const mesh = new T.SkinnedMesh(g, [body, mark]); mesh.bindMode = T.DetachedBindMode; mesh.bind(new T.Skeleton(bones, inverse), new T.Matrix4()); mesh.frustumCulled = false;
+    const shaft = new T.Mesh(shaftGeo, wood), blade = new T.Mesh(bladeGeo, i < SQUAD ? tape : white), shadow = new T.Mesh(blobGeo, soft); shadow.position.y = 0.008;
     scene.add(mesh); group.add(shaft, blade, shadow); scene.add(group);
-    return { group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1) };
+    const p = { group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; } }; p.show(false); return p;
   });
 }
 
@@ -69,16 +73,16 @@ const GLYPH = {
   5: ['40 00 04 34 45 47 38 18 07'], 6: ['41 30 10 01 07 18 38 47 45 34 04'], 7: ['00 40 41 18'], 8: ['14 03 01 10 30 41 43 34 14 05 07 18 38 47 45 34'], 9: ['07 18 38 47 41 30 10 01 03 14 44'],
   V: ['00 28 40'], A: ['08 20 48', '15 35'], N: ['08 00 48 40'], T: ['00 40', '20 28'],
 };
-function marksTexture(number) { // left half: the number; right half, middle quarter: the name
+function marksTexture(number, name, rim, fill) { // left half: the number; right half, middle quarter: the name
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.lineJoin = 'miter'; g.miterLimit = 3; g.lineCap = 'butt';
   const word = (text, x, y, w, h, thick, edge) => { // x, y, w, h: box for the middle of the strokes
     const cell = w / (text.length * 4 + (text.length - 1) * 2.4);
-    for (const [color, width] of [['#f26a21', thick + edge * 2], ['#1a2747', thick]]) {
+    for (const [color, width] of [[rim, thick + edge * 2], [fill, thick]]) {
       g.strokeStyle = color; g.lineWidth = width;
       [...text].forEach((ch, i) => GLYPH[ch].forEach(s => { const P = s.split(' ').map(p => [x + (i * 6.4 + +p[0]) * cell, y + +p[1] / 8 * h]); g.beginPath(); P.forEach(p => g.lineTo(...p)); if (s.slice(0, 2) === s.slice(-2)) g.closePath(); g.stroke(); }));
     }
   };
-  word(number, 62, 62, 388, 388, 58, 13); word(NAME, 540, 212, 456, 88, 17, 5);
+  word(number, 62, 62, 388, 388, 58, 13); if (name) word(name, 540, 212, 456, 88, 17, 5);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function blobTexture() {

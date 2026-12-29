@@ -5,7 +5,7 @@ import * as P from '../src/play.js';
 
 function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; }; }
 const plays = [];
-for (const drill of L.DRILLS) for (let level = 0; level < 3; level++) for (let i = 0; i < 40; i++)
+for (const drill of L.DRILLS.filter(d => !d.cast)) for (let level = 0; level < 3; level++) for (let i = 0; i < 40; i++)
   plays.push({ drill, level, play: P.makePlay({ player: i % 3, drill, level, kmh: 40 + (i % 6) * 20, gloveLeft: i % 2 === 0, rnd: rng(i * 97 + level * 7 + 1) }) });
 
 test('every shot starts at the puck, ends on target and never dips under the ice', () => {

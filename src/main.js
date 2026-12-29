@@ -1,9 +1,10 @@
 import * as T from 'three';
 import * as L from './logic.js';
-import { LEVELS, PLAYERS, makePlay, samplePlay, idlePose } from './play.js';
+import { LEVELS, samplePlay, idlePose } from './play.js';
+import { castOf, makeScene, planRebound } from './team.js';
 import { buildWorld, buildPuck } from './world.js';
 import { buildGear, POCKET, CUFF, BOARD } from './gear.js';
-import { loadPlayers, movePlayer } from './player.js';
+import { SQUAD, loadPlayers, movePlayer } from './player.js';
 import { buildMenu, buildScoreboard, clampSpeed } from './board.js';
 import * as V from './version.js';
 import { areaSize, tooSmall, outline } from './area.js';
@@ -16,11 +17,17 @@ document.body.prepend(renderer.domElement);
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, 0.05, 90);
 camera.position.set(0, 1.6, 0);
 buildWorld(scene);
-const team = (await loadPlayers(scene, PLAYERS.length)).map(body => ({ body, play: null, t: 0 }));
+const bodies = await loadPlayers(scene); let team = [], cast = null;
+// Who is on the ice for this drill: shooters get the first bodies, the goalie's own defenders the blue ones.
+function setCast(drill) {
+  const C = castOf(drill); if (C === cast) return; cast = C; bodies.forEach(b => b.show(false)); let them = 0, own = SQUAD;
+  team = C.men.map(man => { const body = bodies[man.defend ? own++ : them++]; return { man, body, play: null, t: 0 }; }); dress();
+}
+const dress = () => team.forEach(m => m.body.show(game.mode === 'play' || !m.man.front)); // the one in front would stand in the menu
 const puck = buildPuck(scene), gear = buildGear(scene), menu = buildMenu(scene), score = buildScoreboard(scene);
 
 /* ---------- settings ---------- */
-const KEY = 'goalie-trainer-v1';
+const KEY = 'goalie-trainer-v1'; // the app's first name; a new key would lose everyone's results
 const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 1, gloveLeft: true, tapDown: false, best: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 if (!L.DRILLS.some(d => d.id === set.drill)) set.drill = 'warmup';
@@ -92,16 +99,16 @@ const drill = () => L.DRILLS.find(d => d.id === set.drill);
 const app = { version: '', update: '', info: null }; // update: the newer version's name, once there is one
 const redraw = () => menu.draw({ ...set, result: game.result, version: app.version, update: app.update, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
-  game.mode = m; menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m !== 'start';
+  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m !== 'start';
   rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
-function toMenu(result = null) { score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; setMode('menu'); redraw(); if (!result) score.draw('Goalie trainer', 'Pick a drill to begin'); lookForUpdate(); }
+function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
 function press(id) {
   if (!id || game.mode !== 'menu') return;
   if (id === 'space') { area.ok = true; return redraw(); }
   if (id === 'start') return startRound();
   if (id === 'update') return V.update();
-  if (id.startsWith('drill:')) set.drill = id.slice(6);
+  if (id.startsWith('drill:')) { set.drill = id.slice(6); setCast(drill()); }
   if (id === 'slower') set.speed = clampSpeed(set.speed - 10);
   if (id === 'faster') set.speed = clampSpeed(set.speed + 10);
   if (id.startsWith('level:')) set.level = +id.slice(6);
@@ -112,23 +119,24 @@ function press(id) {
 }
 function startRound() {
   Object.assign(game, { total: set.shots, shots: 0, saves: 0, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
-  team.forEach(m => { m.play = null; }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting);
+  setCast(drill()); team.forEach(m => { m.play = null; }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting);
   score.hint(renderer.xr.isPresenting ? `${set.tapDown ? 'Tap trigger: down, up' : 'Hold trigger: down'}    A or X: menu` : ''); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
 }
-// Someone who is back in line gets the puck and leaves after a random pause.
+// A player or a group that is back in line gets the puck and starts after a random pause.
 function nextShot() {
-  const free = team.map((m, i) => i).filter(i => !team[i].play), other = free.filter(i => i !== game.last), from = other.length ? other : free;
+  const free = cast.groups.map((g, i) => i).filter(i => cast.groups[i].every(j => !team[j].play)), other = free.filter(i => i !== game.last), from = other.length ? other : free;
   if (!from.length) return;
-  const i = from[Math.floor(Math.random() * from.length)], m = team[i]; game.last = i;
-  m.play = makePlay({ player: i, drill: drill(), level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft }); m.t = -0.2 - Math.random() * 1.6;
-  game.active = m; game.shot = m.play.shot; game.phase = 'rush'; puck.show(true); puck.puck.rotation.set(0, 0, 0);
+  const i = game.last = from[Math.floor(Math.random() * from.length)], t = -0.2 - Math.random() * (cast.zone ? 0.7 : 1.6);
+  const S = game.plan = makeScene({ drill: drill(), group: cast.groups[i], level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft });
+  for (const j in S.men) Object.assign(team[j], { play: S.men[j], t });
+  game.active = team[S.shooter]; game.shot = S.shot; game.phase = 'rush'; puck.show(true); puck.puck.rotation.set(0, 0, 0);
 }
 let clock = 0;
 function moveTeam(dt) {
   clock += dt;
   team.forEach((m, i) => {
     if (m.play && (m.t += dt) >= m.play.end) m.play = null;
-    m.pose = m.play ? samplePlay(m.play, m.t) : idlePose(i); movePlayer(m.body, m.pose, clock + i * 1.3);
+    m.pose = m.play ? samplePlay(m.play, m.t) : idlePose(m.man); movePlayer(m.body, m.pose, clock + i * 1.3);
   });
 }
 function finish(saved, part, point) {
@@ -136,7 +144,13 @@ function finish(saved, part, point) {
   game.log.push({ x: off ? point.x : s.target.x, y: off ? point.y : s.target.y, saved, part, zone: s.zone, type: s.type });
   score.draw(`${game.saves} / ${game.shots}`, `${saved ? `Save: ${part}` : off ? `Goal off the ${part}` : `Goal: ${L.ZONE_NAMES[s.zone]}`}, ${s.type} ${Math.round(s.kmh)} km/h`, saved ? '#5fd38a' : '#ff8a91');
   if (!saved || part === 'glove') sound(saved ? 'save' : 'goal'); if (!off) buzz(part, saved ? 1 : 0.3, saved ? 90 : 250);
-  game.phase = 'after'; game.t0 = 0; game.part = part; game.done = !saved || part === 'glove'; game.pos.set(point.x, point.y, point.z);
+  game.phase = 'after'; game.t0 = 0; game.again = saved && part !== 'glove' && !!drill().rebound && game.shots < game.total; game.part = part; game.done = !saved || part === 'glove'; game.pos.set(point.x, point.y, point.z);
+}
+// A save that leaves the puck in front: the nearest attacker shoots it again, and that counts as a shot of its own.
+function looseShot() {
+  game.again = false; if (!game.fly.path) return;
+  const r = planRebound({ team, fly: game.fly, flown: game.flown, drill: drill(), level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft });
+  if (r) { Object.assign(team[r.i], { play: r.play, t: 0 }); game.loose = r; game.phase = 'loose'; }
 }
 // The puck moves on from `seen` to `t` and bounces off whatever it meets. Returns what the glove or the net caught.
 function flyOn(dt, now, gloves) {
@@ -212,14 +226,21 @@ function step(dt) {
   else if (game.phase === 'rush') {
     const m = game.active;
     if (m.t >= m.play.tR) { game.phase = 'fly'; game.fly = s; game.flown = m.t - m.play.tR; game.seen = 0; game.first = null; sound('shot'); }
-    if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.flown) : m.pose.puck);
+    if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.flown) : game.plan.puck(m.t));
   } else if (game.phase === 'fly') {
-    game.flown += dt; const caught = flyOn(dt, now, true), f = game.fly, p = L.puckAt(f, game.flown);
+    game.flown += dt; const tip = game.fly.next; if (tip && game.flown >= game.fly.time) { game.flown -= game.fly.time; game.fly = tip; game.seen = 0; sound('save'); } // off the blade of the player in front
+    const caught = flyOn(dt, now, true), f = game.fly, p = L.puckAt(f, game.flown);
     if (caught) finish(true, 'glove', caught.point);
     else if (!f.path) { if (game.flown >= f.time) finish(false, '', L.puckAt(f, f.time + 0.02)); }
     else if (f.goal && game.flown >= f.goal.t) finish(false, game.first, L.puckAt(f, f.goal.t));
     else if (game.flown > 0.9 || (game.seen0 !== f && L.outcome(f, now) === 'clear')) finish(true, game.first, p); // it cannot go in any more
-    game.seen0 = game.fly; if (game.phase === 'fly') { puck.set(p); puck.puck.rotation.y += dt * 25; }
+    if (game.again) looseShot(); game.seen0 = game.fly; if (game.phase === 'fly') { puck.set(p); puck.puck.rotation.y += dt * 25; }
+  } else if (game.phase === 'loose') { // the puck lies in front and an attacker is on his way
+    const r = game.loose, was = game.fly; game.flown += dt; const caught = flyOn(dt, now, true), p = L.puckAt(game.fly, game.flown);
+    if (caught) { game.phase = 'after'; game.t0 = 0; game.part = 'glove'; game.done = true; sound('save'); buzz('glove', 1, 90); }
+    else if (game.fly !== was) { game.phase = 'after'; game.t0 = 0; game.done = false; } // the goalie got a pad or stick on it
+    else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = team[r.i].t - r.T; game.seen = 0; game.first = null; sound('shot'); }
+    puck.set(game.phase === 'fly' ? r.shot.from : p);
   } else if (game.phase === 'after') {
     game.t0 += dt;
     if (game.part === 'glove') game.pos.copy(inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }));
@@ -243,7 +264,7 @@ async function openArea(s) {
   try { area.space = await s.requestReferenceSpace('bounded-floor'); } catch { area.known = true; note('no play area'); if (game.mode === 'menu') redraw(); }
   s.addEventListener('visibilitychange', () => {
     note(s.visibilityState); if (s.visibilityState === 'visible') return;
-    if (game.mode === 'play' && (game.phase === 'rush' || game.phase === 'fly')) { game.active.play = null; puck.show(false); game.phase = 'wait'; game.t = -2; } // that shot does not count
+    if (game.mode === 'play' && ['rush', 'fly', 'loose'].includes(game.phase)) { team.forEach(m => { m.play = null; }); puck.show(false); game.phase = 'wait'; game.t = -2; } // that shot does not count
     game.before = null;
   });
 }
@@ -283,7 +304,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* ---------- start page ---------- */
-setMode('start'); score.draw('Goalie trainer', 'Pick a drill to begin');
+setMode('start'); score.draw('I Gooli!', 'Pick a drill to begin');
 V.running().then(v => { app.info = v; app.version = $('version').textContent = v.label; if (game.mode === 'menu') redraw(); }, () => { $('version').textContent = 'Version unknown'; });
 $('version').onclick = () => { if (app.update) V.update(); };
 async function lookForUpdate() { // never during a round
@@ -307,4 +328,4 @@ $('vr').onclick = async () => {
   $('msg').textContent = ok ? 'Clear the space around you and put on the wrist straps.' : 'To play in VR, open this page in the browser on your Quest. On screen, move the mouse or your finger; go low to drop into the butterfly.';
 })();
 renderer.setAnimationLoop(frame);
-window.goalie = { area, trace, app, lookForUpdate, gear, puckObj: puck, team, moveTeam, game, set, mouse, press, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console
+window.goalie = { area, trace, app, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, setCast, moveTeam, game, set, mouse, press, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console

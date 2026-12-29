@@ -2,6 +2,17 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.7.0 (preview), 2026-12-29
+
+- **The app is now called I Gooli!** Your results and settings stay.
+- **Seven new drills.** Standing shot: five shooters shoot from their spots. 2 on 0: two players pass across and shoot.
+  Screen: a player in front of you follows the puck and blocks your view of long shots. Power play: your team lost the
+  puck and it comes back 2 on 1. Penalty kill: 5 on 4 against you, with passes, one-timers and a screen.
+  Tips and rebounds: the player in front redirects shots. Behind the net: a player comes round it or passes out front.
+- **Real rebounds** in the last two: leave the puck in front and an attacker shoots it again. Catch it and it is dead.
+- The goalie's own defenders, in blue. They stay out of the shooting lanes, so every shot reaches you.
+- The menu shows the drills in three columns, with a line about the chosen one.
+
 ## 0.6.0 (preview), 2026-12-29
 
 - **Pads of a fixed size that tilt.** When you lean or go down, the skates slide out along the ice, the knees keep their

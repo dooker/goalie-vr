@@ -1,9 +1,11 @@
-# Goalie trainer for Quest 2
+# I Gooli!
+
+Ice hockey goalie trainer for Quest 2.
 
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Six drills, 5 to 100 shots a round, up to 140 km/h, with a map of what you saved.
+Thirteen drills, 5 to 100 shots a round, up to 140 km/h, with a map of what you saved.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![A shot on its way to the net, in the on-screen mode](docs/screenshot.jpg)
@@ -99,14 +101,30 @@ and open the address in the Quest browser. Anyone with the address can open it.
 - Trigger of the stick hand (space bar on screen): down on the pads. "Go down" in the menu sets how: hold it to stay
   down, or tap once for down and once more for up
 - A or X: leave the round
+- In Tips and rebounds and Behind the net, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.
   Lean down or drop to your knees and the pads tilt with the skates sliding out: the gap between the knees stays, and
   there is room under the pads. The go-down button lays them flat and closes the gap.
+
+## Drills
+
+| Drill | What comes at you |
+|---|---|
+| Warm-up, Glove side, Blocker side, Butterfly, Mixed | One shooter at a time, to the corners in the name |
+| Breakaway | One on one with dekes in close |
+| Standing shot | Five shooters who shoot from where they stand |
+| 2 on 0 | Two players alone, passes across |
+| Screen | Long shots with a player in front blocking your view |
+| Power play | Your team lost the puck: 2 on 1 the other way |
+| Penalty kill | 5 on 4 against you: passes, one-timers and a screen |
+| Tips and rebounds | The player in front redirects shots, and shoots pucks you leave lying |
+| Behind the net | Look over your shoulder: a player comes round the net, or passes out front |
 
 ## Where to tune
 
 - `src/logic.js`: drills, shot zones, speeds, size of the body and pads
 - `src/play.js`: how shooters skate, deke, fake and shoot, and the Clear / Game / Tricky levels
+- `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
@@ -125,4 +143,4 @@ With the cable in, open chrome://inspect/#devices in Chrome on the computer and 
 ## License
 
 [MIT](LICENSE) © 2026 Ingmar Ross. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for three.js, the
-shooters' head (CC0, Quaternius), the tools Goalie trainer relies on and the trademarks mentioned here.
+shooters' head (CC0, Quaternius), the tools I Gooli! relies on and the trademarks mentioned here.

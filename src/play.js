@@ -21,26 +21,26 @@ export const SHOTS_BY = {
   wrist: { load: 0.42, pace: [0.7, 0.95] }, snap: { load: 0.27, pace: [0.65, 0.9] },
   slap: { load: 0.62, pace: [0.85, 1] }, backhand: { load: 0.4, pace: [0.5, 0.7] },
 };
-const MIX = { rush: ['wrist', 'wrist', 'wrist', 'snap', 'snap', 'snap', 'slap', 'slap', 'backhand'], break: ['wrist', 'snap', 'snap', 'backhand', 'backhand'] };
+export const MIX = { rush: ['wrist', 'wrist', 'wrist', 'snap', 'snap', 'snap', 'slap', 'slap', 'backhand'], break: ['wrist', 'snap', 'snap', 'backhand', 'backhand'] };
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
-const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
+export const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 /* ---------- hands: keyframes for puck, blade, shoulders and eyes ---------- */
 // a,b puck; oa,ob,y blade away from the puck; c side of the puck the blade is on;
 // w how much the blade is set for a shot at (ax, ay); bh backhand; tw shoulders
-// turned to the forehand side; cr knee bend; lx where the head looks on the goal line.
-const CARRY = { a: 0.3, b: 0.98, oa: 0, ob: 0, y: 0, c: 0.045, w: 0, ax: 0, ay: 0.4, bh: 0, tw: 0.12, cr: 0.35, lx: 0 };
+// turned to the forehand side; cr knee bend; lx where the head looks on the goal line. az: how deep the aim is (a pass).
+export const CARRY = { a: 0.3, b: 0.98, oa: 0, ob: 0, y: 0, c: 0.045, w: 0, ax: 0, ay: 0.4, az: GOAL_Z, bh: 0, tw: 0.12, cr: 0.35, lx: 0 };
 const FIELDS = Object.keys(CARRY), SPLINE = new Set(['a', 'b', 'oa', 'ob', 'y']);
 
-function makeKeys() {
+export function makeKeys() {
   const list = [{ t: 0, ...CARRY }];
   return { list, get last() { return list[list.length - 1]; }, add(t, o) { list.push({ ...list[list.length - 1], ...o, t: Math.max(t, list[list.length - 1].t + 0.02) }); } };
 }
 // The blade hops over the puck to its other side.
 function hop(k, t, o, c) { k.add(t - 0.05, { ...o, y: 0 }); k.add(t, { ...o, y: 0.045, c: 0 }); k.add(t + 0.05, { ...o, y: 0, c }); }
 
-function dribble(k, t0, t1, rnd) {
+export function dribble(k, t0, t1, rnd) {
   let t = t0 + 0.12, out = true;
   while (t < t1 - 0.16) {
     hop(k, t, { a: 0.3 + (out ? 0.15 : -0.17) * (0.7 + rnd() * 0.6), b: 0.94 + rnd() * 0.08, tw: 0.1, w: 0 }, out ? 0.045 : -0.045);
@@ -73,7 +73,7 @@ const MOVES = {
   } },
 };
 
-function shotKeys(k, type, tR, load, tell, target, lookAt) {
+export function shotKeys(k, type, tR, load, tell, target, lookAt) {
   const at = u => tR - load * u, aim = { ax: target.x, ay: target.y, w: 1, c: 0.045, lx: lookAt };
   const rise = 0.12 + 0.55 * target.y, tl = Math.min(tell, load * 0.92);
   // by `tl` before release the blade is set; what comes before keeps the old aim
@@ -102,7 +102,7 @@ function shotKeys(k, type, tR, load, tell, target, lookAt) {
   k.add(tR + 1.4, { ...CARRY });
 }
 
-function readKeys(list, t) {
+export function readKeys(list, t) {
   const n = list.length; let i = 0;
   if (t <= list[0].t) return { ...list[0] };
   if (t >= list[n - 1].t) return { ...list[n - 1] };
@@ -118,7 +118,7 @@ function readKeys(list, t) {
 }
 
 /* ---------- skating: a smooth path through knots ---------- */
-function readPath(play, t) {
+export function readPath(play, t) {
   const K = play.path, n = K.length; t = clamp(t, 0, K[n - 1].t);
   let i = 0; while (i < n - 2 && K[i + 1].t < t) i++;
   const A = K[i], B = K[i + 1], h = B.t - A.t, u = (t - A.t) / h, u2 = u * u, u3 = u2 * u;
@@ -130,19 +130,20 @@ function readPath(play, t) {
 }
 
 const FPS = 30;
-function skate(play) { // heading, lean and stride for every 1/30 s
-  const n = Math.ceil(play.end * FPS) + 1, T = { yaw: [], lean: [], pitch: [], stride: [], phase: [] };
-  let yaw = null, lean = 0, pitch = 0, stride = 0, phase = 0;
-  const h = 1 / FPS, at = i => readPath(play, i * h);
+export function skate(play, until = play.end) { // heading, lean and stride for every 1/30 s
+  const n = Math.ceil(until * FPS) + 1, T = { yaw: [], lean: [], pitch: [], stride: [], phase: [] };
+  let { yaw = null, lean = 0, pitch = 0, stride = 0, phase = 0 } = play.start ?? {}; const quick = play.quick ?? 6; // rad/s
+ 
+  const h = 1 / FPS, at = i => readPath(play, i * h); let a = at(-1), p = a, b = at(0);
   for (let i = 0; i < n; i++) {
-    const t = i * h, a = at(i - 1), p = at(i), b = at(i + 1), vx = (b.x - a.x) / (2 * h), vz = (b.z - a.z) / (2 * h), sp = Math.hypot(vx, vz);
-    const net = Math.atan2(-p.x, GOAL_Z - p.z), left = play.end - t;
-    const follow = t < play.tR ? 0.45 * smooth(t) * smooth((play.tR - t - 0.35) / 0.6) : smooth((t - play.tR - 0.5) / 0.8) * smooth((left - 0.15) / 0.9);
+    const t = i * h; a = p; p = b; b = at(i + 1); const vx = (b.x - a.x) / (2 * h), vz = (b.z - a.z) / (2 * h), sp = Math.hypot(vx, vz);
+    const net = play.turn ? play.turn(t, p) : Math.atan2(-p.x, GOAL_Z - p.z), left = play.end - t; // turn: faces something else than the net
+    const follow = play.steady && (t < play.tR || play.steady === 'always') ? 0 : t < play.tR ? (play.along ?? 0.45) * smooth(t) * smooth((play.tR - t - 0.35) / 0.6) : smooth((t - play.tR - 0.5) / 0.8) * smooth((left - 0.15) / 0.9);
     let d = sp > 0.3 ? Math.atan2(vx, vz) - net : 0; d = Math.atan2(Math.sin(d), Math.cos(d));
     let want = net + d * follow;
     if (yaw === null) yaw = want;
     let turn = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
-    yaw += clamp(turn * 0.25, -6 * h, 6 * h);
+    yaw += clamp(turn * 0.25, -quick * h, quick * h);
     const ax = (b.x - 2 * p.x + a.x) / (h * h), az = (b.z - 2 * p.z + a.z) / (h * h);
     lean += (clamp((ax * -Math.cos(yaw) + az * Math.sin(yaw)) / 9.8, -0.4, 0.4) - lean) * 0.2; // to the player's right
     pitch += (clamp((ax * Math.sin(yaw) + az * Math.cos(yaw)) / 9.8, -0.25, 0.3) - pitch) * 0.2;
@@ -156,6 +157,23 @@ function readSkate(T, t) {
   const f = clamp(t * FPS, 0, T.yaw.length - 1.001), i = Math.floor(f), k = f - i, o = {};
   for (const n in T) o[n] = lerp(T[n][i], T[n][i + 1], k);
   return o;
+}
+
+// From home H to the shooting spot R, past the net and round the boards back home.
+export function rushPath(H, R, vR, tR, rnd, sway = 2.6) {
+  const mid = { x: lerp(H.x, R.x, 0.55) + (rnd() - 0.5) * sway, z: lerp(H.z, R.z, 0.55) }, tm = tR * (0.48 + rnd() * 0.12);
+  const pace = 2 + rnd() * 3, dx = R.x - H.x, dz = R.z - H.z, len = Math.hypot(dx, dz);
+  const side = Math.sign(H.x) || (rnd() < 0.5 ? -1 : 1), near = Math.min(R.z + vR * 0.6, -2.45);
+  return [
+    { t: 0, x: H.x, z: H.z, vx: 0, vz: 0 },
+    { t: tm, x: mid.x, z: mid.z, vx: dx / len * pace, vz: dz / len * pace },
+    { t: tR, x: R.x, z: R.z, vx: (rnd() - 0.5) * 0.9, vz: vR },
+    { t: tR + 0.95, x: R.x + side * 0.7, z: near, vx: side * 2.2, vz: 0 },
+    { t: tR + 2.9, x: side * 6.4, z: Math.min(R.z, -4.2), vx: side * 1.8, vz: -2.4 },
+    { t: tR + 4.9, x: side * 9, z: -11.5, vx: 0, vz: -3.4 },
+    { t: tR + 6.9, x: H.x + side * 0.9, z: H.z - 1.7, vx: -side * 1.4, vz: 0.5 },
+    { t: tR + 8.1, x: H.x, z: H.z, vx: 0, vz: 0 },
+  ];
 }
 
 /* ---------- the plan ---------- */
@@ -182,19 +200,7 @@ export function makePlay({ player, drill, level, kmh, gloveLeft, rnd = Math.rand
 
   const far = kind === 'break' ? { x: (rnd() - 0.5) * 1.3, z: -3.75 + rnd() * 0.4 } : { x: (rnd() - 0.5) * 4.6, z: (type === 'slap' ? -7.2 : -6.8) + rnd() * 1.7 };
   const R = { x: far.x - sum, z: far.z }, H = P.home, vR = kind === 'break' ? 1.3 + rnd() * 0.5 : 1.5 + rnd() * 1.5;
-  const mid = { x: lerp(H.x, R.x, 0.55) + (rnd() - 0.5) * 2.6, z: lerp(H.z, R.z, 0.55) }, tm = tR * (0.48 + rnd() * 0.12);
-  const pace = 2 + rnd() * 3, dx = R.x - H.x, dz = R.z - H.z, len = Math.hypot(dx, dz);
-  const side = Math.sign(H.x) || (rnd() < 0.5 ? -1 : 1), near = Math.min(R.z + vR * 0.6, -2.45);
-  const path = [
-    { t: 0, x: H.x, z: H.z, vx: 0, vz: 0 },
-    { t: tm, x: mid.x, z: mid.z, vx: dx / len * pace, vz: dz / len * pace },
-    { t: tR, x: R.x, z: R.z, vx: (rnd() - 0.5) * 0.9, vz: vR },
-    { t: tR + 0.95, x: R.x + side * 0.7, z: near, vx: side * 2.2, vz: 0 },
-    { t: tR + 2.9, x: side * 6.4, z: Math.min(R.z, -4.2), vx: side * 1.8, vz: -2.4 },
-    { t: tR + 4.9, x: side * 9, z: -11.5, vx: 0, vz: -3.4 },
-    { t: tR + 6.9, x: H.x + side * 0.9, z: H.z - 1.7, vx: -side * 1.4, vz: 0.5 },
-    { t: tR + 8.1, x: H.x, z: H.z, vx: 0, vz: 0 },
-  ];
+  const path = rushPath(H, R, vR, tR, rnd);
 
   const k = makeKeys(); dribble(k, 0.3, busy, rnd); t = busy;
   for (const m of moves) { MOVES[m].run(k, t, wrong); t += MOVES[m].dur; }
@@ -212,17 +218,19 @@ export function makePlay({ player, drill, level, kmh, gloveLeft, rnd = Math.rand
 /* ---------- everything the body needs to know at time t ---------- */
 export function samplePlay(play, t) {
   const h = readKeys(play.keys, t), p = readPath(play, t), k = readSkate(play.skate, t);
-  return build(play.s, p, k, h);
+  const o = build(play.s, p, k, h); if (play.watch) o.look = play.watch(t, o); return o;
 }
-export function idlePose(player, clock) {
-  const P = PLAYERS[player], yaw = Math.atan2(-P.home.x, GOAL_Z - P.home.z);
+// Standing in line; `out`: looks up the ice instead of at the net.
+export const idleYaw = P => P.out ? Math.atan2(-P.home.x, -15 - P.home.z) : Math.atan2(-P.home.x, GOAL_Z - P.home.z);
+export function idlePose(P) {
+  const yaw = idleYaw(P);
   return build(P.s, P.home, { yaw, lean: 0, pitch: 0, stride: 0, phase: 0 }, { ...CARRY });
 }
 function build(s, p, k, h) {
   const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), ex = -fz * s, ez = fx * s; // forwards, forehand side
   const puck = { x: p.x + ex * h.a + fx * h.b, y: PUCK_R, z: p.z + ez * h.a + fz * h.b };
   // blade angle: 0 = toe points out to the forehand side, 90 deg = toe forwards
-  const dx = h.ax - puck.x, dz = GOAL_Z - puck.z, phi = Math.atan2(dx * ex + dz * ez, dx * fx + dz * fz);
+  const dx = h.ax - puck.x, dz = h.az - puck.z, phi = Math.atan2(dx * ex + dz * ez, dx * fx + dz * fz);
   const loose = Math.PI / 2 - clamp(h.a / 0.5, -1, 1) * 0.95, th = lerp(loose, Math.PI * h.bh - phi, h.w);
   const na = -Math.sin(th), nb = Math.cos(th); // blade face direction
   const blade = { a: h.a - na * h.c + h.oa, b: h.b - nb * h.c + h.ob, y: h.y, th, loft: h.w * lerp(0.05, 0.75, clamp(h.ay / 1.1, 0, 1)) * (h.bh > 0.5 ? -1 : 1) };

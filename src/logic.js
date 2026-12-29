@@ -2,7 +2,8 @@
 // Metres. The goalie stands at x=0, z=0 looking towards -z. Left is -x.
 export const GOAL_Z = 0.9, NET_W = 1.83, NET_H = 1.22, PUCK_R = 0.045, G = 9.81;
 
-// zones: which corners the drill shoots at. kind 'break': dekes in close. calm: no dekes.
+// zones: which corners the drill shoots at. kind 'break': dekes in close. calm: no dekes. cast: who is on the ice (team.js).
+// rebound: attackers shoot pucks the goalie leaves lying in front.
 export const DRILLS = [
   { id: 'warmup', name: 'Warm-up', note: 'Skate in and shoot, no dekes', zones: ['GH', 'BH', 'GL', 'BL'], calm: true },
   { id: 'glove', name: 'Glove side', note: 'High and low to the glove', zones: ['GH', 'GH', 'GL'] },
@@ -10,6 +11,13 @@ export const DRILLS = [
   { id: 'low', name: 'Butterfly', note: 'Low shots and five-hole', zones: ['GL', 'BL', '5H'] },
   { id: 'break', name: 'Breakaway', note: 'One on one, dekes in close', zones: ['GH', 'BH', 'GL', 'BL', '5H'], kind: 'break' },
   { id: 'mixed', name: 'Mixed', note: 'Anything goes', zones: ['GH', 'BH', 'GL', 'BL', '5H'] },
+  { id: 'stand', name: 'Standing shot', note: 'No skating: five shooters, each from their own spot', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'stand' },
+  { id: 'two', name: '2 on 0', note: 'Two alone against you: passes across, then the shot', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'pair' },
+  { id: 'screen', name: 'Screen', note: 'Long shots with a player in front blocking your view', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'screen' },
+  { id: 'power', name: 'Power play', note: 'Your team lost the puck: 2 on 1 the other way', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'odd' },
+  { id: 'kill', name: 'Penalty kill', note: '5 on 4 against you: passes, one-timers and a screen', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'kill' },
+  { id: 'tips', name: 'Tips and rebounds', note: 'The player in front redirects shots and shoots loose pucks', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'tips', rebound: true },
+  { id: 'behind', name: 'Behind the net', note: 'Look over your shoulder: round the net, or a pass out front', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'behind', rebound: true },
 ];
 export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole' };
 export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }, MIN_SPEED = 40, MAX_SPEED = 140; // shots per round
