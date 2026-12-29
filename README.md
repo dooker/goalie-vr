@@ -100,8 +100,8 @@ and open the address in the Quest browser. Anyone with the address can open it.
   down, or tap once for down and once more for up
 - A or X: leave the round
 - Stand facing the shooters when you press Start; your standing height is measured then.
-  Lean down or drop to your knees and the legs move apart: wider pads, but the gap between them stays. The go-down
-  button closes the gap.
+  Lean down or drop to your knees and the pads tilt with the skates sliding out: the gap between the knees stays, and
+  there is room under the pads. The go-down button lays them flat and closes the gap.
 
 ## Where to tune
 

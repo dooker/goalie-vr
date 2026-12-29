@@ -19,12 +19,18 @@ test('rotated box collision', () => {
   const q = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }, box = { c: { x: 0, y: 0, z: 0 }, h: { x: 0.5, y: 0.05, z: 0.05 }, q };
   assert.ok(L.touches({ x: 0, y: 0.45, z: 0 }, box)); assert.ok(!L.touches({ x: 0.45, y: 0, z: 0 }, box));
 });
-test('leaning down spreads the pads and keeps the gap, the button closes it', () => {
-  const pads = (y, close) => L.bodyShapes({ x: 0, y, z: 0 }, 1.7, close).filter(s => s.name.endsWith('pad')).map(s => [s.c.x - s.h.x, s.c.x + s.h.x]);
-  const gap = p => p[1][0] - p[0][1], width = p => p[1][1] - p[0][0], five = (y, close) => L.bodyShapes({ x: 0, y, z: 0 }, 1.7, close).some(s => L.touches({ x: 0, y: L.PUCK_R, z: 0 }, s));
-  let last = 0; for (const y of [1.7, 1.45, 1.4, 1.3, 1.2, 1.1]) { const p = pads(y, 0); assert.ok(Math.abs(gap(p) - L.GAP) < 1e-9); assert.ok(width(p) >= last); last = width(p); assert.equal(five(y, 0), false); }
-  assert.ok(last > width(pads(1.7, 0)) + 1, 'much wider when down');
-  assert.ok(Math.abs(gap(pads(1.19, 1))) < 1e-9); assert.equal(five(1.19, 1), true); assert.ok(width(pads(1.19, 1)) > 1.6, 'together and wide');
+test('the pads keep their size and tilt: skates out along the ice, same gap at the knees, room under them', () => {
+  const pads = (y, close = 0) => L.bodyShapes({ x: 0, y, z: 0 }, 1.7, close).filter(s => s.name.endsWith('pad'));
+  const corners = s => [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => { const t = 2 * Math.atan2(s.q.z, s.q.w), x = a * s.h.x, y = b * s.h.y; return { x: s.c.x + x * Math.cos(t) - y * Math.sin(t), y: s.c.y + x * Math.sin(t) + y * Math.cos(t), knee: b > 0 }; });
+  const hits = (x, y, close, py = L.PUCK_R) => L.bodyShapes({ x: 0, y, z: 0 }, 1.7, close).some(s => L.touches({ x, y: py, z: 0 }, s));
+  let last = 0; for (const [y, close] of [[1.7, 0], [1.55, 0], [1.4, 0], [1.3, 0], [1.2, 0], [1.1, 0], [1.19, 0.3], [1.19, 0.7], [1.19, 1]]) {
+    const [l, r] = pads(y, close), k = corners(r), m = corners(l);
+    assert.ok(Math.abs(r.h.x * 2 - L.PAD.w) + Math.abs(r.h.y * 2 - L.PAD.h) < 1e-9, 'same size'); assert.ok(Math.abs(Math.min(...k.map(c => c.y))) < 1e-9, 'stands on the ice');
+    assert.ok(Math.abs(Math.min(...k.map(c => c.x)) - Math.max(...m.map(c => c.x)) - L.PAD.gap * (1 - close)) < 1e-9, 'gap at the knees');
+    const skate = Math.max(...k.filter(c => !c.knee).map(c => c.x)); if (!close) { assert.ok(skate >= last, 'skates go out'); last = skate; }
+  }
+  const mid = pads(1.2)[1].c.x; assert.equal(hits(0, 1.2, 0), false); assert.equal(hits(mid, 1.2, 0), false, 'a puck fits under the middle of the pad'); assert.equal(hits(mid, 1.2, 0, 0.3), true);
+  for (const x of [0, 0.2, 0.4, 0.8]) assert.equal(hits(x, 1.19, 1), true, 'the button leaves no way through'); assert.equal(hits(0, 1.7, 0), false);
 });
 
 test('round length stays on the slider, and each length keeps its own best result', () => {

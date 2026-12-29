@@ -73,7 +73,7 @@ export function firstTouch(shot, t0, t1, before, now) {
 }
 
 // Body and leg pads are guessed from the head, because Quest cannot see legs.
-// drop: 0 standing, 1 full butterfly. DOWN: how high the head is in a butterfly, as a share of standing.
+// drop: 0 standing tall, 1 the widest stance. DOWN: how high the head is in a butterfly, as a share of standing.
 export const DOWN = 0.7;
 // The go-down button. Hold: down while it is pressed. Tap: one press down, the next one up.
 // The press that started the round does not count: the button has to be let go once first.
@@ -82,20 +82,24 @@ export function goDownButton(b, pressed, tap) {
   b.on = tap ? b.on !== fresh : now; b.was = now; return b.on;
 }
 export function dropAmount(headY, standY) {
-  return Math.min(1, Math.max(0, (0.88 - headY / standY) / 0.16));
+  return Math.min(1, Math.max(0, (0.96 - headY / standY) / 0.24));
 }
-// Going down yourself spreads the legs: the pads get wider, the gap between them stays and the stick has to cover it.
-// close: 0..1, the go-down button, which brings the pads together.
-export const GAP = 0.22;
+// A leg pad keeps its size and only tilts: the knees stay in the middle, the skate slides out along the ice, and an
+// open triangle grows under the pads. `tilt` is the angle from upright, `gap` the space between the knees.
+export const PAD = { w: 0.28, h: 0.86, d: 0.16, stand: 6 * Math.PI / 180, wide: 45 * Math.PI / 180, gap: 0.22 };
+// close: 0..1, the go-down button: the same pads lie flat on the ice with the knees together.
+export function padPose(drop, close = 0) {
+  const lean = PAD.stand + (PAD.wide - PAD.stand) * drop, tilt = lean + (Math.PI / 2 - lean) * close, s = Math.sin(tilt), c = Math.cos(tilt);
+  return { tilt, x: PAD.gap / 2 * (1 - close) + (PAD.h * s + PAD.w * c) / 2, y: (PAD.h * c + PAD.w * s) / 2 };
+}
 export function bodyShapes(head, standY, close = 0) {
-  const d = Math.max(dropAmount(head.y, standY), close), z = head.z + 0.05;
-  const top = head.y - 0.2, bottom = Math.min(top - 0.1, 0.72 - 0.45 * d);
-  const padW = 0.13 + 0.28 * d, padX = padW + GAP / 2 * (1 - close), padH = 0.39 - 0.25 * d;
+  const d = Math.max(dropAmount(head.y, standY), close), z = head.z + 0.05, p = padPose(d, close);
+  const top = head.y - 0.2, bottom = Math.min(top - 0.1, 0.78 - 0.18 * d - 0.33 * close); // the hips stay above the open triangle
+  const pad = (name, side) => ({ name, c: { x: head.x + side * p.x, y: p.y, z: z - 0.05 }, h: { x: PAD.w / 2, y: PAD.h / 2, z: PAD.d / 2 }, q: { x: 0, y: 0, z: Math.sin(side * p.tilt / 2), w: Math.cos(p.tilt / 2) } });
   return [
     { name: 'mask', c: { ...head }, r: 0.15 },
     { name: 'body', c: { x: head.x, y: (top + bottom) / 2, z }, h: { x: 0.25, y: (top - bottom) / 2, z: 0.14 } },
-    { name: 'left pad', c: { x: head.x - padX, y: padH, z: z - 0.05 }, h: { x: padW, y: padH, z: 0.08 } },
-    { name: 'right pad', c: { x: head.x + padX, y: padH, z: z - 0.05 }, h: { x: padW, y: padH, z: 0.08 } },
+    pad('left pad', -1), pad('right pad', 1),
   ];
 }
 /* ---------- the stick ---------- */

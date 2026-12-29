@@ -89,7 +89,7 @@ addEventListener('keyup', e => { if (e.code === 'Space') down.key = false; }); a
 /* ---------- game ---------- */
 const game = { mode: 'start', shots: 0, saves: 0, log: [], shot: null, t: 0, phase: '', result: null, standY: 1.6, before: null, fly: null, flown: 0, seen: 0, first: null, pos: new T.Vector3() };
 const drill = () => L.DRILLS.find(d => d.id === set.drill);
-const app = { version: '', update: false, info: null };
+const app = { version: '', update: '', info: null }; // update: the newer version's name, once there is one
 const redraw = () => menu.draw({ ...set, result: game.result, version: app.version, update: app.update, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
   game.mode = m; menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m !== 'start';
@@ -202,7 +202,7 @@ function shapes() {
   const st = L.stickPose(gear.blocker.position, turnOf(gear.blocker), gear.blocker.scale.x); out.push(...st.shapes);
   gear.stick.position.copy(st.heel); gear.stick.quaternion.copy(st.q);
   const body = L.bodyShapes(head, game.standY, down.k > 0.99 ? 1 : down.k);
-  gear.pads.forEach((m, i) => { const s = body[2 + i]; m.position.set(s.c.x, s.c.y, s.c.z); m.scale.set(s.h.x * 2, s.h.y * 2, s.h.z * 2); });
+  gear.pads.forEach((m, i) => { const s = body[2 + i]; m.position.copy(s.c); m.quaternion.copy(s.q); });
   return out.concat(body);
 }
 
@@ -287,8 +287,8 @@ setMode('start'); score.draw('Goalie trainer', 'Pick a drill to begin');
 V.running().then(v => { app.info = v; app.version = $('version').textContent = v.label; if (game.mode === 'menu') redraw(); }, () => { $('version').textContent = 'Version unknown'; });
 $('version').onclick = () => { if (app.update) V.update(); };
 async function lookForUpdate() { // never during a round
-  if (!app.info || app.update || game.mode === 'play' || !await V.newer(app.info)) return;
-  app.update = true; $('version').textContent = `${app.version}. New version ready: press here to get it`; if (game.mode === 'menu') { redraw(); sound('news'); buzz('all', 0.6, 200); }
+  if (!app.info || game.mode === 'play') return; const next = await V.newer(app.info), name = next && V.offer(app.info, next); if (!next || name === app.update) return;
+  app.update = name; $('version').textContent = `${app.version}. ${name} is ready: press here to get it`; if (game.mode === 'menu') { redraw(); sound('news'); buzz('all', 0.6, 200); }
 }
 setInterval(lookForUpdate, 15000);
 $('screen').onclick = () => { wakeSound(); $('start').hidden = true; toMenu(); };

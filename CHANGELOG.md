@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.6.0 (preview), 2026-12-29
+
+- **Pads of a fixed size that tilt.** When you lean or go down, the skates slide out along the ice, the knees keep their
+  gap and an open triangle grows under the pads, as in a real stance. The go-down button lays the same pads flat with
+  the knees together. A puck can slip in under a tilted pad, and bounces off by its angle.
+- Pads with a knee break, stripes, straps and skates instead of plain boxes.
+- The update button shows which version it gets, such as "v0.6.0 is ready: press to get it".
+
 ## 0.5.0 (preview), 2026-12-29
 
 - **Go down: hold or tap.** A menu setting for the stick hand's trigger. Hold: down for as long as you press. Tap: one
