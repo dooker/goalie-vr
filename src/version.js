@@ -26,6 +26,6 @@ export async function newer(v) {
 // Fetch every file anew, so the browser cannot mix old and new ones, then start over.
 export async function update() {
   const files = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(page().href));
-  await Promise.allSettled([page().href, new URL('package.json', page()).href, ...files].map(u => fetch(u, { cache: 'reload' })));
+  await Promise.allSettled([page().href, location.href, new URL('package.json', page()).href, ...files].map(u => fetch(u, { cache: 'reload' })));
   location.reload();
 }

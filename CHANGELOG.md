@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.9.0 (preview), 2026-12-29
+
+- **An app icon in the headset.** I Gooli! can be installed as an app with the goalie's face. It opens straight in VR: no
+  browser, no address, no cable, and the Mac can be off. It needs the internet to start.
+- **The game has its own web address:** https://dooker.github.io/goalie-vr/. New versions show up there and in the app by themselves.
+- `npm run app` builds and signs the app, `npm run app:install` puts it on the headset.
+
 ## 0.8.1 (preview), 2026-12-29
 
 - **A logo:** a huge, angry goalie chewing on a puck. On the start page, the browser tab and the project page, and in the

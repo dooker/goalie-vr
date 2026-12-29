@@ -17,3 +17,8 @@ test('the changelog has an entry for this version', () => {
   const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url)));
   assert.ok(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').split('\n').some(l => l.startsWith(`## ${version} `) || l.startsWith(`## ${version},`)), `no "## ${version}" in CHANGELOG.md`);
 });
+test('the app icon opens an address that starts VR by itself, and its pictures exist', () => {
+  const read = f => fs.readFileSync(new URL('../' + f, import.meta.url)), m = JSON.parse(read('manifest.webmanifest'));
+  assert.ok(new URL(m.start_url, 'https://x/y/').searchParams.has('app')); assert.match(read('src/main.js').toString(), /has\('app'\)/);
+  for (const i of m.icons) assert.equal(read(i.src).readUInt32BE(16), +i.sizes.split('x')[0], i.src);
+});

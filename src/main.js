@@ -314,18 +314,19 @@ async function lookForUpdate() { // never during a round
 setInterval(lookForUpdate, 15000);
 $('screen').onclick = () => { wakeSound(); $('start').hidden = true; toMenu(); };
 $('stop').onclick = () => toMenu();
-$('vr').onclick = async () => {
+async function enterVR() {
   wakeSound();
-  try {
-    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
-    s.addEventListener('end', () => { area.space = null; edge.visible = false; setMode('start'); $('start').hidden = false; camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); setTimeout(resize); });
-    await renderer.xr.setSession(s); $('start').hidden = true; openArea(s); toMenu();
-  } catch (e) { $('msg').textContent = 'VR did not start: ' + e.message; }
-};
+  const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
+  s.addEventListener('end', () => { area.space = null; edge.visible = false; setMode('start'); $('start').hidden = false; camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); setTimeout(resize); });
+  await renderer.xr.setSession(s); $('start').hidden = true; openArea(s); toMenu();
+}
+$('vr').onclick = () => enterVR().catch(e => { $('msg').textContent = 'VR did not start: ' + e.message; });
 (async () => {
   let ok = false; try { ok = !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch {}
   $('vr').hidden = !ok;
   $('msg').textContent = ok ? 'Clear the space around you and put on the wrist straps.' : 'To play in VR, open this page in the browser on your Quest. On screen, move the mouse or your finger; go low to drop into the butterfly.';
+  // The app icon opens "?app": pressing the icon counts as the press a browser wants before VR. Elsewhere it is refused, and the button is there.
+  if (ok && new URLSearchParams(location.search).has('app')) enterVR().catch(e => { console.warn('no VR by itself:', e.message); $('msg').textContent = 'Press Enter VR to begin.'; });
 })();
 renderer.setAnimationLoop(frame);
 window.goalie = { area, trace, app, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, setCast, moveTeam, game, set, mouse, press, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console

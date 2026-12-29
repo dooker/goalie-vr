@@ -91,10 +91,24 @@ It runs the tests, pushes the branch, opens a pull request, waits for the tests 
 then tags the version and publishes it with its part of the changelog. `npm run release:check` only looks whether
 everything is ready.
 
-## Run it without cable or developer mode
+## Play it from the web
 
-Upload this folder to any https static host (for example Netlify Drop, https://app.netlify.com/drop)
-and open the address in the Quest browser. Anyone with the address can open it.
+Open https://dooker.github.io/goalie-vr/ in the Quest browser and press "Enter VR". No cable, no developer mode.
+
+## An app icon in the headset
+
+A small app that opens the web address straight in VR. Developer mode must be on (see "Run it on the Quest over USB").
+
+1. `npm run app` builds and signs `.app/I-Gooli.apk`. It needs Java 21 (`brew install openjdk@21`) and the Android SDK.
+2. Connect the headset with the cable: `npm run app:install`
+3. In the headset: App library, the filter at the top, Unknown Sources, I Gooli!
+
+The game is not inside the app, so a new version on the web needs no new app. Install again only for a new icon, name or
+address. Results are kept apart from the ones you played from the Mac.
+
+The app only opens in VR when the web address vouches for it: `/.well-known/assetlinks.json` on the same host must hold
+the fingerprint of the signing key. `npm run app` writes that file to `.app/`. The key is made on the first run, in
+`~/.i-gooli-key`; keep a copy, never put it in git. To publish your own copy, change `HOST`, `PATH` and `ID` in `tools/app.mjs`.
 
 ## Controls
 
