@@ -30,7 +30,7 @@ export function buildMenu(scene) {
     p.tex.needsUpdate = true;
   }
   function menu(g, s) {
-    if (s.update) { button('update', 50, 24, 924, 80, false, YEL); text(g, 'New version ready: press to get it', 512, 65, 42, NAVY, 'center'); }
+    if (s.update) { button('update', 50, 24, 924, 80, false, YEL); text(g, `${s.update} is ready: press to get it`, 512, 65, 42, NAVY, 'center'); }
     else { text(g, 'Choose a drill', 50, 66, 50); if (s.version) text(g, s.version, 974, 66, 26, '#dbe8f0', 'right', 400); }
     DRILLS.forEach((d, i) => {
       const y = 110 + i * 65; button('drill:' + d.id, 50, y, 924, 58, s.drill === d.id);
@@ -65,7 +65,7 @@ export function buildMenu(scene) {
   }
   function results(g, s) {
     const r = s.result, pct = Math.round(100 * r.saves / r.log.length);
-    if (s.update) { button('update', 594, 44, 380, 90, false, YEL); text(g, 'Get new version', 784, 90, 40, NAVY, 'center'); }
+    if (s.update) { button('update', 594, 44, 380, 90, false, YEL); text(g, `Get ${s.update}`, 784, 90, s.update.length > 8 ? 32 : 40, NAVY, 'center'); }
     text(g, `${pct}% saved`, 50, 95, 84); text(g, `${r.saves} of ${r.log.length}, up to ${r.speed} km/h, shooters: ${r.level}`, 50, 175, 38, '#dbe8f0', 'left', 400);
     const k = 420, x0 = 512 - NET_W * k / 2, y0 = 250; // net map, as you see it facing the ice
     g.fillStyle = '#17384f'; g.fillRect(x0, y0, NET_W * k, NET_H * k);

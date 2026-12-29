@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { label } from '../src/version.js';
+import { label, offer } from '../src/version.js';
 
 test('the version says what, from where and when', () => {
   const changed = new Date(2026, 11, 29, 9, 5).getTime();
   assert.equal(label({ number: '0.2.0', changed, host: 'localhost' }), 'v0.2.0 from Mac, 29.12. 09:05');
   assert.equal(label({ number: '0.2.0', changed, host: 'example.github.io' }), 'v0.2.0 from web, 29.12. 09:05');
   assert.equal(label({ number: '0.2.0', changed: 0, host: 'example.com' }), 'v0.2.0 from web');
+});
+test('the update button names the version it gets', () => {
+  const changed = new Date(2026, 11, 29, 16, 5).getTime();
+  assert.equal(offer({ number: '0.5.0' }, { number: '0.6.0', changed }), 'v0.6.0'); assert.equal(offer({ number: '0.6.0' }, { number: '0.6.0', changed }), 'v0.6.0 of 16:05');
 });
 test('the changelog has an entry for this version', () => {
   const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url)));

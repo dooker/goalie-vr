@@ -4,7 +4,7 @@
 // thumb side. The catcher is drawn for a left hand (palm towards +x), the blocker
 // for a right hand (back of the hand towards +x); the other hand gets the mirror image.
 import * as T from 'three';
-import { STICK, onShaft } from './logic.js';
+import { PAD, STICK, onShaft } from './logic.js';
 
 const RED = 0xc4202c, WHITE = 0xf3f5f6, NAVY = 0x16293a, TAN = 0xb98350, DARK = 0x241a14;
 // where the puck is stopped, in the same space (used by the save check)
@@ -149,9 +149,39 @@ function buildBlocker() {
   g.add(K.mesh()); return g;
 }
 
+/* ---------- leg pad ---------- */
+// +y runs up to the knee and thigh, +x is the outer side, -z faces the shooter. Its size is the one the bounces use.
+function buildPad() {
+  const K = kit(), { w, h, d } = PAD, X = w / 2, Y = h / 2, Z = d / 2, N = 36, ring = 28;
+  // face and sides: a board with rounded ends, a little narrower over the thigh, the shin bulging forward
+  const row = i => -Y + h * i / N, inset = y => { const e = Math.min(y + Y, Y - y), r = 0.045; return (e < r ? r - Math.sqrt(Math.max(0, r * r - (r - e) ** 2)) : 0) + 0.02 * Math.max(0, (y - 0.12) / (Y - 0.12)) ** 2; };
+  const shin = y => 0.012 * Math.sin(Math.min(1, Math.max(0, (y + Y) / (Y + 0.1))) * Math.PI);
+  const at = (i, j) => { const y = row(i), a = j / ring * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 6 + Math.abs(s) ** 6) ** (-1 / 6); return [c * k * (X - inset(y)), y, s * k * (Z - 0.012) + (s < 0 ? -shin(y) * (1 - (c * k) ** 2) : 0)]; };
+  K.sheet(N, ring, at, (i, j) => (Math.sin(j / ring * Math.PI * 2) > 0.75 ? NAVY : WHITE), true);
+  for (const e of [0, N]) K.sheet(1, ring, (i, j) => (i ? at(e, e ? (ring - j) % ring : j) : [0, row(e), 0]), WHITE, true); // the two ends face opposite ways
+  // piping down the outer edge, straps, the leg and the skate behind it
+  K.tube([-0.37, -0.15, 0.1, 0.34].map(y => [X - inset(y) - 0.012, y, -Z + 0.016]), 0.009, RED);
+  K.blob([-0.01, -0.02, Z + 0.035], [0.062, 0.34, 0.055], NAVY, { e: 2.4, ni: 10, nj: 14 });
+  for (const y of [-0.22, 0, 0.2]) K.blob([-0.01, y, Z + 0.035], [0.069, 0.014, 0.062], DARK, { e: 3, ni: 6, nj: 14 });
+  K.blob([-0.03, -Y + 0.085, Z + 0.03], [0.045, 0.05, 0.13], 0x1b1f24, { e: 2.8, ni: 10, nj: 14 }); K.blob([-0.03, -Y + 0.021, Z + 0.03], [0.005, 0.019, 0.14], 0xb9c4cb, { e: 5, ni: 6, nj: 10 });
+  // the painted front, laid just over the board
+  const art = picture(256, 768, (c, W, H) => {
+    c.fillStyle = '#f3f5f6'; c.fillRect(0, 0, W, H);
+    const band = (y, t, color, tip = 0) => { c.fillStyle = color; c.beginPath(); c.moveTo(W, y); c.lineTo(tip * W, y + 70 * (1 - tip)); c.lineTo(tip * W, y + 70 * (1 - tip) + (tip ? 6 : t)); c.lineTo(W, y + t); c.fill(); }; // slants down to the inner side
+    band(470, 62, '#16293a', 0.25); band(548, 22, '#c4202c'); band(584, 62, '#16293a', 0.12); band(662, 22, '#c4202c'); band(130, 24, '#c4202c'); band(170, 10, '#16293a', 0.3);
+    c.fillStyle = 'rgba(30,45,60,.28)'; c.fillRect(0, 282, W, 7); c.fillRect(0, 312, W, 4); // the knee break
+    c.strokeStyle = 'rgba(30,45,60,.3)'; c.lineWidth = 3; c.setLineDash([9, 8]); c.strokeRect(16, 18, W - 32, H - 36); c.setLineDash([]);
+    c.fillStyle = 'rgba(20,20,22,.2)'; for (const [x, y, a, r] of [[90, 400, 0.5, 26], [170, 350, -0.4, 20], [70, 730, 0.2, 24], [150, 230, 1, 18], [190, 440, 0.1, 16]]) { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.ellipse(0, 0, r, 4.5, 0, 0, 7); c.fill(); c.restore(); }
+  });
+  const nx = 10, ny = 40, front = new T.PlaneGeometry(1, 1, nx, ny), p = front.attributes.position;
+  for (let i = 0; i <= ny; i++) for (let j = 0; j <= nx; j++) { const u = (j / nx * 2 - 1) * 0.93, y = -(i / ny - 0.5) * (h - 0.012); p.setXYZ(i * (nx + 1) + j, u * (X - inset(y)), y, -(Z - 0.012) * (1 - Math.abs(u) ** 6) ** (1 / 6) - shin(y) * (1 - u * u) - 0.002); }
+  front.computeVertexNormals(); { const n = front.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getZ(i) > 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
+  const g = new T.Group(); g.add(K.mesh(), new T.Mesh(front, new T.MeshLambertMaterial({ map: art, side: T.DoubleSide }))); return g;
+}
+
 /* ---------- all of it ---------- */
 export function buildGear(scene) {
-  const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o }), wood = mat(0xe9e4d8), black = mat(0x1b1f24), white = mat(WHITE), red = mat(RED);
+  const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o }), wood = mat(0xe9e4d8), black = mat(0x1b1f24), red = mat(RED);
   const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
   const glove = buildCatcher(), blocker = buildBlocker();
   // the stick, drawn flat (x along the blade from the heel, y up) at its real size, then given thickness
@@ -166,9 +196,9 @@ export function buildGear(scene) {
   const top = [], low = []; for (let k = 0; k <= 12; k++) { const x = B * k / 12, end = Math.max(0, (x - B + 0.04) / 0.04); top.push({ x, y: BH - 0.036 * end * end }); low.push({ x, y: 0.012 * end * end }); }
   const blade = slab([...low, ...top.reverse()], STICK.thin, black), bp = blade.attributes.position; // blade: rounded toe, a slight bend
   for (let k = 0; k < bp.count; k++) bp.setZ(k, bp.getZ(k) + curve * Math.max(0, bp.getX(k)) ** 2); blade.computeVertexNormals();
-  const pads = [0, 1].map(() => { const p = new T.Group(); p.add(box(1, 1, 1, white), box(1.01, 0.12, 1.02, red, 0, 0.25, 0), box(1.01, 0.12, 1.02, red, 0, -0.25, 0)); return p; });
+  const pad = buildPad(), pads = [-1, 1].map(side => { const m = side < 0 ? pad : pad.clone(); m.scale.x = side; return m; });
   const soft = [stick, ...pads], all = [glove, blocker, ...soft]; scene.add(...all);
-  const mats = [wood, black, white, red];
+  const mats = [wood, black, red, ...pad.children.map(m => m.material)];
   return {
     glove, blocker, stick, pads,
     // which hand wears what: the models are mirrored for the other hand
