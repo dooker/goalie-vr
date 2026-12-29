@@ -1,0 +1,39 @@
+# Tests every pull request. When a new version lands on main, it also becomes a release with its own tag.
+name: Test and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+  release:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publish the version, unless it is out already
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if gh release view "$version" >/dev/null 2>&1; then echo "$version is out already"; exit 0; fi
+          node tools/release.mjs notes > notes.md
+          node tools/release.mjs preview && kind=--prerelease || kind=--latest
+          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file notes.md "$kind"

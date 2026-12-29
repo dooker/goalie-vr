@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Goalie trainer</title>
 <meta name="claude:search" content="Ice hockey goalie training game for a Meta Quest headset, with an on-screen mode for mouse or touch. You stand in the crease and stop pucks with glove, blocker, stick and pads. Pick a drill, shot speed and glove hand, then see a save map of the net.">
 <style>
@@ -16,6 +17,7 @@ p{margin:0;max-width:52ch}
 button{font:600 18px/1 system-ui,sans-serif;min-height:52px;padding:0 24px;border-radius:8px;border:2px solid #fff;background:#0b2233;color:#fff;cursor:pointer}
 button.main{background:#d8212f;border-color:#d8212f}
 button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
+#version{align-self:flex-start;min-height:0;padding:4px 0;border:0;background:none;font:14px/1.4 system-ui,sans-serif;color:#dbe8f0;text-align:left}
 #stop{position:absolute;right:16px;bottom:16px}
 [hidden]{display:none!important}
 </style>
@@ -24,9 +26,10 @@ button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
 <body>
 <div id="start">
   <h1>Goalie trainer</h1>
-  <p>Stop the puck with your glove, blocker, stick and pads. Ten shots per round.</p>
+  <p>Stop the puck with your glove, blocker, stick and pads. 5 to 100 shots per round.</p>
   <div class="row"><button id="vr" class="main" hidden>Enter VR</button><button id="screen">Play on screen</button></div>
   <p id="msg" aria-live="polite">Loading the rink…</p>
+  <button id="version"></button>
 </div>
 <button id="stop" hidden>Stop round</button>
 <script type="module" src="./src/main.js"></script>

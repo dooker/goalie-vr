@@ -2,6 +2,58 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.5.0 (preview), 2026-12-29
+
+- **Go down: hold or tap.** A menu setting for the stick hand's trigger. Hold: down for as long as you press. Tap: one
+  press takes you down, the next one up.
+- **Two ways down.** The button brings the pads together, wide on the ice. Leaning or going down yourself moves the legs
+  apart: the pads get wider, but the gap between them stays and the stick has to cover it.
+
+## 0.4.0 (preview), 2026-12-29
+
+- **Down on the pads with a button.** Hold the trigger of the stick hand to drop into the butterfly, let go to get
+  up (space bar on screen). Really going down still works too.
+- **A stick of real size:** 66 cm paddle, 39 cm blade, lie 14, one stiff piece from blade to shaft end. The hand holds
+  it just above the paddle, so the blade lies flat on the ice with the hand about 62 cm up.
+- **The puck bounces off the angle it hits.** Stick, blocker, pads, mask and body send it on by their angle, their
+  own movement and how bouncy they are. It can hit a second thing, or go in off the stick.
+- `npm run quest:tv` shows the goalie's view on a TV the Mac is connected to.
+
+## 0.3.0 (preview), 2026-12-29
+
+- **Shots per round: 5 to 100.** Drag the slider in the menu. The best result is kept for each round length.
+- **The stick moves with the blocker.** It is fixed in the blocker hand: turn, tilt or lift the blocker and the
+  blade follows. The ice stops it, and the wide part of the shaft makes saves too.
+- **Play area.** The menu warns when the headset's boundary is too small for a goalie, a yellow line on the ice
+  shows its edge, and a shot cut off by leaving it does not count.
+- The scoreboard shows how to leave a round in VR: A or X.
+- Updates over Wi-Fi, without the cable (`npm run quest:wifi`), and the goalie's view in a window on the computer
+  (`npm run quest:view`).
+
+## 0.2.0 (preview), 2026-12-29
+
+- **Version in view.** The start page and the VR menu show which version is running, where it came from (Mac or
+  web) and when it changed. When a newer one is ready, a yellow button in the menu and the results loads it,
+  with a sound and a buzz in both controllers.
+- `npm run versions` lists what is on this computer, on GitHub, on the web and in the headset.
+- First run on a real Quest 2: 90 frames per second.
+
+- **Human shooters.** Three players take turns: they skate in, change pace, cut across and shoot, then skate
+  back in line. Wrist, snap, slap and backhand shots.
+- The shooters wear 28, 29 and 23 in Kiekko-Vantaa's white, navy and orange, without the club's logo or sponsors.
+- They hold the stick like real players: the top hand over the end by the hip, the bottom hand scooping from
+  below, about half a metre apart, fingers and thumb closed around the shaft. The puck is carried out in front, and goes to the side only
+  to load a shot or a deke.
+- **The stick blade shows the direction.** The blade, hands and shoulders set up for the real target before
+  every release.
+- **Dekes and fakes:** forehand-backhand, toe drag, fake shot, and looking at the wrong corner.
+- **Shooters: Clear, Game or Tricky** sets how early you can read the shot, and how often they fake.
+- Time, speed, shot, shooter and path vary for every shot. The speed setting is now the top speed.
+- New drill: **Breakaway**, one on one with dekes in close.
+- **New catcher and blocker**, modelled on real ones: laced webbing, padded cuff, curved board. They sit on
+  the hand the way real ones do; before, the catcher's cuff was at the fingertips.
+- The scoreboard shows the shot type and its speed.
+
 ## 0.1.0 (preview), 2026-12-29
 
 First playable version. Checked on screen and in a Quest 2 emulator, not yet on a real headset.

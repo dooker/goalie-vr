@@ -1,0 +1,88 @@
+// A human shooter: one skinned mesh, one stick, one soft shadow.
+import * as T from 'three';
+import { makeRig, solve } from './pose.js';
+
+const NUMBERS = ['28', '29', '23'], NAME = 'VANTAA';
+const SKINS = [0xffffff, 0xd9b08c, 0xf0d2b8]; // tints for three different faces
+
+export async function loadPlayers(scene, count) {
+  const [info, data] = await Promise.all([fetch('./assets/player.json').then(r => r.json()), fetch('./assets/player.bin').then(r => r.arrayBuffer())]);
+  const P = info.parts, get = (A, k) => new A(data, P[k][0], P[k][1]), names = Object.keys(info.joints);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(get(Float32Array, 'position'), 3));
+  geo.setAttribute('normal', new T.BufferAttribute(get(Int8Array, 'normal'), 4, true));
+  geo.setAttribute('skinIndex', new T.BufferAttribute(get(Uint8Array, 'skinIndex'), 4));
+  geo.setAttribute('skinWeight', new T.BufferAttribute(get(Uint8Array, 'skinWeight'), 4, true));
+  geo.setAttribute('uv', new T.BufferAttribute(get(Uint16Array, 'uv'), 2, true));
+  geo.setIndex(new T.BufferAttribute(get(Uint16Array, 'index'), 1));
+  const cloth = (info.triangles - info.marks) * 3; geo.addGroup(0, cloth, 0); geo.addGroup(cloth, info.marks * 3, 1); // body, then number and name
+  const marks = NUMBERS.map(n => new T.MeshLambertMaterial({ map: marksTexture(n), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const body = new T.MeshLambertMaterial({ vertexColors: true }), wood = new T.MeshLambertMaterial({ vertexColors: true }), tape = new T.MeshLambertMaterial({ color: 0xd8212f });
+  const soft = new T.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.5, depthWrite: false });
+  const shaftGeo = tapedShaft(), bladeGeo = curvedBlade(), blobGeo = new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
+
+  return Array.from({ length: count }, (_, i) => {
+    // same shape, own colours: only the face is tinted
+    const g = geo.clone(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.groups = geo.groups;
+    const col = new Uint8Array(get(Uint8Array, 'color')), tint = new T.Color().setHex(SKINS[i % 3], T.LinearSRGBColorSpace), lin = new T.Color();
+    const out = new Float32Array(info.vertices * 3);
+    for (let v = 0; v < info.vertices; v++) {
+      lin.setRGB(col[v * 4] / 255, col[v * 4 + 1] / 255, col[v * 4 + 2] / 255, T.SRGBColorSpace);
+      if (v >= info.face[0] && v < info.face[1]) lin.multiply(tint);
+      lin.toArray(out, v * 3);
+    }
+    g.setAttribute('color', new T.BufferAttribute(out, 3));
+
+    const group = new T.Group(), rig = makeRig(info.joints), bones = names.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; group.add(b); return b; });
+    const inverse = names.map(n => new T.Matrix4().makeTranslation(-info.joints[n][0], -info.joints[n][1], -info.joints[n][2]));
+    const mesh = new T.SkinnedMesh(g, [body, marks[i % marks.length]]); mesh.bindMode = T.DetachedBindMode; mesh.bind(new T.Skeleton(bones, inverse), new T.Matrix4()); mesh.frustumCulled = false;
+    const shaft = new T.Mesh(shaftGeo, wood), blade = new T.Mesh(bladeGeo, tape), shadow = new T.Mesh(blobGeo, soft); shadow.position.y = 0.008;
+    scene.add(mesh); group.add(shaft, blade, shadow); scene.add(group);
+    return { group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1) };
+  });
+}
+
+const up = new T.Vector3(0, 1, 0), v = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion();
+export function movePlayer(p, S, clock) {
+  const r = solve(p.rig, S, clock), K = r.stick;
+  p.group.position.set(S.x, 0, S.z); p.group.rotation.y = S.yaw;
+  r.names.forEach((n, i) => { const b = p.bones[i]; b.matrix.compose(r.pos[n], r.rot[n], p.one); b.matrixWorldNeedsUpdate = true; });
+  // shaft: thin side forwards; blade: heel at the shaft, toe along K.toe, tilted open by the loft
+  v.copy(K.top).sub(K.heel); p.shaft.position.copy(K.heel); p.shaft.scale.y = v.length(); p.shaft.quaternion.setFromUnitVectors(up, v.normalize());
+  X.copy(K.toe); Y.copy(up); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z); p.blade.position.copy(K.heel); p.blade.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(v.set(1, 0, 0), K.loft));
+}
+
+function tapedShaft() { // 0 at the blade, 1 at the butt end: white tape under and just below the top hand
+  const g = new T.BoxGeometry(0.02, 1, 0.03, 1, 40, 1).translate(0, 0.5, 0).toNonIndexed(), p = g.attributes.position, col = [], c = new T.Color();
+  for (let i = 0; i < p.count; i += 3) { const k = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3; c.set(k > 0.85 ? 0xe9edf0 : 0x23282d); for (let j = 0; j < 3; j++) c.toArray(col, (i + j) * 3); }
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return g;
+}
+function curvedBlade() { // heel at x = 0, toe at x = 0.29
+  const g = new T.BoxGeometry(0.31, 0.075, 0.012, 10, 1, 1).translate(0.14, 0.03, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = Math.max(0, p.getX(i)); if (p.getY(i) > 0) p.setY(i, p.getY(i) - Math.max(0, x - 0.22) * 0.35); }
+  g.computeVertexNormals(); return g;
+}
+// Number and name as block letters drawn from lines, so they look the same on every device.
+// Each stroke is a string of points on a grid: column 0-4, row 0-8 from the top.
+const GLYPH = {
+  0: ['10 30 41 47 38 18 07 01 10'], 1: ['12 20 28', '08 48'], 2: ['02 01 10 30 41 43 07 08 48'], 3: ['01 10 30 41 43 34 14', '34 45 47 38 18 07'], 4: ['38 30 05 45'],
+  5: ['40 00 04 34 45 47 38 18 07'], 6: ['41 30 10 01 07 18 38 47 45 34 04'], 7: ['00 40 41 18'], 8: ['14 03 01 10 30 41 43 34 14 05 07 18 38 47 45 34'], 9: ['07 18 38 47 41 30 10 01 03 14 44'],
+  V: ['00 28 40'], A: ['08 20 48', '15 35'], N: ['08 00 48 40'], T: ['00 40', '20 28'],
+};
+function marksTexture(number) { // left half: the number; right half, middle quarter: the name
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.lineJoin = 'miter'; g.miterLimit = 3; g.lineCap = 'butt';
+  const word = (text, x, y, w, h, thick, edge) => { // x, y, w, h: box for the middle of the strokes
+    const cell = w / (text.length * 4 + (text.length - 1) * 2.4);
+    for (const [color, width] of [['#f26a21', thick + edge * 2], ['#1a2747', thick]]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      [...text].forEach((ch, i) => GLYPH[ch].forEach(s => { const P = s.split(' ').map(p => [x + (i * 6.4 + +p[0]) * cell, y + +p[1] / 8 * h]); g.beginPath(); P.forEach(p => g.lineTo(...p)); if (s.slice(0, 2) === s.slice(-2)) g.closePath(); g.stroke(); }));
+    }
+  };
+  word(number, 62, 62, 388, 388, 58, 13); word(NAME, 540, 212, 456, 88, 17, 5);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function blobTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  r.addColorStop(0, 'rgba(11,34,51,.9)'); r.addColorStop(0.5, 'rgba(11,34,51,.45)'); r.addColorStop(1, 'rgba(11,34,51,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return new T.CanvasTexture(c);
+}

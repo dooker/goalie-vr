@@ -1,6 +1,6 @@
-// Everything you see: rink, net, shooters, goalie gear.
+// The rink: ice, boards, crowd, net and puck.
 import * as T from 'three';
-import { GOAL_Z, NET_W, NET_H, SHOOTERS, PUCK_R } from './logic.js';
+import { GOAL_Z, NET_W, NET_H, PUCK_R } from './logic.js';
 
 const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o });
 const mesh = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); return o; };
@@ -68,60 +68,9 @@ function addNet(scene) {
   scene.add(new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xffffff })));
 }
 
-export function buildShooters(scene) {
-  const jersey = mat(0x1d5fb8), dark = mat(0x14202b), skin = mat(0xe0b08c), trim = mat(0xffd447), wood = mat(0x2b2b2b);
-  return SHOOTERS.map(s => {
-    const g = new T.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = Math.atan2(-s.x, GOAL_Z - s.z);
-    const top = new T.Group(); top.position.y = 0.95; g.add(top);
-    const leg = new T.CapsuleGeometry(0.11, 0.6, 4, 10);
-    for (const x of [-0.2, 0.2]) g.add(mesh(leg, dark, x, 0.48, 0), box(0.1, 0.12, 0.34, dark, x, 0.08, 0.04));
-    top.add(mesh(new T.CapsuleGeometry(0.26, 0.35, 4, 14), jersey, 0, 0.35, 0), mesh(new T.CylinderGeometry(0.268, 0.268, 0.08, 16), trim, 0, 0.18, 0));
-    top.add(mesh(new T.SphereGeometry(0.12, 14, 10), skin, 0, 0.83, 0.03));
-    top.add(mesh(new T.SphereGeometry(0.15, 14, 10, 0, 7, 0, 1.6), trim, 0, 0.86, 0));
-    // arms and stick swing together
-    const swing = new T.Group(); swing.position.set(0, 0.5, 0.1); top.add(swing);
-    const arm = new T.CapsuleGeometry(0.075, 0.42, 4, 8);
-    for (const x of [-0.24, 0.24]) { const a = mesh(arm, jersey, x, -0.12, 0.16); a.rotation.x = -0.9; a.rotation.z = x; swing.add(a); }
-    const shaft = mesh(new T.CylinderGeometry(0.016, 0.016, 1.5, 6), wood, 0, -0.72, 0.42); shaft.rotation.x = -0.25; swing.add(shaft);
-    swing.add(box(0.3, 0.07, 0.03, wood, 0.1, -1.4, 0.58));
-    scene.add(g);
-    return { group: g, top, swing };
-  });
-}
-// k: 0 rest, 0..1 wind-up, 1..2 shot and follow-through
-export function poseShooter(s, k) {
-  const back = k <= 1 ? k : Math.max(-0.6, 1 - (k - 1) * 6);
-  s.swing.rotation.x = back * 0.9; s.top.rotation.x = 0.18 - back * 0.1; s.top.rotation.y = back * 0.5;
-}
-
 export function buildPuck(scene) {
   const puck = mesh(new T.CylinderGeometry(PUCK_R, PUCK_R, 0.03, 20), mat(0x0a0a0a));
   const shadow = mesh(new T.CircleGeometry(0.07, 16), new T.MeshBasicMaterial({ color: 0x0b2233, transparent: true, opacity: 0.4, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; scene.add(puck, shadow);
   return { puck, shadow, set(p) { puck.position.set(p.x, p.y, p.z); shadow.position.set(p.x, 0.012, p.z); }, show(v) { puck.visible = shadow.visible = v; } };
-}
-
-export function buildGear(scene) {
-  const tan = mat(0xc98a4b), red = mat(0xd8212f), white = mat(0xffffff), wood = mat(0xe6c27a);
-  // glove: open pocket faces +x in its own frame (the palm of a left hand)
-  const glove = new T.Group();
-  const cup = mesh(new T.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xc98a4b, { side: T.DoubleSide }));
-  cup.rotation.z = Math.PI / 2; cup.scale.set(1, 0.6, 1.1); cup.position.x = 0.07;
-  const rim = mesh(new T.TorusGeometry(0.14, 0.022, 8, 24), red, 0.07, 0, 0); rim.rotation.y = Math.PI / 2; rim.scale.set(1.1, 1, 1);
-  const cuff = box(0.07, 0.13, 0.15, white, 0, -0.17, 0.04);
-  glove.add(cup, rim, cuff);
-  // blocker: board on the back of the hand, facing +x in its own frame
-  const blocker = new T.Group();
-  blocker.add(box(0.05, 0.38, 0.24, white, 0.07, 0, 0), box(0.055, 0.05, 0.245, red, 0.07, 0.11, 0), box(0.055, 0.05, 0.245, red, 0.07, -0.11, 0), box(0.08, 0.1, 0.1, tan, 0.01, 0, 0));
-  const shaft = mesh(new T.CylinderGeometry(0.017, 0.017, 1, 8), wood), blade = box(0.38, 0.09, 0.03, wood);
-  const pads = [0, 1].map(() => { const p = new T.Group(); p.add(box(1, 1, 1, white), box(1.01, 0.12, 1.02, red, 0, 0.25, 0), box(1.01, 0.12, 1.02, red, 0, -0.25, 0)); return p; });
-  scene.add(glove, blocker, shaft, blade, ...pads);
-  const all = [glove, blocker, shaft, blade, ...pads];
-  const mats = new Set(); all.forEach(o => o.traverse(m => m.material && mats.add(m.material)));
-  return {
-    glove, blocker, shaft, blade, pads,
-    show(v) { all.forEach(o => { o.visible = v; }); },
-    // on a flat screen the gear would hide the puck
-    seeThrough(v) { mats.forEach(m => { m.transparent = v; m.opacity = v ? 0.45 : 1; m.depthWrite = !v; m.needsUpdate = true; }); },
-  };
 }

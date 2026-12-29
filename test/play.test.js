@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../src/logic.js';
+import * as P from '../src/play.js';
+
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; }; }
+const plays = [];
+for (const drill of L.DRILLS) for (let level = 0; level < 3; level++) for (let i = 0; i < 40; i++)
+  plays.push({ drill, level, play: P.makePlay({ player: i % 3, drill, level, kmh: 40 + (i % 6) * 20, gloveLeft: i % 2 === 0, rnd: rng(i * 97 + level * 7 + 1) }) });
+
+test('every shot starts at the puck, ends on target and never dips under the ice', () => {
+  for (const { play } of plays) {
+    const s = play.shot, p = L.puckAt(s, s.time), at = P.samplePlay(play, play.tR).puck;
+    assert.deepEqual(s.from, at);
+    for (const f of ['x', 'y', 'z']) assert.ok(Math.abs(p[f] - s.target[f]) < 1e-9);
+    for (let t = 0; t <= s.time; t += 0.02) assert.ok(L.puckAt(s, t).y > 0);
+  }
+});
+test('the blade face shows the true direction for the whole tell', () => {
+  for (const { play } of plays) for (let t = play.tR - play.tell; t <= play.tR; t += 0.01) {
+    const o = P.samplePlay(play, t), dx = play.target.x - o.puck.x, dz = play.target.z - o.puck.z, n = Math.hypot(dx, dz);
+    const dot = (o.face.x * dx + o.face.z * dz) / n;
+    assert.ok(dot > Math.cos(3 * Math.PI / 180), `${play.type} ${(play.tR - t).toFixed(2)} s before release: ${(Math.acos(Math.min(1, dot)) * 57.3).toFixed(1)} deg off`);
+  }
+});
+test('harder levels show the direction later', () => {
+  const mean = lv => { const a = plays.filter(p => p.level === lv).map(p => p.play.tell); return a.reduce((x, y) => x + y) / a.length; };
+  assert.ok(mean(0) > mean(1) && mean(1) > mean(2));
+});
+test('players never skate into the goalie or off the ice, and move smoothly', () => {
+  for (const { play } of plays) {
+    let q = null;
+    for (let t = 0; t <= play.end; t += 1 / 60) {
+      const o = P.samplePlay(play, t);
+      assert.ok(o.z < -1.9 && Math.abs(o.x) < 12 && o.z > -25, `${play.kind} at ${o.x.toFixed(1)}, ${o.z.toFixed(1)}`);
+      if (q) {
+        assert.ok(Math.hypot(o.x - q.x, o.z - q.z) * 60 < 12, 'skates too fast');
+        if (t < play.tR) assert.ok(Math.hypot(o.puck.x - q.puck.x, o.puck.z - q.puck.z) * 60 < 16, `puck jumps at ${(play.tR - t).toFixed(2)} (${play.type} ${play.moves})`);
+        assert.ok(Math.abs(o.blade.th - q.blade.th) * 60 < 45, 'blade snaps round');
+      }
+      q = o;
+    }
+  }
+});
+test('no fakes on Clear or in the warm-up, some on Tricky; times and speeds vary', () => {
+  const fake = m => m === 'fakeshot' || m === 'lookoff', has = f => plays.filter(f).some(p => p.play.moves.some(fake));
+  assert.ok(!has(p => p.level === 0) && !has(p => p.drill.calm) && has(p => p.level === 2));
+  const t = plays.map(p => p.play.tR); assert.ok(Math.max(...t) - Math.min(...t) > 1.5);
+  assert.ok(new Set(plays.map(p => p.play.type)).size === 4);
+});

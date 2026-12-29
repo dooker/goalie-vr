@@ -1,9 +1,10 @@
 # Third-party notices
 
 Goalie trainer's own code (everything outside `vendor/`) is under the [MIT License](LICENSE).
-The only third-party code in this repository is three.js, in `vendor/`. There are no third-party fonts,
-images, 3D models or sounds: the rink, the players and the gear are built from simple shapes in code, and
-the sounds are generated in code.
+The only third-party code in this repository is three.js, in `vendor/`. The only third-party 3D model is
+the shooters' head and neck, and the skeleton's proportions, in `assets/player.bin` and `assets/player.json`
+(below). The shooters' clothes, skates and helmet, their movement, the goalie's gear, the rink and the
+sounds are made in code. There are no third-party fonts, images or sounds.
 
 ## Included: three.js (`vendor/`)
 
@@ -13,11 +14,23 @@ the sounds are generated in code.
 
 The full MIT License text of three.js is in [`vendor/three-LICENSE`](vendor/three-LICENSE).
 
+## Included: the shooters' head (`assets/player.bin`, `assets/player.json`)
+
+| Model | License | What it is |
+|---|---|---|
+| [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) (Standard) by Quaternius, `Superhero_Male_FullBody` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain) | A rigged human character. Changed: only the head, neck and joint positions are used, with colours stored per vertex; `tools/bake-player.mjs` adds the hockey gear. |
+
+CC0 asks for no credit; it is given with thanks.
+
+The shooters' jersey is drawn in code in the colours of the Finnish hockey club Kiekko-Vantaa. It uses no club
+logo, sponsor logo or photo. This project is not connected to or endorsed by the club.
+
 ## Software Goalie trainer runs with (not included)
 
 | Software | License | How Goalie trainer uses it |
 |---|---|---|
 | [Node.js](https://nodejs.org) | MIT | Installed separately by the user. Runs the small local web server (`serve.mjs`) and the tests. |
+| [FFmpeg](https://ffmpeg.org) | LGPL-2.1 or later | Installed separately, only for rebuilding the shooter model with `tools/bake-player.mjs`. |
 | Android Debug Bridge (`adb`), Android SDK Platform-Tools | Android Software Development Kit License Agreement | Installed separately by the user, only for running over USB. |
 | Meta Quest Browser | Proprietary, © Meta | Opens the page on the headset and provides WebXR. |
 

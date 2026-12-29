@@ -2,17 +2,22 @@
 
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
-Five drills, ten shots each, from 40 to 140 km/h, with a map of what you saved.
+Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
+Six drills, 5 to 100 shots a round, up to 140 km/h, with a map of what you saved.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![A shot on its way to the net, in the on-screen mode](docs/screenshot.jpg)
 
-> **Preview.** Checked on screen and in a Quest 2 emulator, not yet on a real headset.
+> **Preview.** Runs at 90 frames per second on a real Quest 2. Still being tuned.
 
 > Unofficial, hobby project. Not made, endorsed or supported by Meta. "Meta Quest" is a trademark of Meta
 > Platforms, Inc.
 
 Clear plenty of space around you and use the wrist straps: saves are big, fast arm movements.
+
+**Draw a room-sized boundary, 2 × 2 m or more.** With the small standing one (about 1 × 1 m) the headset turns the
+picture off as soon as you lean out of it, and no web page can prevent that. The menu warns when the area is too
+small, and a yellow line on the ice shows its edge. A shot that is cut off this way does not count.
 
 ## See it on your computer
 
@@ -35,9 +40,52 @@ Every time:
 3. Keep `npm start` running. In a second terminal: `npm run quest`
 4. The page opens in the headset browser. Press "Enter VR".
 
-`npm run quest` makes the headset's localhost:8137 point at this computer. That matters:
+`npm run quest` makes the headset's localhost:8137 point at this computer (it picks the device on the cable,
+so a running Android emulator does not get in the way). That matters:
 browsers allow VR only on https or localhost, so your computer's Wi-Fi address will not work.
-After changing code, reload the page in the headset.
+
+### Without the cable
+
+    npm run quest:wifi
+
+Run it once with the cable in; the Mac and the headset must be on the same Wi-Fi. Take the cable off when it says so.
+From then on `npm run quest` works over Wi-Fi. After a restart of the headset, run it with the cable once more.
+It opens the headset's debugging port on your network (only computers you allowed can use it), so do this at
+home, not on a public network. Restarting the headset closes it.
+
+## Watch what the goalie sees
+
+    npm run quest:view
+
+shows one eye in a window on this computer, over the cable or Wi-Fi. Needs `brew install scrcpy`. If the picture is
+off centre, change the crop in `tools/quest.mjs`.
+
+On a TV, either:
+
+- in the headset, open the camera or sharing menu, choose Cast and pick the TV (it needs Google Cast), or
+- connect the Mac to the TV (Control Centre > Screen Mirroring), then `npm run quest:tv`: it opens on the TV.
+
+## Which version is where
+
+The start page and the VR menu show it: `v0.3.0 from Mac, 29.12. 15:45` is the version, where it came from and
+when the code last changed. When a newer one is ready, the menu says so with a yellow button, a sound and a buzz:
+press it, then "Enter VR".
+
+    npm run versions
+
+lists what is on this computer, on GitHub, on the web and in the headset. The number lives in `package.json`;
+raise it, and add an entry to `CHANGELOG.md`, for every version you share.
+
+## Release a version
+
+1. Work on a branch: `git switch -c my-change`.
+2. Raise `version` in `package.json` and write what changed under the same number in `CHANGELOG.md`.
+3. Try it on the headset, then commit.
+4. `npm run release`
+
+It runs the tests, pushes the branch, opens a pull request, waits for the tests on GitHub and merges into `main`. GitHub
+then tags the version and publishes it with its part of the changelog. `npm run release:check` only looks whether
+everything is ready.
 
 ## Run it without cable or developer mode
 
@@ -47,15 +95,25 @@ and open the address in the Quest browser. Anyone with the address can open it.
 ## Controls
 
 - Menu: point and pull the trigger
+- Left and right controller: catcher and blocker, each on its own hand. On screen the mouse moves the nearest one.
+- Trigger of the stick hand (space bar on screen): down on the pads. "Go down" in the menu sets how: hold it to stay
+  down, or tap once for down and once more for up
 - A or X: leave the round
 - Stand facing the shooters when you press Start; your standing height is measured then.
-  Drop to your knees or crouch and the pads go into the butterfly.
+  Lean down or drop to your knees and the legs move apart: wider pads, but the gap between them stays. The go-down
+  button closes the gap.
 
 ## Where to tune
 
-- `src/logic.js`: drills, shot zones, shooters, speeds, size of the save areas
-- `src/world.js`: rink and gear looks
+- `src/logic.js`: drills, shot zones, speeds, size of the body and pads
+- `src/play.js`: how shooters skate, deke, fake and shoot, and the Clear / Game / Tricky levels
+- `src/pose.js`: how the body follows the skates and the stick
+- `src/gear.js`: catcher, blocker and stick, and where they stop the puck
+- `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
+- `src/world.js`: the rink
 - `src/board.js`: menu, results, scoreboard
+- `src/area.js`: size and edge of the play area
+- `src/version.js`: which version is running, and getting a newer one
 - `src/main.js`: controllers, sound, round flow
 
 `npm test` checks the shot and save rules.
@@ -66,5 +124,5 @@ With the cable in, open chrome://inspect/#devices in Chrome on the computer and 
 
 ## License
 
-[MIT](LICENSE) © 2026 Ingmar Ross. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for three.js, the tools
-Goalie trainer relies on and the trademarks mentioned here.
+[MIT](LICENSE) © 2026 Ingmar Ross. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for three.js, the
+shooters' head (CC0, Quaternius), the tools Goalie trainer relies on and the trademarks mentioned here.
