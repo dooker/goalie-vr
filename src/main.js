@@ -6,7 +6,7 @@ import * as L from './logic.js';
 import { LEVELS, STYLES, nextStyle, samplePlay, idlePose } from './play.js';
 import { castOf, formsOf, formOf, planScene, planRebound, setOwn, cleanOwn, placeFor, OWN_MAX } from './team.js';
 import * as S from './stats.js';
-import { dress as outfit, cleanGear, PARTS, BRANDS, BRAND_MAX } from './paint.js';
+import { dress as outfit, cleanGear, partsOf, shared, makeOf, AREAS, MAKES, FIXED, NAME_MAX } from './paint.js';
 import { buildPreview } from './preview.js';
 import { buildWorld, buildPuck } from './world.js';
 import { buildGear, POCKET, CUFF, BOARD } from './gear.js';
@@ -132,7 +132,7 @@ addEventListener('keyup', e => { if (e.code === 'Space') down.key = false; }); a
 /* ---------- game ---------- */
 const game = { mode: 'start', shots: 0, saves: 0, posts: 0, log: [], shot: null, t: 0, phase: '', result: null, standY: 1.6, yaw: 0, look: 0, lean: { x: 0, z: 0 }, before: null, fly: null, flown: 0, seen: 0, first: null, pos: new T.Vector3() };
 const drill = () => L.DRILLS.find(d => d.id === set.drill);
-const app = { seen: null, about: 'all', tab: 'progress', part: 'all', say: '', held: null, sure: false, typing: null, dirty: true, page: 'main', version: '', update: '', info: null }; // update: the newer version's name, once there is one
+const app = { seen: null, about: 'all', tab: 'progress', part: 'all', area: 0, say: '', held: null, sure: false, typing: null, dirty: true, page: 'main', version: '', update: '', info: null }; // update: the newer version's name, once there is one
 // how each attacker of the chosen drill and formation plays: his own way, or like all the others
 const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id = formId()) => set.drill + ':' + (id ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
@@ -163,11 +163,15 @@ function press(id) {
   if (id === 'own:name') type('Name of the formation', ownForm().name, 12, t => { if (t) { ownForm().name = t[0] + t.slice(1).toLowerCase(); setOwn(set.own); } });
   if (id === 'own:drop') { if (!sure) app.sure = true; else { const F = ownForm(), k = drill().cast; delete set.styles[styleKey()]; set.own[k] = set.own[k].filter(f => f !== F); set.forms[set.drill] = F.from; setOwn(set.own); setCast(drill()); } }
   if (id.startsWith('key:')) key(id.slice(4));
-  if (id.startsWith('set:')) set.gear = outfit(id.slice(4), set.gear.brand);
-  if (id.startsWith('part:')) app.part = id.slice(5);
-  if (id.startsWith('paint:')) { const [, k, c] = id.split(':').map(Number); for (const [p] of PARTS) if (app.part === 'all' || app.part === p) set.gear[p][k] = c; }
-  if (id === 'brand:own') type('Brand on your gear', BRANDS.includes(set.gear.brand) ? '' : set.gear.brand, BRAND_MAX, t => { set.gear.brand = t; }); else if (id.startsWith('brand:')) set.gear.brand = BRANDS[+id.slice(6)];
-  if (/^(set|paint|brand|key):/.test(id) && app.page === 'gear') { gear.wear(set.gear); app.dirty = true; }
+  const worn = partsOf(app.part).map(p => set.gear[p]);
+  if (id.startsWith('set:')) outfit(set.gear, id.slice(4), app.part);
+  if (id.startsWith('part:')) { app.part = id.slice(5); if (app.area >= AREAS[app.part].length) app.area = 0; app.dirty = true; }
+  if (id.startsWith('area:')) app.area = +id.slice(5);
+  if (id.startsWith('make:')) for (const o of worn) { o.name = o.name && !MAKES.some(m => m.name === o.name) ? o.name : makeOf(id.slice(5)).name; o.make = id.slice(5); } // its own name comes with it; one you typed stays
+  if (id === 'name:none') for (const o of worn) o.name = ''; if (id === 'name:brand') for (const o of worn) o.name = makeOf(o.make).name;
+  if (id === 'name:own') { const was = shared(set.gear, app.part, o => o.name) ?? ''; type('Name on your gear', MAKES.some(m => m.name === was) ? '' : was, NAME_MAX, t => { for (const o of worn) o.name = t; }); }
+  if (id.startsWith('paint:')) { const c = id.slice(6); for (const o of worn) if (c !== 'auto') o.paint[app.area] = +c; else if (app.area >= FIXED) o.paint[app.area] = null; }
+  if (/^(set|paint|make|name|key):/.test(id) && app.page === 'gear') { gear.wear(set.gear); app.dirty = true; }
   if (id.startsWith('drill:')) { set.drill = id.slice(6); setCast(drill()); }
   if (id === 'slower') set.speed = clampSpeed(set.speed - 10);
   if (id === 'faster') set.speed = clampSpeed(set.speed + 10);
@@ -380,7 +384,7 @@ function frame(ms, xrFrame) {
   }
   if (!paused) { moveTeam(dt); if (game.mode === 'play') step(dt); }
   preview.plane.visible = game.mode === 'menu' && app.page === 'gear' && !menu.covered;
-  if (preview.plane.visible && app.dirty) { app.dirty = false; try { preview.draw(renderer, set.gloveLeft); } catch (e) { console.warn('gear picture:', e.message); } } // never at the cost of the picture
+  if (preview.plane.visible && app.dirty) { app.dirty = false; try { preview.draw(renderer, set.gloveLeft, app.part); } catch (e) { console.warn('gear picture:', e.message); } } // never at the cost of the picture
   renderer.render(scene, camera);
 }
 function resize() {
