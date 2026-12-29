@@ -1,0 +1,172 @@
+// The goalie's own gear: catcher, blocker, stick and leg pads.
+// Catcher and blocker are modelled in WebXR's grip space, so they sit on the hand
+// that holds the controller: -y is where the fingers point, +y the wrist, -z the
+// thumb side. The catcher is drawn for a left hand (palm towards +x), the blocker
+// for a right hand (back of the hand towards +x); the other hand gets the mirror image.
+import * as T from 'three';
+import { STICK } from './logic.js';
+
+const RED = 0xc4202c, WHITE = 0xf3f5f6, NAVY = 0x16293a, TAN = 0xb98350, DARK = 0x241a14;
+// where the puck is stopped, in the same space (used by the save check)
+export const POCKET = { x: 0.065, y: -0.085, z: -0.055, r: 0.165 };
+export const CUFF = { x: -0.005, y: 0.105, z: 0, h: { x: 0.05, y: 0.075, z: 0.09 } };
+export const BOARD = { x: 0.075, y: 0.045, z: 0, h: { x: 0.03, y: 0.19, z: 0.103 } };
+
+/* ---------- small modelling kit: everything ends up in one coloured mesh ---------- */
+function kit() {
+  const pos = [], nor = [], col = [], idx = [], c = new T.Color();
+  const api = {
+    // grid of points; f(i, j) -> [x, y, z]; color(i, j) -> hex
+    sheet(ni, nj, f, color, wrap = false) {
+      const o = pos.length / 3, at = (i, j) => f(Math.min(ni, Math.max(0, i)), wrap ? (j + nj) % nj : Math.min(nj, Math.max(0, j)));
+      const a = new T.Vector3(), b = new T.Vector3(), n = new T.Vector3();
+      for (let i = 0; i <= ni; i++) for (let j = 0; j <= nj; j++) {
+        const p = f(i, wrap ? j % nj : j); pos.push(...p);
+        a.fromArray(at(i + 1, j)).sub(b.fromArray(at(i - 1, j))); n.fromArray(at(i, j + 1)).sub(b.fromArray(at(i, j - 1))); n.cross(a).normalize().negate(); if (!(n.lengthSq() > 0.5)) n.set(0, 1, 0);
+        nor.push(n.x, n.y, n.z); c.set(typeof color === 'function' ? color(i, j) : color); col.push(c.r, c.g, c.b);
+      }
+      for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const p = o + i * (nj + 1) + j, q = p + nj + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+    },
+    // rounded box (e: 2 = ball, bigger = boxier), turned by `rot` (Euler angles)
+    blob(c0, h, color, { e = 3, rot = [0, 0, 0], ni = 12, nj = 18 } = {}) {
+      const q = new T.Quaternion().setFromEuler(new T.Euler(...rot)), v = new T.Vector3(), sp = (x, p) => Math.sign(x) * Math.abs(x) ** p, k = 2 / e;
+      api.sheet(ni, nj, (i, j) => {
+        const a = (i / ni - 0.5) * Math.PI * 0.998, b = j / nj * Math.PI * 2, r = Math.cos(a) ** k;
+        v.set(r * sp(Math.cos(b), k) * h[0], sp(Math.sin(a), k) * h[1], r * sp(Math.sin(b), k) * h[2]).applyQuaternion(q); return [v.x + c0[0], v.y + c0[1], v.z + c0[2]];
+      }, color, true);
+    },
+    // round tube along points
+    tube(points, r, color, closed = false) {
+      const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), closed), g = new T.TubeGeometry(curve, points.length * 4, r, 7, closed), o = pos.length / 3;
+      pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); c.set(color); for (let i = 0; i < g.attributes.position.count; i++) col.push(c.r, c.g, c.b);
+      for (const i of g.index.array) idx.push(o + i);
+    },
+    mesh() {
+      // make every triangle face the way its normals point, so nothing needs two sides
+      for (let t = 0; t < idx.length; t += 3) {
+        const [a, b, d] = [idx[t], idx[t + 1], idx[t + 2]].map(i => i * 3), u = [0, 1, 2].map(k => pos[b + k] - pos[a + k]), w = [0, 1, 2].map(k => pos[d + k] - pos[a + k]);
+        const g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        if (g[0] * (nor[a] + nor[b] + nor[d]) + g[1] * (nor[a + 1] + nor[b + 1] + nor[d + 1]) + g[2] * (nor[a + 2] + nor[b + 2] + nor[d + 2]) < 0) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; }
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+      return new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+    },
+  };
+  return api;
+}
+function picture(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
+
+/* ---------- catcher ---------- */
+// The pocket's outline, seen from the shooter: angle 0 = thumb side, 90 deg = fingertips.
+function rimAt(t, k = 1) {
+  const c = Math.cos(t), s = Math.sin(t), web = Math.exp(-(((t - 0.95) / 0.55) ** 2)); // the T stands out between thumb and fingers
+  const u = 0.045 + (0.122 + 0.022 * web) * c * k, v = 0.082 + (0.138 + 0.03 * web) * s * k * (s < 0 ? 0.86 : 1);
+  return [u, v, 0.112 + 0.03 * web + 0.012 * Math.cos(2 * t)];
+}
+const DEEP = 0.135; // depth of the pocket under the rim
+function dish(r, t, off = 0) { // r 0..1 from the middle to the rim; off: thickness outwards
+  const [u, v, x] = rimAt(t, r), d = Math.sqrt(Math.max(0, 1 - (r * 0.985) ** 2.4)), g = 1 + off * 3.2;
+  return [x - DEEP * d - off * (0.35 + 0.65 * d), -(0.082 + (v - 0.082) * g), -(0.045 + (u - 0.045) * g)];
+}
+function buildCatcher() {
+  const g = new T.Group(), K = kit(), TAU = Math.PI * 2, inWeb = (r, t) => r > 0.4 && t > 0.42 && t < 1.55;
+
+  // padded back: finger side, palm and thumb; open behind the webbing
+  const N = 48;
+  K.sheet(N, 9, (i, j) => dish(0.02 + 0.96 * j / 9, 1.52 + (TAU - 1.08) * i / N, 0.022 + 0.006 * Math.abs(Math.sin(i / N * Math.PI * 7))), (i, j) => { const t = 1.52 + (TAU - 1.08) * i / N; return j > 7 ? RED : t > 1.6 && t < 3.3 && j > 2 && j < 5 ? RED : WHITE; });
+  // leather binding round the whole opening
+  K.tube(Array.from({ length: 28 }, (_, i) => { const p = dish(1, i / 28 * TAU); return [p[0] + 0.004, p[1], p[2]]; }), 0.0115, DARK, true);
+  // the T: a stiff bar down the middle of the web, a cross bar at its top
+  K.tube([0.42, 0.62, 0.82, 1].map(r => dish(r, 0.97, 0.004)), 0.0125, RED);
+  K.tube([0.58, 0.77, 0.97, 1.17, 1.36].map(t => dish(0.985, t, 0.006)), 0.0165, RED);
+  // finger rolls and the thumb on the back
+  const roll = (pts, r) => { K.tube(pts, r, WHITE); for (const p of [pts[0], pts[pts.length - 1]]) K.blob(p, [r, r, r], WHITE, { e: 2, ni: 8, nj: 10 }); };
+  for (let i = 0; i < 4; i++) { const t = 1.74 + i * 0.35; roll([dish(0.3, t, 0.03), dish(0.58, t, 0.04), dish(0.84, t, 0.036)], 0.016); }
+  roll([dish(0.45, -0.5, 0.034), dish(0.66, -0.3, 0.044), dish(0.84, -0.02, 0.04)], 0.021);
+
+  // cuff: a stiff board bent round the wrist, with a stripe and a binding
+  const cuff = (a, v, off) => { const R = 0.066 + off + 0.02 * v; return [-0.03 - Math.cos(a) * R * 0.85 + 0.028, 0.03 + v * 0.155, Math.sin(a) * R * 1.35]; };
+  const arc = i => (i / 20 - 0.5) * 4.1;
+  K.sheet(20, 32, (i, j) => cuff(arc(i), j / 32, 0.016), (i, j) => (j > 10 && j < 18 ? RED : j > 27 ? NAVY : WHITE));
+  K.sheet(20, 2, (i, j) => cuff(arc(i), j / 2, 0), NAVY);
+  K.tube([...Array.from({ length: 9 }, (_, i) => cuff((i / 8 - 0.5) * 4.1, 1, 0.008)), ...Array.from({ length: 9 }, (_, i) => cuff((0.5 - i / 8) * 4.1, 0, 0.008))], 0.0085, DARK, true);
+  K.blob([-0.045, 0.018, 0.0], [0.024, 0.055, 0.056], WHITE, { e: 2.6 }); // back of the hand
+  K.blob([-0.055, 0.09, 0], [0.012, 0.018, 0.075], NAVY, { e: 4 }); // strap
+  g.add(K.mesh());
+
+  // inside: leather palm with stitches, see-through laced webbing by the thumb
+  const tex = picture(512, 512, (c, w) => {
+    c.fillStyle = '#b98350'; c.fillRect(0, 0, w, w); c.lineCap = 'round';
+    const P = (r, t) => [w / 2 + Math.cos(t) * r * w / 2, w / 2 - Math.sin(t) * r * w / 2];
+    const shade = c.createRadialGradient(w / 2, w / 2, 20, w / 2, w / 2, w / 2); shade.addColorStop(0, 'rgba(60,34,16,.55)'); shade.addColorStop(0.7, 'rgba(60,34,16,.12)'); shade.addColorStop(1, 'rgba(60,34,16,0)'); c.fillStyle = shade; c.fillRect(0, 0, w, w);
+    c.strokeStyle = '#7d5230'; c.lineWidth = 5; for (let i = 0; i < 5; i++) { const t = 1.75 + i * 0.38; c.beginPath(); c.moveTo(...P(0.34, t)); c.lineTo(...P(0.96, t)); c.stroke(); }
+    c.setLineDash([7, 9]); c.strokeStyle = '#ead2b0'; c.lineWidth = 3; for (const r of [0.93, 0.36]) { c.beginPath(); for (let i = 0; i <= 60; i++) c.lineTo(...P(r, 1.62 + i / 60 * (TAU - 1.27))); c.stroke(); } c.setLineDash([]);
+    // cut the web open, then lace it
+    c.save(); c.beginPath(); for (let i = 0; i <= 20; i++) c.lineTo(...P(1.2, 0.4 + i / 20 * 1.17)); for (let i = 20; i >= 0; i--) c.lineTo(...P(0.4, 0.4 + i / 20 * 1.17)); c.closePath(); c.clip(); c.clearRect(0, 0, w, w);
+    c.lineWidth = 8.5; for (const s of [1, -1]) for (let k = -14; k < 15; k++) { c.strokeStyle = s > 0 ? '#2b2019' : '#3b2b20'; c.beginPath(); const [x, y] = P(0.7, 0.98), a = 0.98 + s * 0.785; const ox = Math.cos(a + 1.571) * k * 25, oy = -Math.sin(a + 1.571) * k * 25; c.moveTo(x + ox - Math.cos(a) * 400, y + oy + Math.sin(a) * 400); c.lineTo(x + ox + Math.cos(a) * 400, y + oy - Math.sin(a) * 400); c.stroke(); }
+    c.restore(); c.strokeStyle = '#2b2019'; c.lineWidth = 13; c.beginPath(); for (let i = 0; i <= 20; i++) c.lineTo(...P(0.4, 0.4 + i / 20 * 1.17)); c.stroke(); for (const t of [0.4, 1.57]) { c.beginPath(); c.moveTo(...P(0.4, t)); c.lineTo(...P(1, t)); c.stroke(); }
+  });
+  const D = new T.BufferGeometry(), pos = [], uv = [], idx = [], nr = 12, nt = 44;
+  for (let i = 0; i <= nr; i++) for (let j = 0; j <= nt; j++) { const r = i / nr, t = j / nt * TAU; pos.push(...dish(r, t)); uv.push(0.5 + Math.cos(t) * r * 0.5, 0.5 + Math.sin(t) * r * 0.5); }
+  for (let i = 0; i < nr; i++) for (let j = 0; j < nt; j++) { const a = i * (nt + 1) + j, b = a + nt + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  D.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); D.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); D.setIndex(idx); D.computeVertexNormals();
+  g.add(new T.Mesh(D, new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: T.DoubleSide })));
+  return g;
+}
+
+/* ---------- blocker ---------- */
+function buildBlocker() {
+  const g = new T.Group(), K = kit(), W = BOARD.h.z, Y0 = BOARD.y - BOARD.h.y, H = BOARD.h.y * 2;
+  // the board: flat over the hand, its finger end bent outwards; corners rounded
+  const bend = y => BOARD.x + 0.042 * Math.max(0, (-0.03 - y) / 0.115) ** 2 - 0.012 * Math.max(0, (y - 0.12) / 0.115) ** 2;
+  const width = v => { const e = Math.min(v, 1 - v) * H, r = 0.032; return W - (e < r ? r - Math.sqrt(Math.max(0, r * r - (r - e) ** 2)) : 0); };
+  const face = (off, dome) => (i, j) => { const v = i / 24, y = Y0 + v * H, z = (j / 12 - 0.5) * 2; return [bend(y) + off + dome * (1 - z ** 4), y, z * width(v)]; };
+  const front = new T.PlaneGeometry(1, 1, 12, 24), p = front.attributes.position, f = face(0.016, 0.006);
+  for (let i = 0; i <= 24; i++) for (let j = 0; j <= 12; j++) p.setXYZ(i * 13 + j, ...f(24 - i, 12 - j));
+  front.computeVertexNormals();
+  const art = picture(256, 480, (c, w, h) => {
+    c.fillStyle = '#f3f5f6'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#c4202c'; c.fillRect(0, 0, w, 62); c.beginPath(); c.moveTo(0, 330); c.lineTo(w, 250); c.lineTo(w, 335); c.lineTo(0, 415); c.fill();
+    c.fillStyle = '#16293a'; c.fillRect(0, 62, w, 16); c.beginPath(); c.moveTo(0, 425); c.lineTo(w, 345); c.lineTo(w, 368); c.lineTo(0, 448); c.fill();
+    c.strokeStyle = 'rgba(30,45,60,.35)'; c.lineWidth = 3; c.setLineDash([8, 7]); c.strokeRect(12, 12, w - 24, h - 24); c.setLineDash([]);
+    c.strokeStyle = 'rgba(30,45,60,.22)'; c.lineWidth = 5; for (const y of [150, 235]) { c.beginPath(); c.moveTo(14, y); c.lineTo(w - 14, y); c.stroke(); }
+    // puck marks
+    c.fillStyle = 'rgba(20,20,22,.28)'; for (const [x, y, a, r] of [[80, 190, 0.4, 24], [170, 120, -0.6, 18], [140, 290, 0.9, 20], [60, 290, -0.2, 14]]) { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.ellipse(0, 0, r, 4.5, 0, 0, 7); c.fill(); c.restore(); }
+  });
+  g.add(new T.Mesh(front, new T.MeshLambertMaterial({ map: art, side: T.DoubleSide })));
+  K.sheet(24, 12, face(-0.012, 0), NAVY);
+  const edge = Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2, k = (Math.abs(Math.cos(a)) ** 7 + Math.abs(Math.sin(a)) ** 7) ** (-1 / 7), y = BOARD.y + Math.sin(a) * k * BOARD.h.y, v = (y - Y0) / H; return [bend(y) + 0.009, y, Math.sign(Math.cos(a)) * Math.min(Math.abs(Math.cos(a) * k) * W, width(Math.min(1, Math.max(0, v))))]; });
+  K.tube(edge, 0.0165, DARK, true);
+
+  // the hand inside: palm, curled fingers round the stick, thumb, finger guard, cuff
+  K.blob([0.028, 0.012, 0], [0.034, 0.048, 0.05], WHITE, { e: 2.8 });
+  for (let i = 0; i < 4; i++) K.blob([0.0, -0.034 + 0.003 * i, -0.036 + i * 0.024], [0.034, 0.021, 0.0125], TAN, { e: 2.4, ni: 8, nj: 12 });
+  K.blob([-0.022, 0.0, -0.04], [0.016, 0.036, 0.017], TAN, { e: 2.4, rot: [0.5, 0, 0.3], ni: 8, nj: 12 });
+  K.blob([0.034, -0.045, -0.062], [0.036, 0.05, 0.013], WHITE, { e: 3, rot: [0, 0, 0.15] });
+  K.blob([0.034, -0.045, -0.071], [0.018, 0.03, 0.007], RED, { e: 3, rot: [0, 0, 0.15] });
+  K.sheet(6, 18, (i, j) => { const a = j / 18 * Math.PI * 2, r = 0.047 + 0.006 * i / 6; return [0.004 + Math.cos(a) * r * 0.85, 0.05 + i / 6 * 0.13, Math.sin(a) * r * 1.1]; }, i => (i > 4 ? RED : NAVY), true);
+  K.blob([0.004, 0.12, 0], [0.047, 0.012, 0.06], DARK, { e: 4 });
+  g.add(K.mesh()); return g;
+}
+
+/* ---------- all of it ---------- */
+export function buildGear(scene) {
+  const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o }), wood = mat(0xe9e4d8), black = mat(0x1b1f24), white = mat(WHITE), red = mat(RED);
+  const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+  const glove = buildCatcher(), blocker = buildBlocker();
+  // stick: +y runs from the hand down to the blade, wide paddle below the hand. Blade: +x is the toe, the shaft comes in at the heel
+  const shaft = new T.Group(), paddle = box(0.088, 0.94, 0.026, wood, 0, 0.03, 0), band = box(0.09, 0.05, 0.028, red, 0, 0.1, 0), blade = new T.Group();
+  shaft.add(paddle, band); blade.add(box(0.38, 0.09, 0.028, black), box(0.1, 0.12, 0.027, wood, -STICK.blade, 0.05, 0)); shaft.scale.y = STICK.length;
+  const butt = box(0.022, 0.26, 0.03, wood); scene.add(butt);
+  const pads = [0, 1].map(() => { const p = new T.Group(); p.add(box(1, 1, 1, white), box(1.01, 0.12, 1.02, red, 0, 0.25, 0), box(1.01, 0.12, 1.02, red, 0, -0.25, 0)); return p; });
+  const soft = [shaft, blade, butt, ...pads], all = [glove, blocker, ...soft]; scene.add(...all);
+  const mats = [wood, black, white, red];
+  return {
+    glove, blocker, shaft, blade, butt, pads,
+    // which hand wears what: the models are mirrored for the other hand
+    hands(gloveLeft) { glove.scale.x = blocker.scale.x = gloveLeft ? 1 : -1; },
+    show(v) { all.forEach(o => { o.visible = v; }); },
+    // on a flat screen the pads and stick would hide the puck
+    seeThrough(v) { mats.forEach(m => { m.transparent = v; m.opacity = v ? 0.45 : 1; m.depthWrite = !v; m.needsUpdate = true; }); },
+  };
+}

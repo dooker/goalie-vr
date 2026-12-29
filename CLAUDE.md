@@ -1,9 +1,15 @@
 # Goalie trainer
 WebXR ice hockey goalie trainer, target device Meta Quest 2 with Touch controllers. Public repo (MIT), not for the store yet.
 - Plain ES modules and vendored three.js in `vendor/`. No build step; keep it that way unless asked.
-- `src/logic.js` is pure and has no three.js import. Run `npm test` after changing it.
+- `src/logic.js` and `src/play.js` are pure, with no three.js import. Run `npm test` after changing them or `src/pose.js`.
+- A rush is planned up front (`makePlay`) and read at any time (`samplePlay`). In its last `tell` seconds the blade must face the real target: that is the point of the training, and a test guards it.
+- `src/pose.js` turns that into bones. `HOLD` was found by search; the hands-on-the-stick test guards it. Every step must change smoothly: stills hide jitter, the 72 Hz test catches it. The hold follows photos of real players: top hand over the butt end (back of the glove to the goalie, fingers down), bottom hand from below (palm up), puck out in front until the shot. `GRIP` (where the stick runs through the fist) is shared with the bake tool, so rebuild `assets/` after changing it.
+- Catcher and blocker are modelled in WebXR grip space (-y fingers, +y wrist, -z thumb), mirrored for the other hand.
+- The shooters' kit: colours and stripes in `tools/bake-player.mjs` (`paint`, `patch`; run it to rebuild `assets/`), number and name in `src/player.js` (`NUMBERS`, `NAME`; no rebuild). No club or sponsor logos: the repo is public.
+- The version lives in `package.json` (shown in the menu by `src/version.js`). Raise it with a `CHANGELOG.md` entry of the same number for every version that is shared; a test checks they match. `npm run versions` shows what runs where.
+- Outside the headset's boundary the picture goes dark; no web page can prevent that. `src/area.js` warns about a small one. Nothing in the frame loop may throw: a thrown frame is a black frame. `goalie.trace` lists when the headset took the picture away and where the head was.
 - Units are metres; the goalie looks towards -z, goal line at z=0.9, left is -x.
-- Quest cannot track legs: pads and body are estimated from head height. The stick is estimated from the blocker hand.
+- Quest cannot track legs: pads and body are estimated from head height. The stick is fixed in the blocker hand (`STICK`, `stickPose` in `src/logic.js`); only the ice moves it.
 - Performance budget is tight on Quest 2: no shadows, few draw calls, instanced crowd.
 - Third-party code goes in `vendor/` with its license, and is listed in `THIRD_PARTY_NOTICES.md`.
-- Checked in an emulator only. Glove and blocker angles in `buildGear` and `shapes()` still need tuning on the real headset.
+- First run on a real Quest 2: 2026-12-29, over USB (`npm run quest`). 90 fps, and the catcher and blocker (`src/gear.js`) sit right on the hands: do not change how they sit unless asked. The same goes for the stick's angle and length in the hand (`STICK`), confirmed on the headset with 0.3.0.

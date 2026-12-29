@@ -2,30 +2,25 @@
 // Metres. The goalie stands at x=0, z=0 looking towards -z. Left is -x.
 export const GOAL_Z = 0.9, NET_W = 1.83, NET_H = 1.22, PUCK_R = 0.045, G = 9.81;
 
-export const SHOOTERS = [
-  { x: 0, z: -9 }, { x: -5, z: -8 }, { x: 5, z: -8 },
-];
-
-// zones: which corners the drill shoots at. shooters: indexes in SHOOTERS.
+// zones: which corners the drill shoots at. kind 'break': dekes in close. calm: no dekes.
 export const DRILLS = [
-  { id: 'warmup', name: 'Warm-up', note: 'One shooter, all corners', zones: ['GH', 'BH', 'GL', 'BL'], shooters: [0] },
-  { id: 'glove', name: 'Glove side', note: 'High and low to the glove', zones: ['GH', 'GH', 'GL'], shooters: [0, 1, 2] },
-  { id: 'blocker', name: 'Blocker side', note: 'High and low to the blocker', zones: ['BH', 'BH', 'BL'], shooters: [0, 1, 2] },
-  { id: 'low', name: 'Butterfly', note: 'Low shots and five-hole', zones: ['GL', 'BL', '5H'], shooters: [0, 1, 2] },
-  { id: 'mixed', name: 'Mixed', note: 'Three shooters, anything goes', zones: ['GH', 'BH', 'GL', 'BL', '5H'], shooters: [0, 1, 2] },
+  { id: 'warmup', name: 'Warm-up', note: 'Skate in and shoot, no dekes', zones: ['GH', 'BH', 'GL', 'BL'], calm: true },
+  { id: 'glove', name: 'Glove side', note: 'High and low to the glove', zones: ['GH', 'GH', 'GL'] },
+  { id: 'blocker', name: 'Blocker side', note: 'High and low to the blocker', zones: ['BH', 'BH', 'BL'] },
+  { id: 'low', name: 'Butterfly', note: 'Low shots and five-hole', zones: ['GL', 'BL', '5H'] },
+  { id: 'break', name: 'Breakaway', note: 'One on one, dekes in close', zones: ['GH', 'BH', 'GL', 'BL', '5H'], kind: 'break' },
+  { id: 'mixed', name: 'Mixed', note: 'Anything goes', zones: ['GH', 'BH', 'GL', 'BL', '5H'] },
 ];
 export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole' };
-export const SHOTS = 10, MIN_SPEED = 40, MAX_SPEED = 140;
+export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }, MIN_SPEED = 40, MAX_SPEED = 140; // shots per round
+export const clampShots = n => Math.min(SHOTS.max, Math.max(SHOTS.min, Math.round((Number(n) || SHOTS.usual) / SHOTS.step) * SHOTS.step));
+// The best result is kept for each drill, level and round length (10 shots: the key of older versions).
+export const bestKey = s => s.drill + s.level + (s.shots === SHOTS.usual ? '' : 'x' + s.shots);
 
-export function makeShot(drill, kmh, gloveLeft, rnd = Math.random) {
-  const pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
-  const shooter = pick(drill.shooters), zone = pick(drill.zones);
-  const gloveSign = gloveLeft ? -1 : 1;
-  const side = zone[0] === 'G' ? gloveSign : zone[0] === 'B' ? -gloveSign : 0;
+export function pickTarget(zone, gloveLeft, rnd = Math.random) {
+  const gloveSign = gloveLeft ? -1 : 1, side = zone[0] === 'G' ? gloveSign : zone[0] === 'B' ? -gloveSign : 0;
   const x = side ? side * (0.45 + rnd() * 0.35) : (rnd() - 0.5) * 0.12;
-  const y = zone[1] === 'H' && zone !== '5H' ? 0.72 + rnd() * 0.38 : PUCK_R;
-  const from = { x: SHOOTERS[shooter].x, y: PUCK_R, z: SHOOTERS[shooter].z + 0.7 };
-  return { shooter, zone, from, target: { x, y, z: GOAL_Z }, ...launch(from, { x, y, z: GOAL_Z }, kmh) };
+  return { x, y: zone[1] === 'H' && side ? 0.72 + rnd() * 0.38 : PUCK_R, z: GOAL_Z };
 }
 
 // Start velocity so the puck passes exactly through the target.
@@ -88,7 +83,25 @@ export function bodyShapes(head, standY) {
     { name: 'right pad', c: { x: head.x + padX, y: padH, z: z - 0.05 }, h: { x: padW, y: padH, z: 0.08 } },
   ];
 }
-// Stick blade hangs under the blocker hand and rests on the ice.
-export function stickBlade(head, hand) {
-  return { x: head.x + (hand.x - head.x) * 0.35, y: Math.max(0.05, hand.y - 0.95), z: Math.min(head.z, hand.z) - 0.3 };
+// The stick sits fixed in the blocker hand, so it moves, tilts and turns with the blocker. In the hand's grip
+// space (x: back of the hand, -y: fingers, -z: thumb) it runs down past the fingers, in towards the thumb side
+// and a little out towards the shooter; the blade points to the thumb side. Only the ice changes that: a stick
+// pressed against it slides out along it, hand and length kept, and the blade settles flat.
+export const STICK = { length: 0.95, dir: { x: 0.24, y: -0.82, z: -0.52 }, toe: { x: 0, y: 0, z: -1 }, ice: 0.05, blade: 0.15 };
+const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k }), unit = (a, l = Math.hypot(a.x, a.y, a.z) || 1) => ({ x: a.x / l, y: a.y / l, z: a.z / l });
+const turn = (p, q) => unrotate(p, { x: -q.x, y: -q.y, z: -q.z, w: q.w }), smooth = k => k * k * (3 - 2 * k);
+// hand: where the fist is, q: how it is turned, side: 1 right hand, -1 left hand (mirrored)
+export function stickPose(hand, q, side = 1) {
+  let dir = turn(unit({ ...STICK.dir, x: STICK.dir.x * side }), q), toe = turn(STICK.toe, q);
+  const below = STICK.ice - (hand.y + dir.y * STICK.length); // how far the blade would go through the ice
+  if (below > 0) {
+    const y = Math.min(1, Math.max(-1, (STICK.ice - hand.y) / STICK.length)), flat = Math.hypot(dir.x, dir.z);
+    let h = add({ x: dir.x, y: 0, z: dir.z }, { x: toe.x, y: 0, z: toe.z }, Math.max(0, 0.2 - flat)); if (Math.hypot(h.x, h.z) < 1e-4) h = { x: 0, y: 0, z: -1 };
+    h = unit(h); const k = Math.sqrt(1 - y * y); dir = { x: h.x * k, y, z: h.z * k };
+    toe = { ...toe, y: toe.y * (1 - smooth(Math.min(1, below / 0.12))) };
+  }
+  const heel = add(hand, dir, STICK.length), low = (STICK.ice - heel.y) / (2 * STICK.blade); // the toe stays above the ice too
+  toe = unit(toe); if (Math.hypot(toe.x, toe.z) < 1e-4) toe = unit({ x: 0, y: toe.y, z: -0.01 });
+  if (toe.y < low) { const k = Math.sqrt(Math.max(0, 1 - low * low)) / Math.hypot(toe.x, toe.z); toe = { x: toe.x * k, y: low, z: toe.z * k }; }
+  return { heel, dir, toe, blade: add(heel, toe, STICK.blade) };
 }
