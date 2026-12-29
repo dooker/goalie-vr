@@ -35,12 +35,63 @@ export const FORMS = {
   behind: [{ id: 'both', name: 'Mixed', note: 'Round the net himself, or a pass out front' }, { id: 'wrap', name: 'Wraparound', note: 'He always comes round the net himself', feed: [0, 0, 0] }, { id: 'pass', name: 'Pass out front', note: 'He always finds a man in front', feed: [1, 1, 1] }],
   pair: [{ id: 'level', name: 'Side by side', note: 'Both come in level: watch the pass across' }, { id: 'trail', name: 'One trails', note: 'One goes first, the other follows behind', trail: 2.4 }],
 };
-export const formsOf = drill => FORMS[drill.cast] ?? [], formOf = (drill, id) => formsOf(drill).find(f => f.id === id) ?? formsOf(drill)[0];
+const USUAL = [{ id: 'usual', name: 'Usual', note: 'The set-up this drill comes with' }];
+for (const cast of ['stand', 'odd', 'screen', 'tips']) FORMS[cast] = USUAL;
+
+/* ---------- your own formations ---------- */
+// { cast: [{ id, name, from, men: { index: [x, z] } }] }: a ready-made formation (from) with some players moved.
+export const OWN_MAX = 3; let own = {};
 const built = new Map(); // the same object every time, so nobody changes clothes for nothing
+export function setOwn(all) { own = all; for (const k of built.keys()) if (k.includes('/own')) built.delete(k); }
+export const formsOf = drill => [...(FORMS[drill.cast] ?? []), ...(own[drill.cast] ?? [])], formOf = (drill, id) => formsOf(drill).find(f => f.id === id) ?? formsOf(drill)[0];
+const gapTo = (p, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, k = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p.x - a.x - dx * k, p.z - a.z - dz * k); };
+
+// Where player i may stand: [left, right, up the ice, close to the goal]; null: he stays where he is.
+// In a rush this is where he starts, and the sides stay as they are: the rest of the play is built on that.
+export function roomFor(drill, i) {
+  const C = CASTS[drill.cast], m = C?.men[i]; if (!m || m.front || m.behind) return null; const s = Math.sign(m.home.x), side = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
+  if (C.feed) return s ? [...side(1.6, 5.5), -8, -3.2] : [-1.2, 1.2, -9.5, -6];
+  if (C.zone) return m.defend ? [-6.5, 6.5, -13.5, -3.6] : [-7, 7, -16, -3.4];
+  if (C.middle !== undefined) return m.defend ? [...side(1.2, 3), -11.5, -8.5] : s ? [...side(3.4, 7), -16, -13] : [0, 0, -17.5, -15.6];
+  return m.defend ? [...side(3.2, 6), -11.5, -10] : i < 2 ? [...side(1.5, 3.2), -17, -14.5] : [...side(5.4, 7.2), -18, -16.6]; // the pair that waits stays out of the way of the other
+}
+// The nearest spot to p that he may take, not too close to anybody else; null if there is none.
+export function placeFor(drill, form, i, p) {
+  const room = roomFor(drill, i); if (!room) return null; const [l, r, up, low] = room, me = castOf(drill, form).men[i], others = castOf(drill, form).men.filter((m, j) => j !== i).map(m => ({ ...m.home, gap: m.front || (m.defend && me.defend) ? 2.4 : 1.8 })), into = q => ({ x: Math.min(r, Math.max(l, q.x)), z: Math.min(low, Math.max(up, q.z)) });
+  const start = into(p), free = q => others.every(o => Math.hypot(o.x - q.x, o.z - q.z) >= o.gap); if (free(start)) return start; let best = null, least = 3;
+  for (let d = 0.2; d < least; d += 0.2) for (let a = 0; a < 16; a++) { const q = into({ x: start.x + Math.cos(a * 0.3927) * d, z: start.z + Math.sin(a * 0.3927) * d }), far = Math.hypot(q.x - start.x, q.z - start.z); if (far < least && free(q)) { least = far; best = q; } }
+  return best;
+}
+// What moving the players around changes: who can pass to whom, who has a free shot, who can still move about.
+function rethink(C) {
+  const put = C.men.map(m => m.home), shooters = C.men.map((m, i) => i).filter(i => !C.men[i].defend && !C.men[i].front && !C.men[i].behind), net = { x: 0, z: GOAL_Z }, say = [];
+  if (!C.zone || C.feed) return { say };
+  if (!C.passes?.[2]?.[1]) { // everybody shoots from where he stands: nobody may stand in front of him
+    const shut = shooters.filter(i => shooters.some(j => j !== i && gapTo(put[j], put[i], net) < 1.25)); for (const i of shut) say.push(`${i + 1} has a player in front of him, so he does not shoot`);
+    return { say, groups: C.groups.filter(g => !shut.includes(g[0])) };
+  }
+  const walk = {}; for (const i of shooters) { const w = C.walk?.[i]; if (!w) continue; const end = { x: put[i].x + w[0], z: Math.min(-3.4, put[i].z + w[1]) }; if (put.every((p, j) => j === i || gapTo(p, put[i], end) > 1.9)) walk[i] = [w[0], end.z - put[i].z]; }
+  const links = {}, clear = (i, j) => { const l = Math.hypot(put[i].x - put[j].x, put[i].z - put[j].z); return l < 13 && C.men.every((m, k) => k === i || k === j || m.defend || gapTo(put[k], put[i], put[j]) > (m.front ? 1.2 : 1.8)); };
+  const near = i => shooters.filter(j => j !== i).sort((a, b) => Math.hypot(put[a].x - put[i].x, put[a].z - put[i].z) - Math.hypot(put[b].x - put[i].x, put[b].z - put[i].z))[0];
+  for (const i of shooters) { links[i] = shooters.filter(j => j !== i && clear(i, j)); if (!links[i].length) links[i] = [near(i)]; }
+  if (C.start !== undefined) { const seen = new Set([C.start]); for (const i of seen) links[i].forEach(j => seen.add(j)); for (const i of shooters) if (!seen.has(i)) say.push(`Nobody can pass to ${i + 1}: a player is in the way`); }
+  return { say, links, walk: Object.keys(walk).length ? walk : undefined };
+}
 export function castOf(drill, form) {
-  const base = CASTS[drill.cast || 'solo'], F = formOf(drill, form); if (!F) return base; const key = drill.cast + F.id;
-  if (!built.has(key)) { const { id, name, note, men, shoots, ...rest } = F; built.set(key, { ...base, ...rest, men: base.men.map((m, i) => ({ ...m, ...(men?.[i] && { home: { x: men[i][0], z: men[i][1] } }), ...(shoots?.[i] && { s: shoots[i] }) })) }); }
+  const base = CASTS[drill.cast || 'solo'], F = formOf(drill, form); if (!F) return base; const key = drill.cast + '/' + F.id;
+  if (!built.has(key)) {
+    const from = F.from === undefined ? F : FORMS[drill.cast].find(f => f.id === F.from) ?? FORMS[drill.cast][0], { id, name, note, men, shoots, ...rest } = from, moved = F === from ? men : { ...men, ...F.men };
+    const C = { ...base, ...rest, men: base.men.map((m, i) => ({ ...m, ...(moved?.[i] && { home: { x: moved[i][0], z: moved[i][1] } }), ...(shoots?.[i] && { s: shoots[i] }) })) }; built.set(key, F === from ? C : { ...C, ...rethink(C) });
+  }
   return built.get(key);
+}
+// Your own formations read back from the browser: only what the game can play.
+export function cleanOwn(all, drills) {
+  const out = {}; for (const drill of drills.filter(d => FORMS[d.cast])) {
+    const list = (Array.isArray(all?.[drill.cast]) ? all[drill.cast] : []).filter(f => /^own\d+$/.test(f?.id) && f.men && typeof f.men === 'object').slice(0, OWN_MAX);
+    if (list.length) out[drill.cast] = list.map(f => ({ id: f.id, name: String(f.name || 'My own').slice(0, 12), from: FORMS[drill.cast].some(b => b.id === f.from) ? f.from : FORMS[drill.cast][0].id, men: Object.fromEntries(Object.entries(f.men).filter(([i, p]) => roomFor(drill, i) && Array.isArray(p) && p.every(Number.isFinite)).map(([i, p]) => { const [l, r, up, low] = roomFor(drill, i); return [i, [Math.min(r, Math.max(l, p[0])), Math.min(low, Math.max(up, p[1]))]]; })) }));
+  }
+  return out;
 }
 const PUT = { fore: { a: 0.34, b: 1 }, back: { a: -0.2, b: 0.98 }, take: { a: 0.34, b: 1.02 }, slap: { a: 0.52, b: 0.72 }, snap: { a: 0.48, b: 0.74 }, wrist: { a: 0.45, b: 0.8 }, backhand: { a: -0.38, b: 0.78 } };
 const to = (p, q) => Math.atan2(q.x - p.x, q.z - p.z); // direction from p to q
@@ -59,6 +110,18 @@ function through(list) {
   return K.map(([t, x, z], i) => { const a = K[i - 1], b = K[i + 1], still = (a && Math.hypot(a[1] - x, a[2] - z) < 0.01) || (b && Math.hypot(b[1] - x, b[2] - z) < 0.01), go = a && b && !still, h = go ? b[0] - a[0] : 1; return { t, x, z, vx: go ? (b[1] - a[1]) / h : 0, vz: go ? (b[2] - a[2]) / h : 0 }; });
 }
 
+// In a formation of your own somebody may still stand in a lane, now and then: then the play is planned again.
+export function planScene(o) {
+  let S = makeScene(o); if (formOf(o.drill, o.form)?.from === undefined) return S;
+  for (let n = 0; n < 3 && inTheWay(S, castOf(o.drill, o.form)); n++) S = makeScene(o); return S;
+}
+// Is anybody closer than half a metre to the puck on its way? The ones who wait for their turn count too.
+function inTheWay(S, C) {
+  return [...S.passes, { from: S.shot.from, to: S.tip ? S.tip.at : { x: S.shot.target.x, z: GOAL_Z }, t0: S.tR, t1: S.tR + S.shot.time, by: S.shooter, for: S.tip?.by }].some(l => l.t0 < 0.35 || C.men.some((m, i) => {
+    if (i === l.by || i === l.for || m.behind) return false; if (!S.men[i]) return gapTo(m.home, l.from, l.to) < 0.6;
+    return [0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 1].some(k => { const p = mix(l.from, l.to, k), q = readPath(S.men[i], l.t0 + (l.t1 - l.t0) * k); return p.z < -1 && Math.hypot(p.x - q.x, p.z - q.z) < 0.5; });
+  }));
+}
 // One play for a group of the cast: { men: { index: play }, shooter, tR, end, shot, puck(t) }.
 // form: one of formsOf(drill). styles: { index: 'shoot' | 'mixed' | 'wait' }, mixed for those left out.
 export function makeScene({ drill, group, level, kmh, gloveLeft, form, styles = {}, iron = 0, rnd = Math.random }) {

@@ -6,8 +6,11 @@
 import * as T from 'three';
 import { PAD, STICK, onShaft } from './logic.js';
 import { TORSO } from './body.js';
+import { plain, hex, css, ink } from './paint.js';
 
-const RED = 0xc4202c, GOLD = 0xf2c230, WHITE = 0xf3f5f6, NAVY = 0x16293a, TAN = 0xb98350, DARK = 0x241a14;
+const TAN = 0xb98350, DARK = 0x241a14;
+// The colours you choose (paint.js): main, second and third. The models are drawn with these words, and `wear` fills in the colours.
+const WHITE = 'a', RED = 'b', NAVY = 'c', SLOT = { a: 0, b: 1, c: 2 };
 // where the puck is stopped, in the same space (used by the save check)
 export const POCKET = { x: 0.065, y: -0.085, z: -0.055, r: 0.165 };
 export const CUFF = { x: -0.005, y: 0.105, z: 0, h: { x: 0.05, y: 0.075, z: 0.09 } };
@@ -15,7 +18,7 @@ export const BOARD = { x: 0.075, y: 0.045, z: 0, h: { x: 0.03, y: 0.19, z: 0.103
 
 /* ---------- small modelling kit: everything ends up in one coloured mesh ---------- */
 function kit() {
-  const pos = [], nor = [], col = [], idx = [], c = new T.Color();
+  const pos = [], nor = [], col = [], idx = [], slot = [], c = new T.Color(), dye = color => { slot.push(SLOT[color] ?? -1); c.set(typeof color === 'string' ? 0xffffff : color); };
   const api = {
     // grid of points; f(i, j) -> [x, y, z]; color(i, j) -> hex
     sheet(ni, nj, f, color, wrap = false) {
@@ -24,7 +27,7 @@ function kit() {
       for (let i = 0; i <= ni; i++) for (let j = 0; j <= nj; j++) {
         const p = f(i, wrap ? j % nj : j); pos.push(...p);
         a.fromArray(at(i + 1, j)).sub(b.fromArray(at(i - 1, j))); n.fromArray(at(i, j + 1)).sub(b.fromArray(at(i, j - 1))); n.cross(a).normalize().negate(); if (!(n.lengthSq() > 0.5)) n.set(0, 1, 0);
-        nor.push(n.x, n.y, n.z); c.set(typeof color === 'function' ? color(i, j) : color); col.push(c.r, c.g, c.b);
+        nor.push(n.x, n.y, n.z); dye(typeof color === 'function' ? color(i, j) : color); col.push(c.r, c.g, c.b);
       }
       for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const p = o + i * (nj + 1) + j, q = p + nj + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
     },
@@ -39,7 +42,7 @@ function kit() {
     // round tube along points
     tube(points, r, color, closed = false) {
       const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), closed), g = new T.TubeGeometry(curve, points.length * 4, r, 7, closed), o = pos.length / 3;
-      pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); c.set(color); for (let i = 0; i < g.attributes.position.count; i++) col.push(c.r, c.g, c.b);
+      pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) { dye(color); col.push(c.r, c.g, c.b); }
       for (const i of g.index.array) idx.push(o + i);
     },
     mesh() {
@@ -49,11 +52,21 @@ function kit() {
         const g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
         if (g[0] * (nor[a] + nor[b] + nor[d]) + g[1] * (nor[a + 1] + nor[b + 1] + nor[d + 1]) + g[2] * (nor[a + 2] + nor[b + 2] + nor[d + 2]) < 0) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; }
       }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.userData.slot = slot;
       return new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
     },
   };
   return api;
+}
+// Gives a mesh from the kit its colours: three numbers from PAINTS.
+function dyeMesh(mesh, paints) {
+  const { slot } = mesh.geometry.userData, at = mesh.geometry.attributes.color, c = paints.map(p => new T.Color(hex(p)));
+  slot.forEach((s, i) => { if (s >= 0) at.setXYZ(i, c[s].r, c[s].g, c[s].b); }); at.needsUpdate = true;
+}
+// The brand name, as wide as it fits. flip: this one is worn mirrored, so the letters are drawn the other way round.
+function brandOn(c, name, x, y, w, size, color, flip) {
+  if (!name) return; c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.font = `italic 900 ${size}px system-ui, sans-serif`; const k = Math.min(1, w / c.measureText(name).width); c.scale(k, 1);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(name, 0, 0); c.restore();
 }
 function picture(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
 
@@ -125,15 +138,16 @@ function buildBlocker() {
   const front = new T.PlaneGeometry(1, 1, 12, 24), p = front.attributes.position, f = face(0.016, 0.006);
   for (let i = 0; i <= 24; i++) for (let j = 0; j <= 12; j++) p.setXYZ(i * 13 + j, ...f(24 - i, 12 - j));
   front.computeVertexNormals();
-  const art = picture(256, 480, (c, w, h) => {
-    c.fillStyle = '#f3f5f6'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#c4202c'; c.fillRect(0, 0, w, 62); c.beginPath(); c.moveTo(0, 330); c.lineTo(w, 250); c.lineTo(w, 335); c.lineTo(0, 415); c.fill();
-    c.fillStyle = '#16293a'; c.fillRect(0, 62, w, 16); c.beginPath(); c.moveTo(0, 425); c.lineTo(w, 345); c.lineTo(w, 368); c.lineTo(0, 448); c.fill();
+  const paint = (c, w, h, P = plain().blocker, brand = '', flip = false) => {
+    c.fillStyle = css(P[0]); c.fillRect(0, 0, w, h);
+    c.fillStyle = css(P[1]); c.fillRect(0, 0, w, 62); c.beginPath(); c.moveTo(0, 330); c.lineTo(w, 250); c.lineTo(w, 335); c.lineTo(0, 415); c.fill();
+    c.fillStyle = css(P[2]); c.fillRect(0, 62, w, 16); c.beginPath(); c.moveTo(0, 425); c.lineTo(w, 345); c.lineTo(w, 368); c.lineTo(0, 448); c.fill();
     c.strokeStyle = 'rgba(30,45,60,.35)'; c.lineWidth = 3; c.setLineDash([8, 7]); c.strokeRect(12, 12, w - 24, h - 24); c.setLineDash([]);
     c.strokeStyle = 'rgba(30,45,60,.22)'; c.lineWidth = 5; for (const y of [150, 235]) { c.beginPath(); c.moveTo(14, y); c.lineTo(w - 14, y); c.stroke(); }
+    brandOn(c, brand, w / 2, 193, 214, 58, ink(P[0]), flip);
     // puck marks
     c.fillStyle = 'rgba(20,20,22,.28)'; for (const [x, y, a, r] of [[80, 190, 0.4, 24], [170, 120, -0.6, 18], [140, 290, 0.9, 20], [60, 290, -0.2, 14]]) { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.ellipse(0, 0, r, 4.5, 0, 0, 7); c.fill(); c.restore(); }
-  });
+  }, art = picture(256, 480, paint); art.userData.paint = paint;
   g.add(new T.Mesh(front, new T.MeshLambertMaterial({ map: art, side: T.DoubleSide })));
   K.sheet(24, 12, face(-0.012, 0), NAVY);
   const edge = Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2, k = (Math.abs(Math.cos(a)) ** 7 + Math.abs(Math.sin(a)) ** 7) ** (-1 / 7), y = BOARD.y + Math.sin(a) * k * BOARD.h.y, v = (y - Y0) / H; return [bend(y) + 0.009, y, Math.sign(Math.cos(a)) * Math.min(Math.abs(Math.cos(a) * k) * W, width(Math.min(1, Math.max(0, v))))]; });
@@ -166,14 +180,15 @@ function buildPad() {
   for (const y of [-0.22, 0, 0.2]) K.blob([-0.01, y, Z + 0.035], [0.069, 0.014, 0.062], DARK, { e: 3, ni: 6, nj: 14 });
   K.blob([-0.03, -Y + 0.085, Z + 0.03], [0.045, 0.05, 0.13], 0x1b1f24, { e: 2.8, ni: 10, nj: 14 }); K.blob([-0.03, -Y + 0.021, Z + 0.03], [0.005, 0.019, 0.14], 0xb9c4cb, { e: 5, ni: 6, nj: 10 });
   // the painted front, laid just over the board
-  const art = picture(256, 768, (c, W, H) => {
-    c.fillStyle = '#f3f5f6'; c.fillRect(0, 0, W, H);
+  const paint = (c, W, H, P = plain().pads, brand = '', flip = false) => {
+    c.fillStyle = css(P[0]); c.fillRect(0, 0, W, H);
     const band = (y, t, color, tip = 0) => { c.fillStyle = color; c.beginPath(); c.moveTo(W, y); c.lineTo(tip * W, y + 70 * (1 - tip)); c.lineTo(tip * W, y + 70 * (1 - tip) + (tip ? 6 : t)); c.lineTo(W, y + t); c.fill(); }; // slants down to the inner side
-    band(470, 62, '#16293a', 0.25); band(548, 22, '#c4202c'); band(584, 62, '#16293a', 0.12); band(662, 22, '#c4202c'); band(130, 24, '#c4202c'); band(170, 10, '#16293a', 0.3);
+    band(470, 62, css(P[2]), 0.25); band(548, 22, css(P[1])); band(584, 62, css(P[2]), 0.12); band(662, 22, css(P[1])); band(130, 24, css(P[1])); band(170, 10, css(P[2]), 0.3);
+    brandOn(c, brand, W / 2, 234, 206, 62, ink(P[0]), flip);
     c.fillStyle = 'rgba(30,45,60,.28)'; c.fillRect(0, 282, W, 7); c.fillRect(0, 312, W, 4); // the knee break
     c.strokeStyle = 'rgba(30,45,60,.3)'; c.lineWidth = 3; c.setLineDash([9, 8]); c.strokeRect(16, 18, W - 32, H - 36); c.setLineDash([]);
     c.fillStyle = 'rgba(20,20,22,.2)'; for (const [x, y, a, r] of [[90, 400, 0.5, 26], [170, 350, -0.4, 20], [70, 730, 0.2, 24], [150, 230, 1, 18], [190, 440, 0.1, 16]]) { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.ellipse(0, 0, r, 4.5, 0, 0, 7); c.fill(); c.restore(); }
-  });
+  }, art = picture(256, 768, paint); art.userData.paint = paint;
   const nx = 10, ny = 40, front = new T.PlaneGeometry(1, 1, nx, ny), p = front.attributes.position;
   for (let i = 0; i <= ny; i++) for (let j = 0; j <= nx; j++) { const u = (j / nx * 2 - 1) * 0.93, y = -(i / ny - 0.5) * (h - 0.012); p.setXYZ(i * (nx + 1) + j, u * (X - inset(y)), y, -(Z - 0.012) * (1 - Math.abs(u) ** 6) ** (1 / 6) - shin(y) * (1 - u * u) - 0.002); }
   front.computeVertexNormals(); { const n = front.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getZ(i) > 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
@@ -181,10 +196,10 @@ function buildPad() {
 }
 
 /* ---------- the goalie's own body ---------- */
-// What you see when you look down: a navy jersey with red shoulders, as on the logo, over the chest protector, and the pants.
+// What you see when you look down: a jersey (navy with red shoulders, as on the logo, until you choose your own), over the chest protector, and the pants.
 // Torso: 0 at the neck, -1 at the hips (stretched to length). Limbs: from y=0 to y=1 with radius 1, set in place by `limb`.
 function buildBody() {
-  const J = kit(), S = kit(), L = kit(), { w, d } = TORSO, ring = 28, N = 20;
+  const NAVY = 'a', RED = 'b', GOLD = 'c', J = kit(), S = kit(), L = kit(), { w, d } = TORSO, ring = 28, N = 20;
   const wide = v => (v < 0.12 ? 0.5 + 0.5 * Math.sin(v / 0.12 * Math.PI / 2) : 1 - 0.1 * Math.min(1, (v - 0.12) / 0.6)), deep = v => (v < 0.15 ? 0.55 + 0.45 * Math.sin(v / 0.15 * Math.PI / 2) : 1 + 0.06 * Math.sin((v - 0.15) / 0.85 * Math.PI));
   const at = (i, j) => { const v = i / N, a = j / ring * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 3 + Math.abs(s) ** 3) ** (-1 / 3); return [c * k * w * wide(v), -v, s * k * d * deep(v)]; };
   J.sheet(N, ring, at, i => { const v = i / N; return v < 0.24 ? RED : v < 0.29 ? GOLD : v > 0.93 ? 0x10181f : v > 0.84 ? RED : v > 0.79 ? GOLD : NAVY; }, true);
@@ -194,13 +209,15 @@ function buildBody() {
   tube(L, v => 1.32 - 0.32 * v, i => (i < 5 ? NAVY : i < 6 ? GOLD : i < 9 ? RED : i < 10 ? GOLD : NAVY)); // forearm, narrower at the wrist
   const P = kit(); tube(P, v => 1.1 - 0.1 * v, 0x16202a);
   const many = K => { const m = K.mesh(), o = new T.InstancedMesh(m.geometry, m.material, 2); o.frustumCulled = false; return o; }, ball = new T.InstancedMesh(new T.SphereGeometry(1, 14, 10), new T.MeshLambertMaterial(), 6); ball.frustumCulled = false;
-  [RED, NAVY, NAVY, RED, NAVY, NAVY].forEach((c, i) => ball.setColorAt(i, new T.Color(c)));
+  ball.userData.slot = [RED, NAVY, NAVY, RED, NAVY, NAVY].map(c => SLOT[c]); ball.userData.slot.forEach((c, i) => ball.setColorAt(i, new T.Color()));
   return { jersey: J.mesh(), upper: many(S), fore: many(L), thigh: many(P), ball }; // ball: shoulders, elbows and wrists, so the sleeves bend without a gap
 }
 
+const FLIPPED = 1; // the pad whose picture is mirrored
+
 /* ---------- all of it ---------- */
 export function buildGear(scene) {
-  const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o }), wood = mat(0xe9e4d8), black = mat(0x1b1f24), red = mat(RED);
+  const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o }), wood = mat(0xe9e4d8), black = mat(0x1b1f24), red = mat(0xc4202c), tape = mat(0x1b1f24);
   const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
   const glove = buildCatcher(), blocker = buildBlocker();
   // the stick, drawn flat (x along the blade from the heel, y up) at its real size, then given thickness
@@ -211,20 +228,33 @@ export function buildGear(scene) {
   const { blade: B, high: BH, width: PW, paddle: P, grip, above, curve } = STICK, w = PW / 2, on = onShaft, bar = (a, b, k) => [on(a, k), on(b, k), on(b, -k), on(a, -k)];
   slab([on(0.04, w), on(P - 0.05, w), on(P + 0.01, 0.0155), on(P + 0.01, -0.0155), on(P - 0.05, -w), on(0.04, -w)], STICK.thick, wood); // paddle with its shoulders
   slab(bar(P, grip + above, 0.0155), 0.02, wood); // shaft up past the fist
-  slab(bar(grip + above - 0.09, grip + above + 0.004, 0.0185), 0.024, black); slab(bar(0.3, 0.35, w + 0.0005), STICK.thick + 0.002, red); // taped end, stripe
+  slab(bar(grip + above - 0.09, grip + above + 0.004, 0.0185), 0.024, tape); slab(bar(0.3, 0.35, w + 0.0005), STICK.thick + 0.002, red); // taped end, stripe
   const top = [], low = []; for (let k = 0; k <= 12; k++) { const x = B * k / 12, end = Math.max(0, (x - B + 0.04) / 0.04); top.push({ x, y: BH - 0.036 * end * end }); low.push({ x, y: 0.012 * end * end }); }
   const blade = slab([...low, ...top.reverse()], STICK.thin, black), bp = blade.attributes.position; // blade: rounded toe, a slight bend
   for (let k = 0; k < bp.count; k++) bp.setZ(k, bp.getZ(k) + curve * Math.max(0, bp.getX(k)) ** 2); blade.computeVertexNormals();
-  const pad = buildPad(), pads = [-1, 1].map(side => { const m = side < 0 ? pad : pad.clone(); m.scale.x = side; return m; });
+  // the brand on both sides of the paddle
+  const label = picture(512, 64, () => {}), sides = new T.MeshLambertMaterial({ map: label, transparent: true, depthWrite: false });
+  const names = [1, -1].map(side => { const o = new T.Mesh(new T.PlaneGeometry(0.34, 0.0425), sides), a = on(0.36), b = on(0.6), m = on(0.5); o.position.set(m.x, m.y, side * (STICK.thick / 2 + 0.0015)); o.rotation.set(0, side > 0 ? 0 : Math.PI, side * Math.atan2(b.y - a.y, b.x - a.x) + Math.PI); stick.add(o); return o; });
+  // the second pad is the first one mirrored; only its painted front is its own, or its letters would be mirrored too
+  const pad = buildPad(), pads = [-1, 1].map(side => { if (side < 0) { pad.scale.x = -1; return pad; } const m = pad.clone(), f = m.children[1], { paint } = f.material.map.userData; f.material = f.material.clone(); f.material.map = picture(256, 768, paint); f.material.map.userData.paint = paint; m.scale.x = side; return m; });
   const own = buildBody(), flesh = [own.jersey, own.upper, own.fore, own.thigh, own.ball], soft = [stick, ...pads], all = [glove, blocker, ...soft]; scene.add(...all, ...flesh);
   const M4 = new T.Matrix4(), way = new T.Vector3(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), size = new T.Vector3(), spot = new T.Vector3();
   const limb = (mesh, i, { a, b, r }) => { way.copy(b).sub(a); const l = way.length(); Q.setFromUnitVectors(UP, way.divideScalar(l || 1)); mesh.setMatrixAt(i, M4.compose(spot.copy(a), Q, size.set(r, l, r))); };
   const knob = (i, p, r) => own.ball.setMatrixAt(i, M4.compose(spot.copy(p), Q.identity(), size.setScalar(r)));
-  const mats = [wood, black, red, ...pad.children.map(m => m.material)];
+  const mats = [wood, black, red, tape, pads[0].children[0].material, ...pads.map(p => p.children[1].material)]; let worn = plain(), left = true;
+  const redo = (mesh, ...a) => { const t = mesh.material.map, c = t.image; t.userData.paint(c.getContext('2d'), c.width, c.height, ...a); t.needsUpdate = true; };
   return {
-    glove, blocker, stick, pads,
+    glove, blocker, stick, pads, own,
     // which hand wears what: the models are mirrored for the other hand
-    hands(gloveLeft) { glove.scale.x = blocker.scale.x = stick.scale.z = gloveLeft ? 1 : -1; },
+    hands(gloveLeft) { if (gloveLeft === left) return; left = gloveLeft; glove.scale.x = blocker.scale.x = stick.scale.z = gloveLeft ? 1 : -1; redo(blocker.children[0], worn.blocker, worn.brand, !left); this.name(); },
+    // puts on the colours and the brand from paint.js
+    wear(g) {
+      worn = g; dyeMesh(glove.children[0], g.glove); dyeMesh(blocker.children[1], g.blocker); redo(blocker.children[0], g.blocker, g.brand, !left);
+      dyeMesh(pads[0].children[0], g.pads); pads.forEach((p, i) => redo(p.children[1], g.pads, g.brand, i === FLIPPED)); // the two pads share the board behind the front
+      wood.color.set(hex(g.stick[0])); red.color.set(hex(g.stick[1])); tape.color.set(hex(g.stick[2])); this.name();
+      for (const m of [own.jersey, own.upper, own.fore]) dyeMesh(m, g.jersey); own.ball.userData.slot.forEach((s, i) => own.ball.setColorAt(i, new T.Color(hex(g.jersey[s])))); own.ball.instanceColor.needsUpdate = true;
+    },
+    name() { const c = label.image.getContext('2d'); c.clearRect(0, 0, 512, 64); brandOn(c, worn.brand, 256, 34, 490, 60, ink(worn.stick[0]), !left); label.needsUpdate = true; names.forEach(o => { o.visible = !!worn.brand; }); },
     show(v) { all.forEach(o => { o.visible = v; }); flesh.forEach(o => { o.visible = v && this.bodied; }); },
     bodied: true, // off on a flat screen: there the hands float far in front, and arms would hide the puck
     // b: goalieBody(). Its limbs come per side: thigh, upper arm, forearm.

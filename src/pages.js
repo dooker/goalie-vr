@@ -1,0 +1,96 @@
+// The menu pages behind the first one: stats, formations, your gear, and a keyboard for names. board.js hands in the brushes:
+// text, fit (as large as fits), button (draws one and makes it pressable), row (a title and a few choices) and back.
+import { DRILLS } from './logic.js';
+import { LEVELS, STYLES } from './play.js';
+import { OWN_MAX, roomFor } from './team.js';
+import { PAINTS, PARTS, SLOTS, SETS, BRANDS, css, setOf } from './paint.js';
+const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8';
+export const PREVIEW = { x: 50, y: 96, w: 924, h: 300 }; // where the picture of the gear hangs, in the menu's pixels
+const day = minutes => { const d = new Date(minutes * 60000); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
+
+export function buildPages({ text, fit, button, area, row, back, goals, hovered }) {
+  const rink = { X: 512, Y: 788, kx: 45.5, kz: 25 }; // metres to pixels, as last drawn
+  const levels = (g, s, y) => [['all', 'All levels'], ...LEVELS.map((l, i) => [String(i), l.name])].forEach(([id, name], i) => { const x = 50 + i * 132.9; button('seen:' + id, x, y, 126, 54, String(s.seen ?? 'all') === id); fit(g, name, x + 63, y + 28, 26, 110, '#fff', 600); });
+  const show = p => (p == null ? '–' : p + '%');
+  // the save percentages of the last rounds as a line; the newest at the right
+  function line(g, list, x, y, w, h, dots) {
+    if (!list.length) return; const at = (p, i) => [list.length === 1 ? x + w / 2 : x + w * i / (list.length - 1), y + h * (1 - p / 100)];
+    g.strokeStyle = '#5fd38a'; g.lineWidth = dots ? 6 : 4; g.lineJoin = 'round'; g.beginPath(); list.forEach((p, i) => g.lineTo(...at(p, i))); g.stroke();
+    if (dots || list.length === 1) list.forEach((p, i) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(...at(p, i), dots ? 9 : 5, 0, 7); g.fill(); });
+  }
+
+  /* ---------- stats ---------- */
+  function stats(g, s) {
+    const every = s.tally(null, s.seen); text(g, 'Stats', 50, 56, 52); if (s.tally(null, null).since) text(g, `since ${day(s.tally(null, null).since)}`, 974, 58, 28, SOFT, 'right', 400);
+    levels(g, s, 94); [['Rounds', 508], ['Shots', 624], ['Saved', 742], ['Best', 844]].forEach(([t, x]) => text(g, t, x, 174, 26, SOFT, 'right', 400)); text(g, 'Lately', 960, 174, 26, SOFT, 'right', 400);
+    [[null, 'All drills'], ...DRILLS.map(d => [d.id, d.name])].forEach(([id, name], i) => {
+      const o = id ? s.tally(id, s.seen) : every, y = 194 + i * 45; button('stat:' + (id ?? 'all'), 50, y, 924, 41, false, id ? undefined : '#24506e');
+      text(g, name, 66, y + 22, 27, '#fff', 'left', id ? 600 : 800); if (!o.rounds && o.best == null) return text(g, '–', 742, y + 22, 27, SOFT, 'right');
+      text(g, o.rounds, 508, y + 22, 27, '#fff', 'right', 400); text(g, o.shots, 624, y + 22, 27, '#fff', 'right', 400); text(g, show(o.percent), 742, y + 22, 29, YEL, 'right'); text(g, show(o.best), 844, y + 22, 27, '#fff', 'right', 400);
+      line(g, o.last.slice(-12), 868, y + 7, 92, 27);
+    });
+    back(g);
+  }
+  function stat(g, s) {
+    const id = s.about === 'all' ? null : s.about, o = s.tally(id, s.seen), name = id ? DRILLS.find(d => d.id === id).name : 'All drills', sheet = s.tab === 'goals';
+    text(g, name, 50, 56, 52); text(g, show(o.percent), 974, 62, 76, YEL, 'right');
+    fit2(g, o.rounds ? `${o.saves} saves of ${o.shots} shots, ${o.rounds} ${o.rounds === 1 ? 'round' : 'rounds'}, best ${show(o.best)}${o.posts ? `, ${o.posts} off the post` : ''}` : 'No rounds yet. Play one and it shows up here.', 50, 122, 30, 924);
+    levels(g, s, 150); [['tab:progress', 'Progress', !sheet], ['tab:goals', 'Where goals go in', sheet]].forEach(([b, t, on], i) => { button(b, 50 + i * 468, 218, 456, 58, on); text(g, t, 278 + i * 468, 249, 30, '#fff', 'center'); });
+    if (sheet) goals(g, id || s.seen != null ? o.places : s.places, s.gloveLeft);
+    else {
+      const x = 130, y = 310, w = 830, h = 440, list = o.last.slice(-40); g.strokeStyle = '#2b506a'; g.lineWidth = 2;
+      for (const p of [0, 25, 50, 75, 100]) { const at = y + h * (1 - p / 100); g.beginPath(); g.moveTo(x - 14, at); g.lineTo(x + w + 14, at); g.stroke(); text(g, p + '%', x - 26, at, 24, SOFT, 'right', 400); }
+      line(g, list, x, y, w, h, true); const t = s.trend(id, s.seen);
+      text(g, !list.length ? 'Each round becomes a dot on this line.' : list.length === 1 ? 'One round so far.' : `The last ${list.length} rounds, the newest at the right.`, 512, 784, 28, SOFT, 'center', 400);
+      if (t) fit(g, `Last ${t.n} rounds: ${t.now}%. Before that: ${t.was}%.${t.now > t.was ? ' Getting better.' : ''}`, 512, 834, 32, 924, '#fff', 600);
+    }
+    back(g, 'page:stats', 'Back to stats');
+  }
+  // left-aligned, as large as fits
+  function fit2(g, s, x, y, size, w) { text(g, '', 0, 0, size, SOFT, 'left', 400); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), SOFT, 'left', 400); }
+
+  /* ---------- formations: seen from the goal, up the ice is up ---------- */
+  function setup(g, s) {
+    const d = DRILLS.find(d => d.id === s.drill), F = s.forms.find(f => f.id === s.form), ready = s.forms.filter(f => !f.from), mine = s.forms.filter(f => f.from), point = s.forms.find(f => hovered() === 'form:' + f.id) ?? F; text(g, d.name, 50, 48, 46);
+    if (F) {
+      row(g, 'Formation', 80, ready.map(f => ['form:' + f.id, f.name, f === F]), 60); row(g, 'Your own', 148, [...mine.map(f => ['form:' + f.id, f.name, f === F]), ...(mine.length < OWN_MAX ? [['own:new', '+ New', false]] : [])], 60);
+      fit(g, s.say || (point.from ? 'Point at a player, hold the trigger and drag him. Saved by itself.' : point.note + '. Drag a player to make your own.'), 512, 234, 28, 924, s.say ? YEL : SOFT);
+    } else fit(g, 'One shooter at a time. You can still choose how they play.', 512, 160, 30, 924);
+    const same = new Set(s.men.map(m => m.style)); row(g, 'All players', 260, STYLES.map(x => ['all:' + x.id, x.name, same.size === 1 && same.has(x.id)]), 60);
+    const top = 338, far = Math.max(...s.men.concat(s.own).map(m => Math.max(-m.z, -(roomFor(d, m.i)?.[2] ?? 0)))); rink.kz = Math.min(32, (rink.Y - top - 42) / far); const at = p => [rink.X + p.x * rink.kx, rink.Y + p.z * rink.kz], net = at({ x: 0, z: 0.9 })[1];
+    g.fillStyle = '#e9f2f6'; g.beginPath(); g.roundRect(162, top, 700, 528, 26); g.fill(); g.save(); g.clip();
+    g.strokeStyle = RED; g.lineWidth = 4; g.beginPath(); g.moveTo(162, net); g.lineTo(862, net); g.stroke(); g.fillStyle = '#8cc8e8'; g.beginPath(); g.arc(512, net, 56, Math.PI, 0); g.fill(); g.strokeRect(470, net, 84, 26); g.restore();
+    for (const m of s.own) { // your own defenders, and the attacker in front of the net, who always stands in the way
+      const [x, y] = at(m), id = 'def:' + m.i, lit = hovered() === id || s.held === m.i; if (m.front) { g.fillStyle = '#7b8d99'; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fill(); text(g, 'F', x, y + 1, 24, '#fff', 'center'); continue; }
+      if (lit) { g.lineWidth = 7; g.strokeStyle = YEL; g.beginPath(); g.arc(x, y, 27, 0, 7); g.stroke(); } g.strokeStyle = '#5b6d79'; g.lineWidth = 8; g.beginPath(); g.moveTo(x - 14, y - 14); g.lineTo(x + 14, y + 14); g.moveTo(x + 14, y - 14); g.lineTo(x - 14, y + 14); g.stroke(); if (roomFor(d, m.i)) area(id, x - 36, y - 36, 72, 72);
+    }
+    s.men.forEach(m => {
+      const [x, y] = at(m), id = 'man:' + m.i, lit = hovered() === id || s.held === m.i, style = STYLES.find(t => t.id === m.style), fill = { shoot: RED, mixed: BLUE, wait: '#1f7a4a' }[m.style];
+      if (m.walk) { const [wx, wy] = at({ x: m.x + m.walk[0], z: m.z + m.walk[1] }), l = Math.hypot(wx - x, wy - y); if (l > 20) { const u = [(wx - x) / l, (wy - y) / l], e = [x + u[0] * (l + 34), y + u[1] * (l + 34)]; g.strokeStyle = g.fillStyle = NAVY; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(...e); g.stroke(); g.beginPath(); g.moveTo(e[0] + u[0] * 14, e[1] + u[1] * 14); g.lineTo(e[0] - u[1] * 10, e[1] + u[0] * 10); g.lineTo(e[0] + u[1] * 10, e[1] - u[0] * 10); g.fill(); } }
+      g.fillStyle = fill; g.beginPath(); g.arc(x, y, s.held === m.i ? 36 : 30, 0, 7); g.fill(); g.lineWidth = lit ? 8 : 4; g.strokeStyle = lit ? YEL : '#fff'; g.stroke(); text(g, m.i + 1, x, y + 2, 32, '#fff', 'center');
+      area(id, x - 48, y - 38, 96, 92); text(g, '', 0, 0, 24); const w = g.measureText(style.name).width + 16; g.fillStyle = 'rgba(255,255,255,.88)'; g.fillRect(x - w / 2, y + 33, w, 28); text(g, style.name, x, y + 48, 24, fill, 'center');
+    });
+    if (F?.from) { button('own:name', 874, 350, 100, 74); text(g, 'Name', 924, 388, 28, '#fff', 'center'); button('own:drop', 874, 436, 100, 74, false, s.sure ? RED : undefined); text(g, s.sure ? 'Sure?' : 'Delete', 924, 474, 28, '#fff', 'center'); }
+    back(g);
+  }
+
+  /* ---------- your gear ---------- */
+  function gear(g, s) {
+    const W = s.gear, part = s.part ?? 'all', parts = part === 'all' ? PARTS.map(p => p[0]) : [part]; text(g, 'Your gear', 50, 54, 50); text(g, 'The catcher from both sides', 974, 58, 28, SOFT, 'right', 400);
+    row(g, 'Ready sets', 408, SETS.map(x => ['set:' + x.id, x.name, setOf(W) === x.id]), 58); row(g, 'Paint', 476, [['part:all', 'All', part === 'all'], ...PARTS.map(([id, n]) => ['part:' + id, n, part === id])], 58);
+    SLOTS.forEach((name, k) => { const y = 548 + k * 66; text(g, name, 50, y + 28, 32, SOFT, 'left', 400); const on = parts.every(p => W[p][k] === W[parts[0]][k]) ? W[parts[0]][k] : -1;
+      PAINTS.forEach((p, i) => { button(`paint:${k}:${i}`, 244 + i * 61.5, y, 54, 56, on === i, css(i)); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.55)'; g.stroke(); if (on === i) { g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = NAVY; g.stroke(); } }); });
+    const made = BRANDS.includes(W.brand); row(g, 'Brand', 754, [...BRANDS.map((b, i) => ['brand:' + i, b || 'None', W.brand === b]), ['brand:own', made ? 'Type one' : W.brand, !made]], 60);
+    fit(g, 'On the pads, the blocker and the stick. It stays in this headset.', 512, 844, 26, 924); back(g, 'page:settings');
+  }
+
+  /* ---------- a keyboard, for names ---------- */
+  function keys(g, s) {
+    const T = s.typing; text(g, T.title, 50, 64, 50); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(50, 120, 924, 120, 14); g.fill(); text(g, T.text + (T.text.length < T.max ? '_' : ''), 80, 182, 64, NAVY);
+    text(g, `${T.text.length} of ${T.max}`, 974, 274, 28, SOFT, 'right', 400);
+    ['1234567890-', 'QWERTYUIOPÅ', 'ASDFGHJKLÖÄ', 'ZXCVBNM!.'].forEach((line, r) => [...line].forEach((c, i) => { const w = 924 / 11, x = 50 + i * w + (r === 3 ? w : 0), y = 310 + r * 104; button('key:' + c, x, y, w - 10, 92); text(g, c, x + (w - 10) / 2, y + 48, 44, '#fff', 'center'); }));
+    button('key:space', 50, 730, 600, 86); text(g, 'Space', 350, 775, 36, '#fff', 'center'); button('key:erase', 662, 730, 312, 86); text(g, 'Erase', 818, 775, 36, '#fff', 'center');
+    button('key:done', 50, 846, 600, 140, false, RED); text(g, 'Done', 350, 918, 48, '#fff', 'center'); button('key:cancel', 662, 846, 312, 140); text(g, 'Cancel', 818, 918, 40, '#fff', 'center');
+  }
+  return { stats, stat, team: setup, gear, keys, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
+}

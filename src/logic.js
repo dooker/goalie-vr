@@ -23,9 +23,6 @@ export const DRILLS = [
 export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole' };
 export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }, MIN_SPEED = 40, MAX_SPEED = 140; // shots per round
 export const clampShots = n => Math.min(SHOTS.max, Math.max(SHOTS.min, Math.round((Number(n) || SHOTS.usual) / SHOTS.step) * SHOTS.step));
-// The best result is kept for each drill, level and round length (10 shots: the key of older versions).
-// level: the league's key in LEVELS.
-export const bestKey = s => s.drill + s.level + (s.shots === SHOTS.usual ? '' : 'x' + s.shots);
 
 export function pickTarget(zone, gloveLeft, rnd = Math.random) {
   const gloveSign = gloveLeft ? -1 : 1, side = zone[0] === 'G' ? gloveSign : zone[0] === 'B' ? -gloveSign : 0;
