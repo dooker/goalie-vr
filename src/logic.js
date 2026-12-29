@@ -24,6 +24,7 @@ export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low
 export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }, MIN_SPEED = 40, MAX_SPEED = 140; // shots per round
 export const clampShots = n => Math.min(SHOTS.max, Math.max(SHOTS.min, Math.round((Number(n) || SHOTS.usual) / SHOTS.step) * SHOTS.step));
 // The best result is kept for each drill, level and round length (10 shots: the key of older versions).
+// level: the league's key in LEVELS.
 export const bestKey = s => s.drill + s.level + (s.shots === SHOTS.usual ? '' : 'x' + s.shots);
 
 export function pickTarget(zone, gloveLeft, rnd = Math.random) {
@@ -53,8 +54,10 @@ function unrotate(p, q) {
   return { x: p.x + w * tx + y * tz - z * ty, y: p.y + w * ty + z * tx - x * tz, z: p.z + w * tz + x * ty - y * tx };
 }
 
+// from the middle of a ball to p; a limb is a ball drawn out from c - v to c + v
+const offBall = (p, s) => { const d = add(p, s.c, -1); return s.v ? add(d, s.v, -Math.min(1, Math.max(-1, dot(d, s.v) / (dot(s.v, s.v) || 1)))) : d; };
 export function touches(p, s) {
-  let d = { x: p.x - s.c.x, y: p.y - s.c.y, z: p.z - s.c.z };
+  let d = s.r ? offBall(p, s) : add(p, s.c, -1);
   if (s.r) return d.x * d.x + d.y * d.y + d.z * d.z <= (s.r + PUCK_R) ** 2;
   if (s.q) d = unrotate(d, s.q);
   return Math.abs(d.x) <= s.h.x + PUCK_R && Math.abs(d.y) <= s.h.y + PUCK_R && Math.abs(d.z) <= s.h.z + PUCK_R;
@@ -81,7 +84,7 @@ export function firstTouch(shot, t0, t1, before, now) {
   return null;
 }
 
-// Body and leg pads are guessed from the head, because Quest cannot see legs.
+// The leg pads are guessed from the head, because Quest cannot see legs. The rest of the body: body.js.
 // drop: 0 standing tall, 1 the widest stance. DOWN: how high the head is in a butterfly, as a share of standing.
 export const DOWN = 0.7;
 // The go-down button. Hold: down while it is pressed. Tap: one press down, the next one up.
@@ -102,12 +105,10 @@ export function padPose(drop, close = 0) {
   return { tilt, x: PAD.gap / 2 * (1 - close) + (PAD.h * s + PAD.w * c) / 2, y: (PAD.h * c + PAD.w * s) / 2 };
 }
 export function bodyShapes(head, standY, close = 0) {
-  const d = Math.max(dropAmount(head.y, standY), close), z = head.z + 0.05, p = padPose(d, close);
-  const top = head.y - 0.2, bottom = Math.min(top - 0.1, 0.78 - 0.18 * d - 0.33 * close); // the hips stay above the open triangle
-  const pad = (name, side) => ({ name, c: { x: head.x + side * p.x, y: p.y, z: z - 0.05 }, h: { x: PAD.w / 2, y: PAD.h / 2, z: PAD.d / 2 }, q: { x: 0, y: 0, z: Math.sin(side * p.tilt / 2), w: Math.cos(p.tilt / 2) } });
+  const d = Math.max(dropAmount(head.y, standY), close), p = padPose(d, close);
+  const pad = (name, side) => ({ name, c: { x: head.x + side * p.x, y: p.y, z: head.z }, h: { x: PAD.w / 2, y: PAD.h / 2, z: PAD.d / 2 }, q: { x: 0, y: 0, z: Math.sin(side * p.tilt / 2), w: Math.cos(p.tilt / 2) } });
   return [
     { name: 'mask', c: { ...head }, r: 0.15 },
-    { name: 'body', c: { x: head.x, y: (top + bottom) / 2, z }, h: { x: 0.25, y: (top - bottom) / 2, z: 0.14 } },
     pad('left pad', -1), pad('right pad', 1),
   ];
 }
@@ -121,12 +122,13 @@ export const STICK = { lie: LIE, paddle: 0.66, width: PADDLE_W, thick: 0.025, bl
 const mid = { x: Math.sin(LIE) * PADDLE_W / 2, y: Math.cos(LIE) * PADDLE_W / 2 };
 export const onShaft = (l, w = 0) => ({ x: mid.x - Math.cos(LIE) * l + Math.sin(LIE) * w, y: mid.y + Math.sin(LIE) * l + Math.cos(LIE) * w });
 const fist = onShaft(STICK.grip), ICE = 0.004;
-const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k }), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-const unit = (a, l = Math.hypot(a.x, a.y, a.z) || 1) => ({ x: a.x / l, y: a.y / l, z: a.z / l });
-const turn = (p, q) => unrotate(p, { x: -q.x, y: -q.y, z: -q.z, w: q.w }), clamp1 = v => Math.min(1, Math.max(-1, v));
+export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
+export const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+export const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+export const unit = (a, l = Math.hypot(a.x, a.y, a.z) || 1) => ({ x: a.x / l, y: a.y / l, z: a.z / l });
+export const turn = (p, q) => unrotate(p, { x: -q.x, y: -q.y, z: -q.z, w: q.w }), clamp1 = v => Math.min(1, Math.max(-1, v));
 const swing = (v, a, t) => add(add({ x: v.x * Math.cos(t), y: v.y * Math.cos(t), z: v.z * Math.cos(t) }, cross(a, v), Math.sin(t)), a, dot(a, v) * (1 - Math.cos(t))); // v turned by t about a
-function quatOf(x, y, z) { // from three axes
+export function quatOf(x, y, z) { // from three axes
   const t = x.x + y.y + z.z; let q;
   if (t > 0) { const s = 2 * Math.sqrt(1 + t); q = { w: s / 4, x: (y.z - z.y) / s, y: (z.x - x.z) / s, z: (x.y - y.x) / s }; }
   else if (x.x > y.y && x.x > z.z) { const s = 2 * Math.sqrt(1 + x.x - y.y - z.z); q = { w: (y.z - z.y) / s, x: s / 4, y: (y.x + x.y) / s, z: (z.x + x.z) / s }; }
@@ -162,14 +164,35 @@ export function stickPose(hand, q, side = 1) {
   ] };
 }
 
+/* ---------- the posts and the crossbar ---------- */
+const PIPE = 0.03, half = (x, y) => ({ x, y, z: 0 });
+export const POSTS = [...[-1, 1].map(s => ({ name: 'post', c: { x: s * NET_W / 2, y: NET_H / 2, z: GOAL_Z }, v: half(0, NET_H / 2), r: PIPE })), { name: 'post', c: { x: 0, y: NET_H, z: GOAL_Z }, v: half(NET_W / 2, 0), r: PIPE }];
+// A shot that catches the iron: from just inside, where it goes in off the post, to the middle of the pipe, where it flies out.
+export function atPost(p, rnd) {
+  if (Math.abs(p.x) < 0.2) return p; const near = PIPE + PUCK_R, k = 0.1 * rnd();
+  return p.y > 0.4 && rnd() < 0.35 ? { ...p, x: p.x * 0.8, y: NET_H - near + k } : { ...p, x: Math.sign(p.x) * (NET_W / 2 - near + k) };
+}
+
+/* ---------- where goals go in ---------- */
+// The places of a goalie coach's goal sheet, as the goalie sees them, for a catcher on the left.
+export const PLACES = [['HG', 'High glove'], ['TC', 'Bardown / top center'], ['HB', 'High blocker'], ['FG', 'Far glove'], ['OFF', 'Off pad / body'], ['FB', 'Far blocker'], ['LG', 'Low glove'], ['5H', '5-hole'], ['LB', 'Low blocker']], OPEN_NET = 'OUT';
+// at: where it crossed the goal line, from: where the shot left, off: it touched the goalie first, head: the goalie's eyes
+export function goalPlace({ at, from, off, head, gloveLeft }) {
+  if (off) return 'OFF'; const k = (head.z - from.z) / (GOAL_Z - from.z), past = from.x + (at.x - from.x) * k - head.x; // how far from the goalie it went by
+  if (Math.abs(past) > 0.85) return OPEN_NET; const high = at.y > 0.6, side = at.x < 0 === gloveLeft ? 'G' : 'B';
+  if (!high && Math.abs(past) < 0.2) return '5H'; if (high) return Math.abs(at.x) < 0.3 ? 'TC' : 'H' + side;
+  return Math.abs(at.x) > 0.4 && from.x * at.x < 0 && Math.abs(from.x) > 0.8 ? 'F' + side : 'L' + side; // far: from the other side of the ice
+}
+
 /* ---------- bounces ---------- */
 // e: how much speed comes back straight off the surface, grip: how much it slows the puck along the surface.
+// soft: the most it can take off that speed; a jersey over a chest protector swallows the puck.
 // Estimates for a cold puck: no measured values for goalie gear were found.
-export const BOUNCE = { stick: { e: 0.35, grip: 0.2 }, blocker: { e: 0.4, grip: 0.25 }, pad: { e: 0.35, grip: 0.35 }, mask: { e: 0.4, grip: 0.2 }, body: { e: 0.12, grip: 0.5 } };
+export const BOUNCE = { stick: { e: 0.35, grip: 0.2 }, blocker: { e: 0.4, grip: 0.25 }, pad: { e: 0.35, grip: 0.35 }, mask: { e: 0.4, grip: 0.2 }, body: { e: 0.08, grip: 3, soft: 0.98 }, arm: { e: 0.12, grip: 1.2, soft: 0.8 }, post: { e: 0.55, grip: 0.1 } };
 const matter = name => BOUNCE[name.endsWith('pad') ? 'pad' : name] ?? BOUNCE.body;
 // Which way the surface faces where the puck touches it.
 export function normalAt(p, s) {
-  let d = add(p, s.c, -1); if (s.r) return unit(d); if (s.q) d = unrotate(d, s.q);
+  if (s.r) return unit(offBall(p, s)); let d = add(p, s.c, -1); if (s.q) d = unrotate(d, s.q);
   const near = (v, h) => Math.min(h, Math.max(-h, v)), g = { x: d.x - near(d.x, s.h.x), y: d.y - near(d.y, s.h.y), z: d.z - near(d.z, s.h.z) }; let n;
   if (Math.hypot(g.x, g.y, g.z) > 1e-6) n = unit(g);
   else { const k = ['x', 'y', 'z'].sort((a, b) => (s.h[a] - Math.abs(d[a])) - (s.h[b] - Math.abs(d[b])))[0]; n = { x: 0, y: 0, z: 0, [k]: d[k] < 0 ? -1 : 1 }; }
@@ -185,7 +208,7 @@ function speedAt(p, was, s, dt) {
 // Velocity after touching a surface that faces n and moves with u. null: the puck is already leaving.
 export function bounce(v, n, name, u = { x: 0, y: 0, z: 0 }) {
   const r = add(v, u, -1), into = dot(r, n); if (into > -1e-3) return null;
-  const { e, grip } = matter(name), side = add(r, n, -into), l = Math.hypot(side.x, side.y, side.z), slow = Math.min(grip * (1 + e) * -into, l / 3);
+  const { e, grip, soft = 1 / 3 } = matter(name), side = add(r, n, -into), l = Math.hypot(side.x, side.y, side.z), slow = Math.min(grip * (1 + e) * -into, l * soft);
   return add(add(add(u, n, -e * into), side, l > 1e-9 ? 1 - slow / l : 0), { x: 0, y: 0, z: 0 });
 }
 // Free flight after a bounce: air, bounces on the ice, sliding. Ends in the net (`goal`) or after 1.4 seconds.

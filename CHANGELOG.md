@@ -2,6 +2,22 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.10.0 (preview), 2026-12-29
+
+- **You have a body.** Chest, belly, shoulders, arms and thighs stop pucks now; before, shots went straight through. The
+  sleeves run into the catcher and the blocker, and the elbows follow how you turn your hands.
+- **Player level from U16 to SM-liiga.** Six steps: U16, U18, U20, Suomi-sarja, Mestis, SM-liiga. It sets how fast they
+  shoot and pass, how early the blade gives the shot away and how much they fake. Clear, Game and Tricky became U16, Suomi-sarja and SM-liiga.
+- **Formations.** Penalty kill: 1-3-1, umbrella or overload. 3 on 2: the middle man drives, or comes late. 2 on 0: side by
+  side, or one trails. Behind the net: he comes round it, or passes out front.
+- **Shoots early, mixed or waits**, for all players at once or for each one. Press a player in the drawing of the formation.
+- **Where goals go in:** after each round a table with nine places and "out of position", as in a goalie coach's goal
+  sheet. "All my rounds" adds them up. The map of shots is still there.
+- **Real hockey sounds:** skates, passes, slap and wrist shots, pads, blocker, glove, stick, mask, and a ring off the post. A
+  short goal horn, and an organ for a really nice glove save. Settings has a quieter choice.
+- **Posts and crossbar are real.** Now and then a shot hits them, and goes in or comes back out.
+- The catching hand, the go-down button and the sounds moved to Settings, with the steps for showing the game on another screen.
+
 ## 0.9.0 (preview), 2026-12-29
 
 - **An app icon in the headset.** I Gooli! can be installed as an app with the goalie's face. It opens straight in VR: no

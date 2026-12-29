@@ -1,12 +1,16 @@
 import * as T from 'three';
+import { horn } from './horn.js';
+import { flourish, isNice } from './flourish.js';
+import { ICE, hitSound } from './ice.js';
 import * as L from './logic.js';
-import { LEVELS, samplePlay, idlePose } from './play.js';
-import { castOf, makeScene, planRebound } from './team.js';
+import { LEVELS, STYLES, nextStyle, samplePlay, idlePose } from './play.js';
+import { castOf, formsOf, formOf, makeScene, planRebound } from './team.js';
 import { buildWorld, buildPuck } from './world.js';
 import { buildGear, POCKET, CUFF, BOARD } from './gear.js';
 import { SQUAD, loadPlayers, movePlayer } from './player.js';
 import { buildMenu, buildScoreboard, clampSpeed } from './board.js';
 import * as V from './version.js';
+import { goalieBody, facing as chestTo } from './body.js';
 import { areaSize, tooSmall, outline } from './area.js';
 
 const $ = id => document.getElementById(id);
@@ -20,7 +24,7 @@ buildWorld(scene);
 const bodies = await loadPlayers(scene); let team = [], cast = null;
 // Who is on the ice for this drill: shooters get the first bodies, the goalie's own defenders the blue ones.
 function setCast(drill) {
-  const C = castOf(drill); if (C === cast) return; cast = C; bodies.forEach(b => b.show(false)); let them = 0, own = SQUAD;
+  const C = castOf(drill, set.forms[drill.id]); if (C === cast) return; cast = C; bodies.forEach(b => b.show(false)); let them = 0, own = SQUAD;
   team = C.men.map(man => { const body = bodies[man.defend ? own++ : them++]; return { man, body, play: null, t: 0 }; }); dress();
 }
 const dress = () => team.forEach(m => m.body.show(game.mode === 'play' || !m.man.front)); // the one in front would stand in the menu
@@ -28,25 +32,28 @@ const puck = buildPuck(scene), gear = buildGear(scene), menu = buildMenu(scene),
 
 /* ---------- settings ---------- */
 const KEY = 'goalie-trainer-v1'; // the app's first name; a new key would lose everyone's results
-const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 1, gloveLeft: true, tapDown: false, best: {} };
+const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms: {}, style: 'mixed', styles: {}, goals: {}, sounds: 'real', gloveLeft: true, tapDown: false, best: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 if (!L.DRILLS.some(d => d.id === set.drill)) set.drill = 'warmup';
-set.shots = L.clampShots(set.shots); set.speed = clampSpeed(Number(set.speed) || 60); if (!LEVELS[set.level]) set.level = 1; set.best = set.best || {};
+set.shots = L.clampShots(set.shots); set.speed = clampSpeed(Number(set.speed) || 60); set.best = set.best || {}; set.forms ||= {}; set.styles ||= {}; set.goals ||= {}; if (!STYLES.some(s => s.id === set.style)) set.style = 'mixed';
+if (!set.leagues) { set.level = Math.max(0, LEVELS.findIndex(l => l.key === set.level)); set.leagues = true; } if (!LEVELS[set.level]) set.level = 0; // versions before 0.10 had three levels
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch {} };
 
 /* ---------- sound (made in code, no files) ---------- */
-let ac = null;
+let ac = null; const waves = {}, ear = new T.Vector3(); const RATE = 24000, MADE = { goal: [horn(RATE), 0.45], nice: [flourish(RATE), 0.5], ...Object.fromEntries(Object.entries(ICE).map(([k, f]) => [k, [f(RATE), { skate: 0.16, pass: 0.4, post: 0.75, slap: 0.8 }[k] ?? 0.65]])) }; // made once, while loading: too slow for one frame
 function wakeSound() { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} }
-function sound(kind) {
+// at: where it happens. Further away is softer, and it comes from that side.
+const EXTRA = new Set(['skate', 'pass', 'post']);
+function sound(kind, at, loudness = 1) {
+  if (EXTRA.has(kind) && set.sounds === 'few') return;
   if (!ac || ac.state !== 'running') return;
   const now = ac.currentTime, out = ac.createGain(); out.connect(ac.destination);
-  const [len, vol] = { shot: [0.12, 0.5], save: [0.18, 0.6], goal: [0.9, 0.16], news: [0.7, 0.3] }[kind];
+  if (MADE[kind]) { const [wave, loud] = MADE[kind], b = waves[kind] ?? ac.createBuffer(1, wave.length, RATE), n = ac.createBufferSource(); waves[kind] ??= b; if (waves[kind] === b) b.copyToChannel(wave, 0); n.buffer = waves[kind]; if (kind !== 'goal' && kind !== 'nice') n.playbackRate.value = 0.94 + Math.random() * 0.12; // never twice quite the same
+    let far = 1; if (at) { ear.set(at.x, at.y ?? 0, at.z); camera.worldToLocal(ear); const d = ear.length(); far = 1 / (1 + d / 7); if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = 0.8 * ear.x / Math.max(1, d); n.connect(p).connect(out); } } if (!at || !ac.createStereoPanner) n.connect(out);
+    out.gain.value = loud * loudness * far; n.start(); return; }
+  const [len, vol] = { news: [0.7, 0.3] }[kind];
   out.gain.setValueAtTime(vol, now); out.gain.exponentialRampToValueAtTime(0.001, now + len);
-  if (kind === 'goal') { for (const f of [233, 294]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(out); o.start(now); o.stop(now + len); } return; }
   if (kind === 'news') { [660, 880].forEach((f, i) => { const o = ac.createOscillator(); o.frequency.value = f; o.connect(out); o.start(now + i * 0.16); o.stop(now + (i ? len : 0.16)); }); return; }
-  const b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = b; f.type = kind === 'shot' ? 'bandpass' : 'lowpass'; f.frequency.value = kind === 'shot' ? 1800 : 320;
-  n.connect(f).connect(out); n.start();
 }
 
 /* ---------- controllers ---------- */
@@ -94,25 +101,33 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && game.mode === 'play
 addEventListener('keyup', e => { if (e.code === 'Space') down.key = false; }); addEventListener('blur', () => { down.key = false; });
 
 /* ---------- game ---------- */
-const game = { mode: 'start', shots: 0, saves: 0, log: [], shot: null, t: 0, phase: '', result: null, standY: 1.6, before: null, fly: null, flown: 0, seen: 0, first: null, pos: new T.Vector3() };
+const game = { mode: 'start', shots: 0, saves: 0, log: [], shot: null, t: 0, phase: '', result: null, standY: 1.6, yaw: 0, before: null, fly: null, flown: 0, seen: 0, first: null, pos: new T.Vector3() };
 const drill = () => L.DRILLS.find(d => d.id === set.drill);
-const app = { version: '', update: '', info: null }; // update: the newer version's name, once there is one
-const redraw = () => menu.draw({ ...set, result: game.result, version: app.version, update: app.update, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
+const app = { page: 'main', version: '', update: '', info: null }; // update: the newer version's name, once there is one
+// how each attacker of the chosen drill and formation plays: his own way, or like all the others
+const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = () => set.drill + ':' + (formId() ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
+const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
+const redraw = () => menu.draw({ ...set, page: app.page, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, version: app.version, update: app.update, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
-  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m === 'play';
+  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play';
   rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
-function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
+function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; app.page = 'main'; setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
 function press(id) {
   if (!id || game.mode !== 'menu') return;
   if (id === 'space') { area.ok = true; return redraw(); }
   if (id === 'start') return startRound();
   if (id === 'update') return V.update();
+  if (id.startsWith('page:')) app.page = id.slice(5);
   if (id.startsWith('drill:')) { set.drill = id.slice(6); setCast(drill()); }
   if (id === 'slower') set.speed = clampSpeed(set.speed - 10);
   if (id === 'faster') set.speed = clampSpeed(set.speed + 10);
-  if (id.startsWith('level:')) set.level = +id.slice(6);
-  if (id === 'hand') set.gloveLeft = !set.gloveLeft;
+  if (id.startsWith('level:')) { set.level = +id.slice(6); set.speed = LEVELS[set.level].kmh; } // each league shoots as hard as it does; + and - change that
+  if (id.startsWith('form:')) { set.forms[set.drill] = id.slice(5); setCast(drill()); }
+  if (id.startsWith('all:')) { set.style = id.slice(4); delete set.styles[styleKey()]; }
+  if (id.startsWith('man:')) { const i = id.slice(4); set.styles[styleKey()] = { ...set.styles[styleKey()], [i]: nextStyle(styleOf(i)) }; }
+  if (id.startsWith('sounds:')) set.sounds = id.slice(7);
+  if (id.startsWith('hand:')) set.gloveLeft = id === 'hand:left';
   if (id === 'hold' || id === 'tap') set.tapDown = id === 'tap';
   if (id === 'menu') game.result = null;
   save(); redraw();
@@ -127,7 +142,7 @@ function nextShot() {
   const free = cast.groups.map((g, i) => i).filter(i => cast.groups[i].every(j => !team[j].play)), other = free.filter(i => i !== game.last), from = other.length ? other : free;
   if (!from.length) return;
   const i = game.last = from[Math.floor(Math.random() * from.length)], t = -0.2 - Math.random() * (cast.zone ? 0.7 : 1.6);
-  const S = game.plan = makeScene({ drill: drill(), group: cast.groups[i], level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft });
+  const S = game.plan = makeScene({ drill: drill(), group: cast.groups[i], level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft, form: formId(), iron: 0.07, styles: Object.fromEntries(cast.men.map((_, j) => [j, styleOf(j)])) });
   for (const j in S.men) Object.assign(team[j], { play: S.men[j], t });
   game.active = team[S.shooter]; game.shot = S.shot; game.phase = 'rush'; puck.show(true); puck.puck.rotation.set(0, 0, 0);
 }
@@ -137,13 +152,14 @@ function moveTeam(dt) {
   team.forEach((m, i) => {
     if (m.play && (m.t += dt) >= m.play.end) m.play = null;
     m.pose = m.play ? samplePlay(m.play, m.t) : idlePose(m.man); movePlayer(m.body, m.pose, clock + i * 1.3);
+    const push = Math.floor((m.pose.phase ?? 0) / Math.PI); if (push !== m.push && m.pose.stride > 0.25 && game.mode === 'play') sound('skate', m.pose, Math.min(1.4, 0.5 + m.pose.stride)); m.push = push; // one scrape for each push
   });
 }
 function finish(saved, part, point) {
   const s = game.shot, off = !saved && part; game.shots++; if (saved) game.saves++;
-  game.log.push({ x: off ? point.x : s.target.x, y: off ? point.y : s.target.y, saved, part, zone: s.zone, type: s.type });
-  score.draw(`${game.saves} / ${game.shots}`, `${saved ? `Save: ${part}` : off ? `Goal off the ${part}` : `Goal: ${L.ZONE_NAMES[s.zone]}`}, ${s.type} ${Math.round(s.kmh)} km/h`, saved ? '#5fd38a' : '#ff8a91');
-  if (!saved || part === 'glove') sound(saved ? 'save' : 'goal'); if (!off) buzz(part, saved ? 1 : 0.3, saved ? 90 : 250);
+  game.log.push({ x: off ? point.x : s.target.x, y: off ? point.y : s.target.y, saved, part, zone: s.zone, type: s.type, place: saved ? null : L.goalPlace({ at: point, from: (s.next ?? s).from, off: off && part !== 'post', head: headPos(), gloveLeft: set.gloveLeft }) });
+  score.draw(`${game.saves} / ${game.shots}`, `${saved ? part === 'post' ? 'Off the post' : `Save: ${part}` : off ? `Goal off the ${part}` : `Goal: ${L.ZONE_NAMES[s.zone]}`}, ${s.type} ${Math.round(s.kmh)} km/h`, saved ? '#5fd38a' : '#ff8a91');
+  if (!saved || part === 'glove') sound(!saved ? 'goal' : isNice(s.kmh, point, headPos(), set.speed) ? 'nice' : 'glove'); if (!off && part !== 'post') buzz(part, saved ? 1 : 0.3, saved ? 90 : 250);
   game.phase = 'after'; game.t0 = 0; game.again = saved && part !== 'glove' && !!drill().rebound && game.shots < game.total; game.part = part; game.done = !saved || part === 'glove'; game.pos.set(point.x, point.y, point.z);
 }
 // A save that leaves the puck in front: the nearest attacker shoots it again, and that counts as a shot of its own.
@@ -159,7 +175,7 @@ function flyOn(dt, now, gloves) {
     const hit = L.firstTouch(f, game.seen, game.flown, old, gloves ? now : now.map(s => (s.name === 'glove' ? NOTHING : s)));
     if (!hit) break;
     if (hit.part === 'glove') { end = hit; break; }
-    game.first ??= hit.part; sound('save'); buzz(hit.part, 1, 90);
+    game.first ??= hit.part; sound(hitSound(hit.part), hit.point); if (hit.part !== 'post') buzz(hit.part, 1, 90);
     f = game.fly = L.freePath(hit.point, hit.v); game.flown -= hit.t; game.seen = 0;
   }
   game.seen = game.flown; return end;
@@ -167,7 +183,7 @@ function flyOn(dt, now, gloves) {
 const NOTHING = { name: 'nothing', c: { x: 0, y: -9, z: 0 }, r: 0.01 };
 function endRound() {
   const pct = Math.round(100 * game.saves / game.shots);
-  const key = L.bestKey(set); set.best[key] = Math.max(set.best[key] ?? 0, pct); save();
+  const key = L.bestKey({ ...set, level: LEVELS[set.level].key }); set.best[key] = Math.max(set.best[key] ?? 0, pct); for (const e of game.log) if (e.place) set.goals[e.place] = (set.goals[e.place] ?? 0) + 1; save();
   score.hint(''); score.draw(`${pct}%`, `${game.saves} saves, ${game.shots - game.saves} goals`);
   toMenu({ saves: game.saves, log: game.log, speed: set.speed, level: LEVELS[set.level].name, gloveLeft: set.gloveLeft });
 }
@@ -209,26 +225,32 @@ function moveGear(dt) {
   }
 }
 const off = new T.Vector3();
-function shapes() {
+// just inside the cuff, and a spot further up the arm: the forearm runs from the one to the other
+const WRIST = { x: 0, y: 0.12, z: 0 }, ABOVE = { x: 0, y: 1.12, z: 0 };
+function shapes(dt) {
   const head = headPos(), out = [];
   out.push({ name: 'glove', c: inGear(gear.glove, POCKET), r: POCKET.r - L.PUCK_R / 2 }, { name: 'glove', c: inGear(gear.glove, CUFF), h: CUFF.h, q: turnOf(gear.glove) });
   out.push({ name: 'blocker', c: inGear(gear.blocker, BOARD), h: BOARD.h, q: turnOf(gear.blocker) });
   const st = L.stickPose(gear.blocker.position, turnOf(gear.blocker), gear.blocker.scale.x); out.push(...st.shapes);
   gear.stick.position.copy(st.heel); gear.stick.quaternion.copy(st.q);
-  const body = L.bodyShapes(head, game.standY, down.k > 0.99 ? 1 : down.k);
-  gear.pads.forEach((m, i) => { const s = body[2 + i]; m.position.copy(s.c); m.quaternion.copy(s.q); });
-  return out.concat(body);
+  // the wrists: just inside the cuffs. On a flat screen the hands float too far away for arms.
+  const inVR = renderer.xr.isPresenting, worn = [gear.glove, gear.blocker].map(o => { const w = inGear(o, WRIST); return { ...w, arm: L.add(inGear(o, ABOVE), w, -1) }; }), wrists = set.gloveLeft ? worn : worn.reverse();
+  game.yaw += ((inVR ? chestTo(head, wrists) : 0) - game.yaw) * Math.min(1, dt * 7);
+  const b = goalieBody(head, game.standY, down.k > 0.99 ? 1 : down.k, inVR ? wrists : null, game.yaw);
+  b.shapes.filter(s => s.name.endsWith('pad')).forEach((s, i) => { gear.pads[i].position.copy(s.c); gear.pads[i].quaternion.copy(s.q); }); if (inVR) gear.body(b);
+  return out.concat(b.shapes, L.POSTS);
 }
 
 function step(dt) {
-  moveGear(dt); const now = shapes(); game.t += dt; const s = game.shot;
+  moveGear(dt); const now = shapes(dt); game.t += dt; const s = game.shot;
   if (game.phase === 'wait' && game.t > 0) nextShot();
   else if (game.phase === 'rush') {
     const m = game.active;
-    if (m.t >= m.play.tR) { game.phase = 'fly'; game.fly = s; game.flown = m.t - m.play.tR; game.seen = 0; game.first = null; sound('shot'); }
+    if (m.t >= m.play.tR) { game.phase = 'fly'; game.fly = s; game.flown = m.t - m.play.tR; game.seen = 0; game.first = null; sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); }
+    const flying = game.plan.passes.findIndex(p => m.t > p.t0 && m.t < p.t1); if (flying !== game.pass) { const p = game.plan.passes[Math.max(flying, game.pass ?? -1)]; if (p && game.phase === 'rush') sound('pass', flying < 0 ? p.to : p.from); game.pass = flying; } // off one blade, onto the next
     if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.flown) : game.plan.puck(m.t));
   } else if (game.phase === 'fly') {
-    game.flown += dt; const tip = game.fly.next; if (tip && game.flown >= game.fly.time) { game.flown -= game.fly.time; game.fly = tip; game.seen = 0; sound('save'); } // off the blade of the player in front
+    game.flown += dt; const tip = game.fly.next; if (tip && game.flown >= game.fly.time) { game.flown -= game.fly.time; game.fly = tip; game.seen = 0; sound('stick', tip.from); } // off the blade of the player in front
     const caught = flyOn(dt, now, true), f = game.fly, p = L.puckAt(f, game.flown);
     if (caught) finish(true, 'glove', caught.point);
     else if (!f.path) { if (game.flown >= f.time) finish(false, '', L.puckAt(f, f.time + 0.02)); }
@@ -237,9 +259,9 @@ function step(dt) {
     if (game.again) looseShot(); game.seen0 = game.fly; if (game.phase === 'fly') { puck.set(p); puck.puck.rotation.y += dt * 25; }
   } else if (game.phase === 'loose') { // the puck lies in front and an attacker is on his way
     const r = game.loose, was = game.fly; game.flown += dt; const caught = flyOn(dt, now, true), p = L.puckAt(game.fly, game.flown);
-    if (caught) { game.phase = 'after'; game.t0 = 0; game.part = 'glove'; game.done = true; sound('save'); buzz('glove', 1, 90); }
+    if (caught) { game.phase = 'after'; game.t0 = 0; game.part = 'glove'; game.done = true; sound('glove'); buzz('glove', 1, 90); }
     else if (game.fly !== was) { game.phase = 'after'; game.t0 = 0; game.done = false; } // the goalie got a pad or stick on it
-    else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = team[r.i].t - r.T; game.seen = 0; game.first = null; sound('shot'); }
+    else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = team[r.i].t - r.T; game.seen = 0; game.first = null; sound('wrist', r.shot.from); }
     puck.set(game.phase === 'fly' ? r.shot.from : p);
   } else if (game.phase === 'after') {
     game.t0 += dt;

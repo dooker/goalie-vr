@@ -5,8 +5,9 @@
 // for a right hand (back of the hand towards +x); the other hand gets the mirror image.
 import * as T from 'three';
 import { PAD, STICK, onShaft } from './logic.js';
+import { TORSO } from './body.js';
 
-const RED = 0xc4202c, WHITE = 0xf3f5f6, NAVY = 0x16293a, TAN = 0xb98350, DARK = 0x241a14;
+const RED = 0xc4202c, GOLD = 0xf2c230, WHITE = 0xf3f5f6, NAVY = 0x16293a, TAN = 0xb98350, DARK = 0x241a14;
 // where the puck is stopped, in the same space (used by the save check)
 export const POCKET = { x: 0.065, y: -0.085, z: -0.055, r: 0.165 };
 export const CUFF = { x: -0.005, y: 0.105, z: 0, h: { x: 0.05, y: 0.075, z: 0.09 } };
@@ -179,6 +180,24 @@ function buildPad() {
   const g = new T.Group(); g.add(K.mesh(), new T.Mesh(front, new T.MeshLambertMaterial({ map: art, side: T.DoubleSide }))); return g;
 }
 
+/* ---------- the goalie's own body ---------- */
+// What you see when you look down: a navy jersey with red shoulders, as on the logo, over the chest protector, and the pants.
+// Torso: 0 at the neck, -1 at the hips (stretched to length). Limbs: from y=0 to y=1 with radius 1, set in place by `limb`.
+function buildBody() {
+  const J = kit(), S = kit(), L = kit(), { w, d } = TORSO, ring = 28, N = 20;
+  const wide = v => (v < 0.12 ? 0.5 + 0.5 * Math.sin(v / 0.12 * Math.PI / 2) : 1 - 0.1 * Math.min(1, (v - 0.12) / 0.6)), deep = v => (v < 0.15 ? 0.55 + 0.45 * Math.sin(v / 0.15 * Math.PI / 2) : 1 + 0.06 * Math.sin((v - 0.15) / 0.85 * Math.PI));
+  const at = (i, j) => { const v = i / N, a = j / ring * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 3 + Math.abs(s) ** 3) ** (-1 / 3); return [c * k * w * wide(v), -v, s * k * d * deep(v)]; };
+  J.sheet(N, ring, at, i => { const v = i / N; return v < 0.24 ? RED : v < 0.29 ? GOLD : v > 0.93 ? 0x10181f : v > 0.84 ? RED : v > 0.79 ? GOLD : NAVY; }, true);
+  J.sheet(1, ring, (i, j) => (i ? at(0, j) : [0, 0.03, 0]), RED, true); J.sheet(1, ring, (i, j) => (i ? [0, -1.02, 0] : at(N, j)), 0x10181f, true);
+  const tube = (K, fat, color) => { K.sheet(12, 16, (i, j) => { const v = i / 12, a = j / 16 * Math.PI * 2; return [Math.cos(a) * fat(v), v, Math.sin(a) * fat(v)]; }, color, true); };
+  tube(S, v => 1.02 + 0.14 * Math.sin(v * Math.PI), i => (i < 5 ? RED : i < 6 ? GOLD : NAVY)); // upper arm
+  tube(L, v => 1.32 - 0.32 * v, i => (i < 5 ? NAVY : i < 6 ? GOLD : i < 9 ? RED : i < 10 ? GOLD : NAVY)); // forearm, narrower at the wrist
+  const P = kit(); tube(P, v => 1.1 - 0.1 * v, 0x16202a);
+  const many = K => { const m = K.mesh(), o = new T.InstancedMesh(m.geometry, m.material, 2); o.frustumCulled = false; return o; }, ball = new T.InstancedMesh(new T.SphereGeometry(1, 14, 10), new T.MeshLambertMaterial(), 6); ball.frustumCulled = false;
+  [RED, NAVY, NAVY, RED, NAVY, NAVY].forEach((c, i) => ball.setColorAt(i, new T.Color(c)));
+  return { jersey: J.mesh(), upper: many(S), fore: many(L), thigh: many(P), ball }; // ball: shoulders, elbows and wrists, so the sleeves bend without a gap
+}
+
 /* ---------- all of it ---------- */
 export function buildGear(scene) {
   const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o }), wood = mat(0xe9e4d8), black = mat(0x1b1f24), red = mat(RED);
@@ -197,13 +216,23 @@ export function buildGear(scene) {
   const blade = slab([...low, ...top.reverse()], STICK.thin, black), bp = blade.attributes.position; // blade: rounded toe, a slight bend
   for (let k = 0; k < bp.count; k++) bp.setZ(k, bp.getZ(k) + curve * Math.max(0, bp.getX(k)) ** 2); blade.computeVertexNormals();
   const pad = buildPad(), pads = [-1, 1].map(side => { const m = side < 0 ? pad : pad.clone(); m.scale.x = side; return m; });
-  const soft = [stick, ...pads], all = [glove, blocker, ...soft]; scene.add(...all);
+  const own = buildBody(), flesh = [own.jersey, own.upper, own.fore, own.thigh, own.ball], soft = [stick, ...pads], all = [glove, blocker, ...soft]; scene.add(...all, ...flesh);
+  const M4 = new T.Matrix4(), way = new T.Vector3(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), size = new T.Vector3(), spot = new T.Vector3();
+  const limb = (mesh, i, { a, b, r }) => { way.copy(b).sub(a); const l = way.length(); Q.setFromUnitVectors(UP, way.divideScalar(l || 1)); mesh.setMatrixAt(i, M4.compose(spot.copy(a), Q, size.set(r, l, r))); };
+  const knob = (i, p, r) => own.ball.setMatrixAt(i, M4.compose(spot.copy(p), Q.identity(), size.setScalar(r)));
   const mats = [wood, black, red, ...pad.children.map(m => m.material)];
   return {
     glove, blocker, stick, pads,
     // which hand wears what: the models are mirrored for the other hand
     hands(gloveLeft) { glove.scale.x = blocker.scale.x = stick.scale.z = gloveLeft ? 1 : -1; },
-    show(v) { all.forEach(o => { o.visible = v; }); },
+    show(v) { all.forEach(o => { o.visible = v; }); flesh.forEach(o => { o.visible = v && this.bodied; }); },
+    bodied: true, // off on a flat screen: there the hands float far in front, and arms would hide the puck
+    // b: goalieBody(). Its limbs come per side: thigh, upper arm, forearm.
+    body(b) {
+      own.jersey.position.copy(b.neck); own.jersey.quaternion.copy(b.q); own.jersey.scale.set(b.k, b.long, 1);
+      for (const i of [0, 1]) { const [t, u, f] = b.limbs.slice(i * 3); limb(own.thigh, i, t); limb(own.upper, i, u); limb(own.fore, i, f); knob(i * 3, u.a, u.r * 1.12); knob(i * 3 + 1, u.b, u.r * 1.04); knob(i * 3 + 2, f.b, f.r); }
+      for (const m of flesh) if (m.isInstancedMesh) m.instanceMatrix.needsUpdate = true;
+    },
     // on a flat screen the pads and stick would hide the puck
     seeThrough(v) { mats.forEach(m => { m.transparent = v; m.opacity = v ? 0.45 : 1; m.depthWrite = !v; m.needsUpdate = true; }); },
   };
