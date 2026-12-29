@@ -4,7 +4,9 @@ I Gooli!'s own code (everything outside `vendor/`) is under the [MIT License](LI
 The only third-party code in this repository is three.js, in `vendor/`. The only third-party 3D model is
 the shooters' head and neck, and the skeleton's proportions, in `assets/player.bin` and `assets/player.json`
 (below). The shooters' clothes, skates and helmet, their movement, the goalie's gear, the rink and the
-sounds are made in code. There are no third-party fonts, images or sounds.
+sounds are made in code. There are no third-party fonts, photos or sounds.
+The logo (`assets/logo.webp`, `assets/icon.png`) was generated with Google Gemini from a written description made for this
+project, then cut out. It shows no real person, club or brand.
 
 ## Included: three.js (`vendor/`)
 

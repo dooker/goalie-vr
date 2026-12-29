@@ -79,12 +79,11 @@ async function versions() {
   const repo = quiet('git', 'remote', 'get-url', 'origin').match(/github\.com[:/](.+?)(?:\.git)?$/)?.[1] ?? '', [owner, name] = repo.split('/');
   const from = async (url, host) => { const r = await get(url); return r.ok ? label({ number: (await r.json()).version, changed: Date.parse(r.headers.get('last-modified') ?? '') || 0, host }) : null; };
   const unsaved = quiet('git', 'status', '--porcelain').split('\n').filter(Boolean).length;
-  const [mac, hub, web, quest] = await Promise.all([
+  const [mac, hub, web] = await Promise.all([
     from(HERE + 'package.json', 'localhost').catch(() => `v${number} (server not running)`),
     get(`https://raw.githubusercontent.com/${repo}/HEAD/package.json`).then(async r => r.ok ? 'v' + (await r.json()).version : 'nothing there').catch(() => 'no answer'),
     from(`https://${owner}.github.io/${name}/package.json`, 'web').then(v => v ?? 'not turned on').catch(() => 'no answer'),
-    headset().catch(() => 'no answer'),
-  ]);
+  ]), quest = await headset().catch(() => 'no answer'); // last: looking for it over Wi-Fi can block everything for seconds
   console.log(`This Mac   ${mac}${unsaved ? `, ${unsaved} files not committed` : ''}\nGitHub     ${hub}\nWeb        ${web}\nHeadset    ${quest}`);
 }
 await ({ open, wifi, view, tv, versions }[process.argv[2]] ?? open)(); process.exit(0);

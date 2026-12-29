@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.webp" width="360" alt="I Gooli!: a huge, angry goalie in his net, chewing on a puck"></p>
+
 # I Gooli!
 
 Ice hockey goalie trainer for Quest 2.
