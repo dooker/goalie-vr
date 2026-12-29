@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.12.0 (preview), 2026-12-29
+
+- **You have to close the catcher to catch.** Squeeze its trigger just before the puck arrives or just after it lands in the
+  pocket. In an open catcher the puck stops and falls out in front of you: softer than off the blocker, and not as far. Where
+  attackers go for rebounds, they go for that puck too. It is still a save.
+- **The whole body turns with your hands:** chest, hips and pads. Reach to one side and it turns and moves that way; turn
+  around to a post and it turns all the way with you.
+
 ## 0.11.1 (preview), 2026-12-29
 
 - **The body goes with your hands.** Move both hands to one side and the hips and pads follow, up to 40 cm, with the chest
