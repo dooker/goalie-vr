@@ -7,7 +7,8 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Fourteen drills, formations, six levels from U16 to SM-liiga, 5 to 100 shots a round, and a table of where goals go in.
+Fourteen drills, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
+round, stats for every drill, and gear in your own colours.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Penalty kill as the goalie sees it: nine players, one of them blocking the view](docs/screenshot.jpg)
@@ -147,6 +148,21 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   Choosing one sets the shot speed too, and + and - change that.
 - **Formation and players:** choose the formation, then press a player in the drawing. Red shoots early, blue is mixed,
   green waits for the perfect shot.
+- **Your own formation:** point at a player, hold the trigger and drag him. The ready-made formation stays; you get a copy with
+  a name of your own, up to three for each kind of drill. In a rush this is where they start, and everybody keeps his side.
+  The attacker in front of the net (F) and the man behind it stay where they are.
+
+## Stats
+
+The menu shows the save percentage of each drill at the level you have chosen. **Stats** lists rounds, shots, save percentage and
+best round for every drill; press one for its progress and for where the goals go in. A shot off the post is not a shot on
+goal. A round you leave early counts for the percentage, not as a best round. The results stay in the browser of the headset:
+clearing its data deletes them.
+
+## Your gear
+
+Settings > Your gear: ready sets, three colours for each part, and a brand name on the pads, blocker and stick. There are
+a few made-up names, or type your own. No real brands are included.
 
 ## Where goals go in
 
@@ -165,11 +181,13 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
+- `src/stats.js`: what is kept of each round, and the sums
+- `src/paint.js`: colours, ready sets and brand names of your gear
 - `src/ice.js`, `src/horn.js`, `src/flourish.js`: the sounds, made in code
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
 - `src/world.js`: the rink
-- `src/board.js`: menu, results, scoreboard
+- `src/board.js`: menu, results, scoreboard; `src/pages.js`: stats, formations, gear and keyboard; `src/preview.js`: the picture of the gear
 - `src/area.js`: size and edge of the play area
 - `src/version.js`: which version is running, and getting a newer one
 - `src/main.js`: controllers, sound, round flow

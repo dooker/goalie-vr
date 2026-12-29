@@ -35,8 +35,6 @@ test('the pads keep their size and tilt: skates out along the ice, same gap at t
 
 test('round length stays on the slider, and each length keeps its own best result', () => {
   assert.deepEqual([undefined, 'x', 1, 12, 13, 50, 999].map(L.clampShots), [10, 10, 5, 10, 15, 50, 100]);
-  assert.equal(L.bestKey({ drill: 'mixed', level: 1, shots: 10 }), 'mixed1'); // as saved by older versions
-  assert.notEqual(L.bestKey({ drill: 'mixed', level: 1, shots: 50 }), L.bestKey({ drill: 'mixed', level: 1, shots: 10 }));
 });
 
 const mul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });

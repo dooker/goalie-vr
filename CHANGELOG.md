@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.11.0 (preview), 2026-12-29
+
+- **Stats for every drill.** The menu shows your save percentage next to each drill, at the level you have chosen. The new
+  Stats page has rounds, shots, save percentage and best round for all fourteen drills, for all levels or one at a time. Press
+  a drill for a line that shows whether you are getting better, and for where the goals go in.
+- Every round is kept from this version on, also one you leave early (it counts for the percentage, not as a best round).
+  Best rounds and the goal table from older versions are still there.
+- **A shot off the post is not a shot on goal** any more, as in real statistics. It is counted separately.
+- **Your own formations.** Point at a player in the drawing, hold the trigger and drag him. The ready-made formation stays as
+  it was: you get your own copy, up to three for each kind of drill, with a name you type. Works for all eight drills with several players.
+- The game works out by itself who can pass to whom in your formation, and names the player who is in the way.
+- **Your own gear.** Twelve colours for the pads, catcher, blocker, stick and jersey, five ready sets, and a brand name on the
+  pads, blocker and stick: a made-up one, or one you type. Settings > Your gear. The jersey is the one you see on your own arms.
+- Fixed: a puck stuck between the body and a pad no longer rattles and buzzes. After eight touches it stops.
+
 ## 0.10.0 (preview), 2026-12-29
 
 - **You have a body.** Chest, belly, shoulders, arms and thighs stop pucks now; before, shots went straight through. The
