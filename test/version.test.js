@@ -11,5 +11,5 @@ test('the version says what, from where and when', () => {
 });
 test('the changelog has an entry for this version', () => {
   const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url)));
-  assert.ok(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').includes(`## ${version} `), `no "## ${version}" in CHANGELOG.md`);
+  assert.ok(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').split('\n').some(l => l.startsWith(`## ${version} `) || l.startsWith(`## ${version},`)), `no "## ${version}" in CHANGELOG.md`);
 });

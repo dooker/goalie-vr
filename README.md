@@ -76,6 +76,17 @@ press it, then "Enter VR".
 lists what is on this computer, on GitHub, on the web and in the headset. The number lives in `package.json`;
 raise it, and add an entry to `CHANGELOG.md`, for every version you share.
 
+## Release a version
+
+1. Work on a branch: `git switch -c my-change`.
+2. Raise `version` in `package.json` and write what changed under the same number in `CHANGELOG.md`.
+3. Try it on the headset, then commit.
+4. `npm run release`
+
+It runs the tests, pushes the branch, opens a pull request, waits for the tests on GitHub and merges into `main`. GitHub
+then tags the version and publishes it with its part of the changelog. `npm run release:check` only looks whether
+everything is ready.
+
 ## Run it without cable or developer mode
 
 Upload this folder to any https static host (for example Netlify Drop, https://app.netlify.com/drop)
@@ -85,10 +96,12 @@ and open the address in the Quest browser. Anyone with the address can open it.
 
 - Menu: point and pull the trigger
 - Left and right controller: catcher and blocker, each on its own hand. On screen the mouse moves the nearest one.
-- Hold the trigger of the stick hand: down on the pads; let go: up (space bar on screen)
+- Trigger of the stick hand (space bar on screen): down on the pads. "Go down" in the menu sets how: hold it to stay
+  down, or tap once for down and once more for up
 - A or X: leave the round
 - Stand facing the shooters when you press Start; your standing height is measured then.
-  Drop to your knees or crouch and the pads go into the butterfly.
+  Lean down or drop to your knees and the legs move apart: wider pads, but the gap between them stays. The go-down
+  button closes the gap.
 
 ## Where to tune
 

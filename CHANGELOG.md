@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.5.0 (preview), 2026-12-29
+
+- **Go down: hold or tap.** A menu setting for the stick hand's trigger. Hold: down for as long as you press. Tap: one
+  press takes you down, the next one up.
+- **Two ways down.** The button brings the pads together, wide on the ice. Leaning or going down yourself moves the legs
+  apart: the pads get wider, but the gap between them stays and the stick has to cover it.
+
 ## 0.4.0 (preview), 2026-12-29
 
 - **Down on the pads with a button.** Hold the trigger of the stick hand to drop into the butterfly, let go to get

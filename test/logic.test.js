@@ -19,10 +19,12 @@ test('rotated box collision', () => {
   const q = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }, box = { c: { x: 0, y: 0, z: 0 }, h: { x: 0.5, y: 0.05, z: 0.05 }, q };
   assert.ok(L.touches({ x: 0, y: 0.45, z: 0 }, box)); assert.ok(!L.touches({ x: 0.45, y: 0, z: 0 }, box));
 });
-test('butterfly closes the five-hole, standing leaves it open', () => {
-  const p = { x: 0, y: L.PUCK_R, z: 0 };
-  const hit = y => L.bodyShapes({ x: 0, y, z: 0 }, 1.7).some(s => L.touches(p, s));
-  assert.equal(hit(1.7), false); assert.equal(hit(1.1), true);
+test('leaning down spreads the pads and keeps the gap, the button closes it', () => {
+  const pads = (y, close) => L.bodyShapes({ x: 0, y, z: 0 }, 1.7, close).filter(s => s.name.endsWith('pad')).map(s => [s.c.x - s.h.x, s.c.x + s.h.x]);
+  const gap = p => p[1][0] - p[0][1], width = p => p[1][1] - p[0][0], five = (y, close) => L.bodyShapes({ x: 0, y, z: 0 }, 1.7, close).some(s => L.touches({ x: 0, y: L.PUCK_R, z: 0 }, s));
+  let last = 0; for (const y of [1.7, 1.45, 1.4, 1.3, 1.2, 1.1]) { const p = pads(y, 0); assert.ok(Math.abs(gap(p) - L.GAP) < 1e-9); assert.ok(width(p) >= last); last = width(p); assert.equal(five(y, 0), false); }
+  assert.ok(last > width(pads(1.7, 0)) + 1, 'much wider when down');
+  assert.ok(Math.abs(gap(pads(1.19, 1))) < 1e-9); assert.equal(five(1.19, 1), true); assert.ok(width(pads(1.19, 1)) > 1.6, 'together and wide');
 });
 
 test('round length stays on the slider, and each length keeps its own best result', () => {
@@ -73,4 +75,9 @@ test('a shot along the ice is steered by the blade, out or into the net', () => 
   assert.ok(straight.hit.v.y > 0, 'a blade that leans back lifts it');
   const f = { x: 0.3, y: L.PUCK_R, z: -0.5 }; assert.equal(L.outcome(L.freePath(f, { x: 0.5, y: 0, z: 12 }), []), 'goal'); assert.equal(L.outcome(L.freePath(f, { x: 12, y: 0, z: 8 }), []), 'clear');
   for (const p of L.freePath({ x: 0, y: 0.6, z: -1 }, { x: 1, y: 2, z: -6 }).path) assert.ok(p.y >= L.PUCK_R - 1e-9);
+});
+test('the go-down button: held or tapped, and never by the press that started the round', () => {
+  const run = (tap, presses) => { const b = { ready: false, was: false, on: false }; return [...presses].map(p => (L.goDownButton(b, p === '1', tap) ? 'd' : '.')).join(''); };
+  assert.equal(run(false, '110011100110'), '....ddd..dd.');
+  assert.equal(run(true, '110011100110010'), '....ddddd....dd');
 });

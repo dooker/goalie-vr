@@ -75,13 +75,22 @@ export function firstTouch(shot, t0, t1, before, now) {
 // Body and leg pads are guessed from the head, because Quest cannot see legs.
 // drop: 0 standing, 1 full butterfly. DOWN: how high the head is in a butterfly, as a share of standing.
 export const DOWN = 0.7;
+// The go-down button. Hold: down while it is pressed. Tap: one press down, the next one up.
+// The press that started the round does not count: the button has to be let go once first.
+export function goDownButton(b, pressed, tap) {
+  const now = pressed && b.ready, fresh = now && !b.was; if (!pressed) b.ready = true;
+  b.on = tap ? b.on !== fresh : now; b.was = now; return b.on;
+}
 export function dropAmount(headY, standY) {
   return Math.min(1, Math.max(0, (0.88 - headY / standY) / 0.16));
 }
-export function bodyShapes(head, standY) {
-  const d = dropAmount(head.y, standY), z = head.z + 0.05;
+// Going down yourself spreads the legs: the pads get wider, the gap between them stays and the stick has to cover it.
+// close: 0..1, the go-down button, which brings the pads together.
+export const GAP = 0.22;
+export function bodyShapes(head, standY, close = 0) {
+  const d = Math.max(dropAmount(head.y, standY), close), z = head.z + 0.05;
   const top = head.y - 0.2, bottom = Math.min(top - 0.1, 0.72 - 0.45 * d);
-  const padX = 0.24 + 0.17 * d, padW = 0.13 + 0.28 * d, padH = 0.39 - 0.25 * d;
+  const padW = 0.13 + 0.28 * d, padX = padW + GAP / 2 * (1 - close), padH = 0.39 - 0.25 * d;
   return [
     { name: 'mask', c: { ...head }, r: 0.15 },
     { name: 'body', c: { x: head.x, y: (top + bottom) / 2, z }, h: { x: 0.25, y: (top - bottom) / 2, z: 0.14 } },

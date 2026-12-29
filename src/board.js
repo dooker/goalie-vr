@@ -33,16 +33,18 @@ export function buildMenu(scene) {
     if (s.update) { button('update', 50, 24, 924, 80, false, YEL); text(g, 'New version ready: press to get it', 512, 65, 42, NAVY, 'center'); }
     else { text(g, 'Choose a drill', 50, 66, 50); if (s.version) text(g, s.version, 974, 66, 26, '#dbe8f0', 'right', 400); }
     DRILLS.forEach((d, i) => {
-      const y = 112 + i * 75; button('drill:' + d.id, 50, y, 924, 67, s.drill === d.id);
-      text(g, d.name, 80, y + 35, 36); text(g, d.note, 370, y + 35, 28, '#dbe8f0', 'left', 400);
-      const best = s.best[bestKey({ ...s, drill: d.id })]; if (best != null) text(g, best + '%', 945, y + 35, 30, YEL, 'right');
+      const y = 110 + i * 65; button('drill:' + d.id, 50, y, 924, 58, s.drill === d.id);
+      text(g, d.name, 80, y + 30, 35); text(g, d.note, 370, y + 30, 28, '#dbe8f0', 'left', 400);
+      const best = s.best[bestKey({ ...s, drill: d.id })]; if (best != null) text(g, best + '%', 945, y + 30, 30, YEL, 'right');
     });
-    text(g, 'Shooters', 50, 608, 32, '#dbe8f0', 'left', 400);
-    LEVELS.forEach((l, i) => { button('level:' + i, 220 + i * 256, 570, 242, 74, s.level === i); text(g, l.name, 341 + i * 256, 608, 36, '#fff', 'center'); });
-    button('slower', 50, 656, 84, 74); text(g, '−', 92, 693, 54, '#fff', 'center');
-    button('faster', 432, 656, 84, 74); text(g, '+', 474, 693, 54, '#fff', 'center');
-    text(g, `up to ${s.speed} km/h`, 283, 693, 36, '#fff', 'center');
-    button('hand', 546, 656, 428, 74); text(g, 'Glove: ' + (s.gloveLeft ? 'left' : 'right') + ' hand', 760, 693, 36, '#fff', 'center');
+    text(g, 'Shooters', 50, 538, 32, '#dbe8f0', 'left', 400);
+    LEVELS.forEach((l, i) => { button('level:' + i, 220 + i * 256, 505, 242, 66, s.level === i); text(g, l.name, 341 + i * 256, 539, 36, '#fff', 'center'); });
+    button('slower', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
+    button('faster', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
+    text(g, `up to ${s.speed} km/h`, 283, 615, 36, '#fff', 'center');
+    button('hand', 546, 582, 428, 66); text(g, 'Glove: ' + (s.gloveLeft ? 'left' : 'right') + ' hand', 760, 616, 36, '#fff', 'center');
+    text(g, 'Go down', 50, 692, 32, '#dbe8f0', 'left', 400); // on the pads, with the trigger of the stick hand
+    [['hold', 'Hold stick trigger', !s.tapDown], ['tap', 'Tap stick trigger', !!s.tapDown]].forEach(([id, t, on], i) => { button(id, 220 + i * 384, 659, 370, 66, on); text(g, t, 405 + i * 384, 693, 34, '#fff', 'center'); });
     // slider: press or drag anywhere on the row
     const at = BAR.x + BAR.w * (s.shots - SHOTS.min) / (SHOTS.max - SHOTS.min), on = hover === 'shots';
     buttons.push({ id: 'shots', x: 200, y: 738, w: 660, h: 82 }); text(g, 'Shots', 50, BAR.y, 32, '#dbe8f0', 'left', 400);

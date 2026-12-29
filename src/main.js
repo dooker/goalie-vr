@@ -21,7 +21,7 @@ const puck = buildPuck(scene), gear = buildGear(scene), menu = buildMenu(scene),
 
 /* ---------- settings ---------- */
 const KEY = 'goalie-trainer-v1';
-const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 1, gloveLeft: true, best: {} };
+const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 1, gloveLeft: true, tapDown: false, best: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 if (!L.DRILLS.some(d => d.id === set.drill)) set.drill = 'warmup';
 set.shots = L.clampShots(set.shots); set.speed = clampSpeed(Number(set.speed) || 60); if (!LEVELS[set.level]) set.level = 1; set.best = set.best || {};
@@ -93,7 +93,7 @@ const app = { version: '', update: false, info: null };
 const redraw = () => menu.draw({ ...set, result: game.result, version: app.version, update: app.update, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
   game.mode = m; menu.mesh.visible = m === 'menu'; gear.show(m === 'play'); score.mesh.visible = m !== 'start';
-  rig.position.y = 0; down.ready = false; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
+  rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
 function toMenu(result = null) { score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; setMode('menu'); redraw(); if (!result) score.draw('Goalie trainer', 'Pick a drill to begin'); lookForUpdate(); }
 function press(id) {
@@ -106,13 +106,14 @@ function press(id) {
   if (id === 'faster') set.speed = clampSpeed(set.speed + 10);
   if (id.startsWith('level:')) set.level = +id.slice(6);
   if (id === 'hand') set.gloveLeft = !set.gloveLeft;
+  if (id === 'hold' || id === 'tap') set.tapDown = id === 'tap';
   if (id === 'menu') game.result = null;
   save(); redraw();
 }
 function startRound() {
   Object.assign(game, { total: set.shots, shots: 0, saves: 0, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
   team.forEach(m => { m.play = null; }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting);
-  score.hint(renderer.xr.isPresenting ? 'Stick trigger: down    A or X: menu' : ''); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
+  score.hint(renderer.xr.isPresenting ? `${set.tapDown ? 'Tap trigger: down, up' : 'Hold trigger: down'}    A or X: menu` : ''); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
 }
 // Someone who is back in line gets the puck and leaves after a random pause.
 function nextShot() {
@@ -170,11 +171,11 @@ const FACE = {
 // a point given in the model's space (left-hand catcher, right-hand blocker) -> world
 const inGear = (o, p) => { off.set(p.x * o.scale.x, p.y, p.z).applyQuaternion(o.quaternion).add(o.position); return { x: off.x, y: off.y, z: off.z }; };
 const turnOf = o => { const { x, y, z, w } = o.quaternion; return { x, y, z, w }; };
-const down = { key: false, ready: false, on: false }; // held: on the pads
+const down = { key: false, ready: false, was: false, on: false, k: 0 }; // on: on the pads, k: how far on the way
 function goDown(dt) {
   const stickHand = handFor(set.gloveLeft ? 'right' : 'left'), held = renderer.xr.isPresenting ? !!stickHand?.src.gamepad?.buttons?.[0]?.pressed : down.key;
-  if (!held) down.ready = true; down.on = held && down.ready; // the press that started the round does not count
-  const to = down.on ? Math.max(0, camera.position.y - L.DOWN * game.standY) : 0; rig.position.y += (-to - rig.position.y) * (1 - Math.exp(-dt * 12)); rig.updateMatrixWorld();
+  const soon = 1 - Math.exp(-dt * 12); down.k += ((L.goDownButton(down, held, set.tapDown) ? 1 : 0) - down.k) * soon;
+  const to = down.on ? Math.max(0, camera.position.y - L.DOWN * game.standY) : 0; rig.position.y += (-to - rig.position.y) * soon; rig.updateMatrixWorld();
 }
 function moveGear(dt) {
   goDown(dt);
@@ -200,7 +201,7 @@ function shapes() {
   out.push({ name: 'blocker', c: inGear(gear.blocker, BOARD), h: BOARD.h, q: turnOf(gear.blocker) });
   const st = L.stickPose(gear.blocker.position, turnOf(gear.blocker), gear.blocker.scale.x); out.push(...st.shapes);
   gear.stick.position.copy(st.heel); gear.stick.quaternion.copy(st.q);
-  const body = L.bodyShapes(head, game.standY);
+  const body = L.bodyShapes(head, game.standY, down.k > 0.99 ? 1 : down.k);
   gear.pads.forEach((m, i) => { const s = body[2 + i]; m.position.set(s.c.x, s.c.y, s.c.z); m.scale.set(s.h.x * 2, s.h.y * 2, s.h.z * 2); });
   return out.concat(body);
 }
