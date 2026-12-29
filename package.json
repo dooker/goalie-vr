@@ -1,0 +1,14 @@
+{
+  "name": "goalie-vr",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "author": "Ingmar Ross",
+  "type": "module",
+  "description": "Ice hockey goalie trainer for Meta Quest, runs in the headset browser (WebXR)",
+  "scripts": {
+    "start": "node serve.mjs",
+    "quest": "adb reverse tcp:8137 tcp:8137 && adb shell am start -a android.intent.action.VIEW -d http://localhost:8137",
+    "test": "node --test"
+  }
+}
