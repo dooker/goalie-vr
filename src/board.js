@@ -61,7 +61,7 @@ export function buildMenu(scene) {
     g.fillStyle = '#1d5fb8'; g.beginPath(); g.roundRect(BAR.x - 10, BAR.y - 10, at - BAR.x + 20, 20, 10); g.fill();
     g.fillStyle = '#fff'; g.beginPath(); g.arc(at, BAR.y, 27, 0, 7); g.fill(); if (on) { g.lineWidth = 7; g.strokeStyle = YEL; g.stroke(); }
     text(g, s.shots, 974, BAR.y, 48, '#fff', 'right');
-    button('start', 50, 846, 560, 140, false, RED); text(g, `Start ${s.shots} shots`, 330, 918, 52, '#fff', 'center'); button('page:game', 624, 846, 350, 140, false, '#1d5fb8'); text(g, 'Play a game', 799, 918, 46, '#fff', 'center');
+    button('start', 50, 846, 440, 140, false, RED); text(g, `Start ${s.shots} shots`, 270, 918, 48, '#fff', 'center'); button('page:game', 504, 846, 228, 140, false, '#1d5fb8'); fit(g, 'Play a game', 618, 918, 40, 204, '#fff', 600); button('page:season', 746, 846, 228, 140, false, '#1d5fb8'); text(g, 'Season', 860, s.season ? 902 : 918, 40, '#fff', 'center'); if (s.season) fit(g, s.season.champion != null ? 'over' : `game ${Math.min(s.season.day + 1, s.season.rounds.length)} of ${s.season.rounds.length}`, 860, 948, 26, 200);
   }
   // The folders with the drills. The sixth place says which drill is chosen, and opens its folder.
   function folders(g, s, now) {
@@ -184,7 +184,7 @@ export function buildMenu(scene) {
     if (!['map', 'bests', 'sheet'].includes(page)) { button(every ? 'span:round' : 'span:all', 784, 210, 190, 62, every); fit(g, 'All my rounds', 879, 242, 30, 170, '#fff', 600); }
     if (page === 'sheet') pages.sheet(g, s); else if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
     else goals(g, every ? s.places : r.log.reduce((n, e) => { if (e.place) n[e.place] = (n[e.place] ?? 0) + 1; return n; }, {}), r.gloveLeft);
-    button(G ? (G.periods ? 'play' : 'solo') : 'start', 50, 850, 450, 126, false, RED); text(g, 'Again', 275, 914, 48, '#fff', 'center');
+    button(G ? (G.season ? 'toseason' : G.periods ? 'play' : 'solo') : 'start', 50, 850, 450, 126, false, RED); text(g, G?.season ? 'On with the season' : 'Again', 275, 914, 48, '#fff', 'center');
     button('menu', 524, 850, 450, 126); text(g, G ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
@@ -206,7 +206,7 @@ export function buildScoreboard(scene) {
   let shown = ''; const game = o => {
     const all = JSON.stringify(o); if (all === shown) return; shown = all; const { g } = p; g.fillStyle = '#06141f'; g.fillRect(0, 0, 1024, 410); g.fillStyle = RED; g.fillRect(0, 0, 1024, 12);
     text(g, o.clock, 512, 82, 104, o.late ? '#ff8a91' : '#fff', 'center', 700); text(g, o.period, 512, 158, 42, '#dbe8f0', 'center');
-    [['YOUR TEAM', 1, 170, '#8ec9ff'], ['VANTAA', 0, 854, '#ff9a5c']].forEach(([name, t, x, color]) => { text(g, name, x, 46, 40, color, 'center'); text(g, o.score[t], x, 134, 134, YEL, 'center', 700); if (o.shots) text(g, `${o.shots[t]} shots`, x, 222, 34, '#dbe8f0', 'center', 400); o.box[t].forEach((b, i) => { g.fillStyle = '#5a1a22'; g.beginPath(); g.roundRect(x - 140 + i * 146, 246, 134, 44, 8); g.fill(); text(g, b, x - 73 + i * 146, 269, 30, '#fff', 'center'); }); (o.tries?.[t] ?? []).forEach((v, i) => { g.beginPath(); g.arc(x - 60 + i * 60, 228, 19, 0, 7); g.lineWidth = 5; g.strokeStyle = g.fillStyle = v == null ? '#dbe8f0' : v ? '#5fd38a' : '#ff6b74'; v == null || !v ? g.stroke() : g.fill(); }); });
+    [[1, 170], [0, 854]].forEach(([t, x]) => { fit(g, o.names[t], x, 46, 40, 280, o.colors[t], 600); text(g, o.score[t], x, 134, 134, YEL, 'center', 700); if (o.shots) text(g, `${o.shots[t]} shots`, x, 222, 34, '#dbe8f0', 'center', 400); o.box[t].forEach((b, i) => { g.fillStyle = '#5a1a22'; g.beginPath(); g.roundRect(x - 140 + i * 146, 246, 134, 44, 8); g.fill(); text(g, b, x - 73 + i * 146, 269, 30, '#fff', 'center'); }); (o.tries?.[t] ?? []).forEach((v, i) => { g.beginPath(); g.arc(x - 60 + i * 60, 228, 19, 0, 7); g.lineWidth = 5; g.strokeStyle = g.fillStyle = v == null ? '#dbe8f0' : v ? '#5fd38a' : '#ff6b74'; v == null || !v ? g.stroke() : g.fill(); }); });
     if (o.power) text(g, o.power, 512, 222, 40, YEL, 'center'); line(g, o.say, o.hint ? 326 : 350, 48, o.color ?? '#fff'); if (o.hint) line(g, o.hint, 382, 36, YEL); p.tex.needsUpdate = true;
   };
   return { mesh: p.mesh, game, hint(s, now = false) { hint = s; if (now) this.draw(...last); }, draw(...what) { // hint: a line that stays below the score; now: do not wait for the next score. more: one more line about the last shot

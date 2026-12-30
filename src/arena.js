@@ -4,6 +4,8 @@
 import * as T from 'three';
 import { RINK } from './logic.js';
 import { BENCH, BOX } from './match.js';
+import { CLUBS, ink } from './clubs.js';
+import { hex, css } from './paint.js';
 
 const { x: X, near: N, far: F, r: R } = RINK, Q = R * Math.PI / 2, WIDE = 2 * (X - R), LONG = N - F - 2 * R;
 const LINES = [[X - R, N, -1, 0, 0, 1, WIDE], [-X + R, N - R, 0], [-X, N - R, 0, -1, -1, 0, LONG], [-X + R, F + R, 1], [-X + R, F, 1, 0, 0, -1, WIDE], [X - R, F + R, 2], [X, F + R, 0, 1, 1, 0, LONG], [X - R, N - R, 3]];
@@ -63,10 +65,13 @@ function boards() { // white with ads, some of them on a colour
   }) }), per);
 }
 // What stands behind the benches: a wall with the name of the team, and the doors.
+// What the walls behind the benches say: [the others, you].
+export const walls = { paint: () => {} };
 export function benches(scene) {
   const g = new T.BufferGeometry(), pos = [], uv = [], idx = []; [[BENCH.us, 1, BENCH.long], [BENCH.them, 1, BENCH.long], [BOX.us, -1, 4], [BOX.them, -1, 4]].forEach(([z, side, long], i) => { const x = side * (X + 1.62), a = z - side * long / 2, b = z + side * long / 2, at = pos.length / 3; pos.push(x, 0, a, x, 0, b, x, 1.95, b, x, 1.95, a); const wide = long === 4 ? 1 / 3 : 1, v = 1 - (i % 2 + 1) / 2; uv.push(0, v, wide, v, wide, v + 0.5, 0, v + 0.5); idx.push(at, at + 1, at + 2, at, at + 2, at + 3); });
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide, map: picture(1024, 512, (c, w, h) => { [['I GOOLI!', '#1d4f9c', '#fff'], ['VANTAA', '#e9eef2', '#1a2747']].forEach(([s, back, front], i) => { c.fillStyle = back; c.fillRect(0, i * h / 2, w, h / 2); for (const k of [0.17, 0.5, 0.83]) say(c, s, w * k, (i + 0.24) * h / 2, 60, front, 900, 'italic'); }); }) })); scene.add(m); return m;
+  const draw = (c, w, h, clubs = [CLUBS[1], CLUBS[0]]) => { [clubs[1], clubs[0]].forEach(({ name, paint }, i) => { const ink2 = ink(paint); c.fillStyle = css(hex(paint[0])); c.fillRect(0, i * h / 2, w, h / 2); c.fillStyle = css(hex(paint[1])); c.fillRect(0, (i + 0.44) * h / 2, w, h * 0.03); for (const k of [0.17, 0.5, 0.83]) say(c, name, w * k, (i + 0.24) * h / 2, name.length > 7 ? 46 : 60, ink2.fill, 900, 'italic'); }); };
+  const map = picture(1024, 512, draw), m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide, map })); scene.add(m); walls.paint = clubs => { draw(map.image.getContext('2d'), 1024, 512, clubs); map.needsUpdate = true; }; return m;
 }
 function kicks(m) { // the yellow plate at the ice, the blue rail on top
   return sweep([[[-0.02, 0], [-0.02, 0.2], 0xffd447, 0.8, 1], [[-0.02, 0.2], [0, 0.2], 0xffd447, 1], [[-0.03, 1.08], [-0.03, 1.16], 0x1d5fb8, 0.9, 1], [[-0.03, 1.16], [0.14, 1.16], 0x1d5fb8, 1.25]], m);
@@ -86,11 +91,11 @@ function stands(m) { // concrete steps with blue seats, the wall behind them, an
 }
 const LEDS = [[LOW + 1.2, LOW + 1.9, UP - 0.05], [LOW + 3.5, LOW + 4.2, UP - 0.25]];
 function ribbons() { // two bands of light
-  return sweep(LEDS.map(([a, b, off]) => [[off, a], [off, b]]), new T.MeshBasicMaterial({ fog: false, map: picture(2048, 64, (g, w, h) => {
+  const m = sweep(LEDS.map(([a, b, off]) => [[off, a], [off, b]]), new T.MeshBasicMaterial({ fog: false, map: picture(2048, 64, (g, w, h) => {
     const back = g.createLinearGradient(0, 0, w, 0); for (const [at, c] of [[0, '#0f3f8f'], [0.25, '#1d5fb8'], [0.3, '#a8141f'], [0.55, '#d8212f'], [0.6, '#0f3f8f'], [1, '#0f3f8f']]) back.addColorStop(at, c); g.fillStyle = back; g.fillRect(0, 0, w, h);
     [['I GOOLI!', '#fff'], ['ROUTA', '#cfe4ff'], ['I GOOLI!', '#fff'], ['TUISKU', '#ffe1e3'], ['HALLA', '#cfe4ff'], ['I GOOLI!', YEL]].forEach(([s, c], i) => { const x = (i + 0.5) * w / 6; say(g, s, x, h * 0.54, 44, c); g.fillStyle = 'rgba(255,255,255,.55)'; for (const d of [-128, 128]) g.fillRect(x + d - 14, h / 2 - 3, 28, 6); });
     g.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1); // the lamps it is made of
-  }) }), AROUND / 4);
+  }) }), AROUND / 4); m.name = 'ribbons'; return m; // the show before a game lets them beat with the music
 }
 
 const COATS = [0x1b2b3a, 0x22384b, 0x141d27, 0x2b3742, 0x3b2a26, 0x1d5fb8, 0xb61d2a, 0xd9e2e8, 0xc9a93a, 0x4a5966, 0x173a63, 0x7b2430], SKIN = [0xe2b391, 0xd6a27e, 0xc08a66, 0x8a5a3c, 0xeac3a5];

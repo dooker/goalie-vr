@@ -3,7 +3,8 @@
 import { DRILLS, FOLDERS, inFolder } from './logic.js';
 import { LEVELS, STYLES } from './play.js';
 import { OWN_MAX, roomFor } from './team.js';
-import { LENGTHS, mmss } from './match.js';
+import { mmss } from './match.js';
+import { buildLeaguePages } from './leaguepages.js';
 import { wrap } from './notes.js';
 import { MOST, titleOf, touchOf } from './keeps.js';
 import { PAINTS, PARTS, AREAS, MAKES, SETS, FIXED, css, hex, makeOf, setOf, shared, tints } from './paint.js';
@@ -137,21 +138,13 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
     all.forEach((f, i) => saveRow(g, 334 + i * 84, 'watch:r' + i, titleOf({ ...f.entry, place: f.entry.aim }), touchOf(f.entry.part), (x, y) => { if (f.kept) return text(g, '✓ Kept', x + 94, y + 40, 32, '#5fd38a', 'center'); button('keep:' + i, x, y, 188, 78, false, BLUE); text(g, 'Keep', x + 94, y + 41, 34, '#fff', 'center'); }, 78));
   }
   /* ---------- a game ---------- */
-  function game(g, s) {
-    const { minutes, periods } = s.game, w = s.record, long = Math.round(minutes * periods * 1.35 / 5) * 5; text(g, 'Play a game', 50, 62, 56); if (w.won + w.lost) text(g, `${w.won} won, ${w.lost} lost`, 974, 64, 32, YEL, 'right');
-    row(g, 'Period', 118, LENGTHS.map(m => ['len:' + m, m + ' min', m === minutes]), 84); row(g, 'Periods', 216, [[1, 'One'], [3, 'Three']].map(([n, t]) => ['per:' + n, t, n === periods]), 84);
-    LEVELS.forEach((l, i) => { button('level:' + i, 50 + i * 155.6, 318, 146, 72, s.level === i); fit(g, l.name, 123 + i * 155.6, 355, 30, 130, '#fff', 600); });
-    button('page:speeds', 50, 404, 924, 66); fit(g, `Shots ${s.speed}, skating ${s.skate}, passes ${s.pass} km/h`, 512, 438, 32, 880, '#fff', 600);
-    [`Five against five, a goalie at each end. You are the goalie of the blue team.`, 'Offside, icing and penalties: the referee blows, somebody sits for 2 minutes.', 'Hold the puck in your catcher for a whistle. Open it, and play goes on.', 'A tie: 5 minutes of three against three, then a shootout.', `With the stops it takes about ${Math.max(5, long)} minutes. A or X: pause.`].forEach((t, i) => fit(g, t, 512, 512 + i * 42, 29, 924));
-    button('play', 50, 716, 600, 140, false, RED); text(g, 'Start the game', 350, 788, 52, '#fff', 'center'); button('solo', 664, 716, 310, 140, false, BLUE); fit(g, 'Only a shootout', 819, 788, 38, 280, '#fff', 600); back(g);
-  }
   // How the game went: goals for each period, shots, and who scored.
   function sheet(g, s) {
     const r = s.result.match, cols = r.byPeriod.map((p, i) => [i < r.periods ? String(i + 1) : 'OT', p[1], p[0]]); if (r.how === 'shootout') cols.push(['SO', ...r.so]); cols.push(['Goals', r.score[1], r.score[0]], ['Shots', r.shots[1], r.shots[0]], ['Penalties', r.fouls[1], r.fouls[0]]);
-    const x0 = 270, w = (974 - x0) / cols.length; g.fillStyle = '#17384f'; g.beginPath(); g.roundRect(50, 292, 924, 176, 14); g.fill(); ['Your team', 'Vantaa'].forEach((t, i) => text(g, t, 74, 374 + i * 58, 36, i ? '#ff9a5c' : '#8ec9ff')); cols.forEach(([t, a, b], i) => { const big = t === 'Goals'; fit(g, t, x0 + w * (i + 0.5), 320, 27, w - 10); text(g, a, x0 + w * (i + 0.5), 376, big ? 50 : 38, big ? YEL : '#fff', 'center'); text(g, b, x0 + w * (i + 0.5), 434, big ? 50 : 38, big ? YEL : '#fff', 'center'); });
+    const x0 = 270, w = (974 - x0) / cols.length; g.fillStyle = '#17384f'; g.beginPath(); g.roundRect(50, 292, 924, 176, 14); g.fill(); [1, 0].forEach((t, i) => fit3(g, r.names[t], 74, 374 + i * 58, 36, 180, r.colors[t], 700)); cols.forEach(([t, a, b], i) => { const big = t === 'Goals'; fit(g, t, x0 + w * (i + 0.5), 320, 27, w - 10); text(g, a, x0 + w * (i + 0.5), 376, big ? 50 : 38, big ? YEL : '#fff', 'center'); text(g, b, x0 + w * (i + 0.5), 434, big ? 50 : 38, big ? YEL : '#fff', 'center'); });
     const list = r.goals, most = 12, tall = Math.ceil(Math.min(most, list.length) / 2); if (!list.length) fit(g, r.periods ? 'No goals in regular time.' : `Shootout: ${r.so[1]} of their ${r.tries[0]} shots went in, and ${r.so[0]} of ours ${r.tries[1]}.`.replace('ours', 'our'), 512, 560, 34, 924);
-    list.slice(-most).forEach((o, i) => { const x = 62 + Math.floor(i / tall) * 468, y = 508 + i % tall * 52; g.fillStyle = o.team ? '#1d5fb8' : '#f26a21'; g.beginPath(); g.arc(x + 8, y, 11, 0, 7); g.fill(); fit3(g, `${o.period > r.periods ? 'OT' : o.period + '.'} ${mmss(o.clock)}  ${o.team ? 'Your team' : 'Vantaa'} #${o.no}${o.how ? ', ' + o.how : ''}`, x + 32, y + 2, 29, 418, '#fff', 400); });
+    list.slice(-most).forEach((o, i) => { const x = 62 + Math.floor(i / tall) * 468, y = 508 + i % tall * 52; g.fillStyle = r.colors[o.team]; g.beginPath(); g.arc(x + 8, y, 11, 0, 7); g.fill(); fit3(g, `${o.period > r.periods ? 'OT' : o.period + '.'} ${mmss(o.clock)}  ${r.names[o.team]} #${o.no}${o.how ? ', ' + o.how : ''}`, x + 32, y + 2, 29, 418, '#fff', 400); });
     if (list.length > most) fit(g, `The last ${most} of ${list.length} goals.`, 512, 826, 26, 924);
   }
-  return { stats, stat, keeps, bests, game, sheet, team: setup, gear, keys, notes: feedback, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
+  return { ...buildLeaguePages({ text, fit, button, row, back }), stats, stat, keeps, bests, sheet, team: setup, gear, keys, notes: feedback, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
 }

@@ -1,11 +1,12 @@
 // A human shooter: one skinned mesh, one stick, one soft shadow.
 import * as T from 'three';
 import { makeRig, solve } from './pose.js';
+import { CLUBS, ink, sameKit } from './clubs.js';
+import { hex } from './paint.js';
 
-// The shooters first, then the goalie's own defenders in blue.
+// The shooters first, then the goalie's own defenders. Both wear the colours of their team (clubs.js): `kit` paints them anew.
 // Six of them and five of ours fill the ice in a game; the last three are the officials.
-const NUMBERS = ['28', '29', '23', '14', '91', '88'], NAME = 'VANTAA', OWN = ['44', '55', '62', '77', '19'], OFFICIALS = 3;
-const BLUE = { 0xf1f4f7: 0x1d4f9c, 0xf26a21: 0xf4f7fa }; // their jersey: white cloth turns blue, orange stripes turn white
+const NUMBERS = ['28', '29', '23', '14', '91', '88'], OWN = ['44', '55', '62', '77', '19'], OFFICIALS = 3;
 const SKINS = [0xffffff, 0xd9b08c, 0xf0d2b8]; // tints for three different faces
 
 const JERSEY = 0xf1f4f7, WHITE = 0xf4f7fa, ORANGE = 0xf26a21, NAVY = 0x1a2747; // as painted by tools/bake-player.mjs
@@ -27,26 +28,30 @@ export async function loadPlayers(scene) {
   geo.setAttribute('uv', new T.BufferAttribute(get(Uint16Array, 'uv'), 2, true));
   geo.setIndex(new T.BufferAttribute(get(Uint16Array, 'index'), 1));
   const cloth = (info.triangles - info.marks) * 3; geo.addGroup(0, cloth, 0); geo.addGroup(cloth, info.marks * 3, 1); // body, then number and name
-  const inked = map => new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), printed = new Map(); // numbers: made when somebody wears them, and kept
-  const print = (own, no, size) => { const k = own + no; if (!printed.has(k)) printed.set(k, inked(own ? marksTexture(no, '', '#1a2747', '#f4f7fa', size) : marksTexture(no, NAME, '#f26a21', '#1a2747', size))); return printed.get(k); };
-  const marks = [...NUMBERS.map(n => print(false, n, 1024)), ...OWN.map(n => print(true, n, 1024)), ...Array(OFFICIALS).fill(null)], none = new T.MeshBasicMaterial({ visible: false });
+  const inked = map => new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), printed = [new Map(), new Map()], kits = [CLUBS[1], CLUBS[0]]; // numbers: made when somebody wears them, and kept until the team looks different
+  const print = (own, no, size) => { const all = printed[+own]; if (!all.has(no)) { const { fill, rim } = ink(kits[+own].paint); all.set(no, inked(marksTexture(no, kits[+own].name, rim, fill, size))); } return all.get(no); };
+  const marks = [...NUMBERS, ...OWN, ...Array(OFFICIALS).fill(null)], none = new T.MeshBasicMaterial({ visible: false });
   const P0 = get(Float32Array, 'position'), all = get(Uint16Array, 'index'), few = coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.036), fewer = coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.075);
   const body = new T.MeshLambertMaterial({ vertexColors: true }), striped = stripes(), wood = new T.MeshLambertMaterial({ vertexColors: true }), tape = new T.MeshLambertMaterial({ color: 0xd8212f }), white = new T.MeshLambertMaterial({ color: 0xe9edf0 });
   const soft = new T.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.5, depthWrite: false });
   const shaftGeo = tapedShaft(), bladeGeo = curvedBlade(), blobGeo = new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
 
-  return marks.map((mark, i) => {
+  const bodies = marks.map((usual, i) => {
     // same shape, own colours: only the face is tinted
     const g = geo.clone(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.groups = geo.groups;
     const col = new Uint8Array(get(Uint8Array, 'color')), tint = new T.Color().setHex(SKINS[i % 3], T.LinearSRGBColorSpace), lin = new T.Color();
-    const out = new Float32Array(info.vertices * 3);
-    for (let v = 0; v < info.vertices; v++) {
-      const paint = col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2], swap = v >= info.face[1] && (i >= REFS ? official(paint, P0[v * 3 + 1], i === REFS) : i >= SQUAD && BLUE[paint]); if (swap) { lin.set(swap).toArray(out, v * 3); continue; }
-      lin.setRGB(col[v * 4] / 255, col[v * 4 + 1] / 255, col[v * 4 + 2] / 255, T.SRGBColorSpace);
-      if (v >= info.face[0] && v < info.face[1]) lin.multiply(tint);
-      lin.toArray(out, v * 3);
-    }
-    g.setAttribute('color', new T.BufferAttribute(out, 3));
+    const out = new Float32Array(info.vertices * 3), own = i >= SQUAD, colors = new T.BufferAttribute(out, 3);
+    const tone = () => {
+      const p = kits[+own].paint.map(hex), cloth = { [JERSEY]: p[0], [ORANGE]: p[1], [NAVY]: p[2], [WHITE]: p[3] };
+      for (let v = 0; v < info.vertices; v++) {
+        const paint = col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2], swap = v >= info.face[1] && (i >= REFS ? official(paint, P0[v * 3 + 1], i === REFS) : cloth[paint]); if (swap) { lin.set(swap).toArray(out, v * 3); continue; }
+        lin.setRGB(col[v * 4] / 255, col[v * 4 + 1] / 255, col[v * 4 + 2] / 255, T.SRGBColorSpace);
+        if (v >= info.face[0] && v < info.face[1]) lin.multiply(tint);
+        lin.toArray(out, v * 3);
+      }
+      colors.needsUpdate = true;
+    }; tone();
+    g.setAttribute('color', colors); let no = usual; const mark = usual && print(own, usual, 1024);
 
     const group = new T.Group(), rig = makeRig(info.joints), bones = names.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; group.add(b); return b; });
     const inverse = names.map(n => new T.Matrix4().makeTranslation(-info.joints[n][0], -info.joints[n][1], -info.joints[n][2]));
@@ -57,7 +62,8 @@ export async function loadPlayers(scene) {
     const p = {
       // how much of him is drawn: all of it near the eyes, less far away
       near(d) { const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
-      wear(no) { mesh.material[1] = no == null ? mark : print(i >= SQUAD, no, 512); },
+      wear(n) { no = n ?? usual; mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
+      tone, again() { this.wear(no); },
       // a statue of him as he stands now, for the bench. paint: another colour for everything (a coach)
       statue(paint) {
         group.updateMatrixWorld(true); const N = get(Int8Array, 'normal'), used = new Map(), pos = [], nor = [], col = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Color(); const idx = fewer.map(v => { if (!used.has(v)) { used.set(v, pos.length / 3); a.set(P0[v * 3], P0[v * 3 + 1], P0[v * 3 + 2]); b.set(N[v * 4], N[v * 4 + 1], N[v * 4 + 2]).normalize().multiplyScalar(0.05).add(a); mesh.applyBoneTransform(v, a); mesh.applyBoneTransform(v, b); b.sub(a).normalize(); pos.push(a.x, a.y, a.z); nor.push(b.x, b.y, b.z); if (paint != null && !(v >= info.face[0] && v < info.face[1])) c.set(paint); else c.fromArray(out, v * 3); col.push(c.r, c.g, c.b); } return used.get(v); });
@@ -65,6 +71,9 @@ export async function loadPlayers(scene) {
       },
       group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; } }; p.show(false); return p;
   });
+  // The colours and names of both teams: [theirs, yours]. Does nothing for a team that looks like that already.
+  bodies.kit = list => list.forEach((c, t) => { if (sameKit(c, kits[t])) return; kits[t] = { name: c.name, paint: [...c.paint] }; const old = [...printed[t].values()]; printed[t].clear(); bodies.slice(t ? SQUAD : 0, t ? REFS : SQUAD).forEach(b => { b.tone(); b.again(); }); for (const m of old) { m.map.dispose(); m.dispose(); } });
+  return bodies;
 }
 
 const up = new T.Vector3(0, 1, 0), v = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion();
@@ -92,7 +101,10 @@ function curvedBlade() { // heel at x = 0, toe at x = 0.29
 const GLYPH = {
   0: ['10 30 41 47 38 18 07 01 10'], 1: ['12 20 28', '08 48'], 2: ['02 01 10 30 41 43 07 08 48'], 3: ['01 10 30 41 43 34 14', '34 45 47 38 18 07'], 4: ['38 30 05 45'],
   5: ['40 00 04 34 45 47 38 18 07'], 6: ['41 30 10 01 07 18 38 47 45 34 04'], 7: ['00 40 41 18'], 8: ['14 03 01 10 30 41 43 34 14 05 07 18 38 47 45 34'], 9: ['07 18 38 47 41 30 10 01 03 14 44'],
-  V: ['00 28 40'], A: ['08 20 48', '15 35'], N: ['08 00 48 40'], T: ['00 40', '20 28'],
+  A: ['08 20 48', '15 35'], B: ['04 34 45 47 38 08 00 30 41 43 34'], C: ['41 30 10 01 07 18 38 47'], D: ['00 30 41 47 38 08 00'], E: ['40 00 08 48', '04 34'], F: ['40 00 08', '04 34'], G: ['41 30 10 01 07 18 38 47 44 24'], H: ['00 08', '40 48', '04 44'], I: ['20 28'],
+  J: ['40 47 38 18 07 05'], K: ['00 08', '40 04 48'], L: ['00 08 48'], M: ['08 00 25 40 48'], N: ['08 00 48 40'], O: ['10 30 41 47 38 18 07 01 10'], P: ['08 00 30 41 44 35 05'], Q: ['10 30 41 47 38 18 07 01 10', '26 48'], R: ['08 00 30 41 43 34 04', '24 48'],
+  S: ['41 30 10 01 03 14 34 45 47 38 18 07'], T: ['00 40', '20 28'], U: ['00 07 18 38 47 40'], V: ['00 28 40'], W: ['00 08 23 48 40'], X: ['00 48', '40 08'], Y: ['00 24 40', '24 28'], Z: ['00 40 08 48'],
+  Å: ['08 22 48', '16 36', '20 21'], Ä: ['08 22 48', '16 36', '10 11', '30 31'], Ö: ['13 33 44 47 38 18 07 04 13', '10 11', '30 31'], '-': ['14 34'], '.': ['27 28'], ',': ['27 18'], '!': ['20 25', '27 28'], '?': ['01 10 30 41 43 24 25', '27 28'],
 };
 // Black and white stripes for the officials. They are worked out for each pixel, from where it is on the resting body: the points are too far apart to paint them.
 function stripes() {
@@ -106,13 +118,13 @@ function official(paint, y, head) { if (paint === JERSEY) return y < 0.8 ? 0x151
 function marksTexture(number, name, rim, fill, wide = 1024) { // left half: the number; right half, middle quarter: the name
   const c = document.createElement('canvas'); c.width = wide; c.height = wide / 2; const g = c.getContext('2d'); g.scale(wide / 1024, wide / 1024); g.lineJoin = 'miter'; g.miterLimit = 3; g.lineCap = 'butt';
   const word = (text, x, y, w, h, thick, edge) => { // x, y, w, h: box for the middle of the strokes
-    const cell = w / (text.length * 4 + (text.length - 1) * 2.4);
+    const cell = Math.min(w / (text.length * 4 + (text.length - 1) * 2.4), h / 3.2); x += (w - cell * (text.length * 4 + (text.length - 1) * 2.4)) / 2;
     for (const [color, width] of [[rim, thick + edge * 2], [fill, thick]]) {
       g.strokeStyle = color; g.lineWidth = width;
-      [...text].forEach((ch, i) => GLYPH[ch].forEach(s => { const P = s.split(' ').map(p => [x + (i * 6.4 + +p[0]) * cell, y + +p[1] / 8 * h]); g.beginPath(); P.forEach(p => g.lineTo(...p)); if (s.slice(0, 2) === s.slice(-2)) g.closePath(); g.stroke(); }));
+      [...text].forEach((ch, i) => (GLYPH[ch] ?? []).forEach(s => { const P = s.split(' ').map(p => [x + (i * 6.4 + +p[0]) * cell, y + +p[1] / 8 * h]); g.beginPath(); P.forEach(p => g.lineTo(...p)); if (s.slice(0, 2) === s.slice(-2)) g.closePath(); g.stroke(); }));
     }
   };
-  word(number, 62, 62, 388, 388, 58, 13); if (name) word(name, 540, 212, 456, 88, 17, 5);
+  word(number, 62, 62, 388, 388, 58, 13); if (name) word(name.toUpperCase(), 540, 212, 456, 88, name.length > 7 ? 14 : 17, 5);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function blobTexture() {

@@ -7,11 +7,13 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Play whole games with two teams, referees, penalties, overtime and a shootout, or train: twenty-six drills in five folders, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
+Play whole games and seasons with teams in your own colours, referees, penalties, overtime and a shootout, or train: twenty-six drills in five folders, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
 round, goals again in slow motion, save percentages for each place in the net, and gear in your own colours.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![A game as the goalie sees it: two teams, the officials, the benches and the scoreboard](docs/screenshot.jpg)
+
+![The show before a game: both teams in the dark arena, their names on the ice](docs/show.jpg)
 
 > **Preview.** Runs at 90 frames per second on a real Quest 2. Still being tuned.
 
@@ -161,8 +163,11 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 
 ## A game
 
-"Play a game" in the menu. You are the goalie of the blue team; the others wear white.
+"Play a game" in the menu. You are the goalie of your team; press one of the two teams to change its name, colours and level.
 
+- **Teams:** eight ready sets of colours, or one each for jersey, stripes, pants and helmet. They count in the drills too. When both look alike, the
+  others wear a second jersey. Each team has its own level: the better one has the puck more and shoots more.
+- **Show first:** the tunnel, the dark arena and the line-ups with music (45 seconds), only the end of it (10), or none. B or Y skips it, on screen the button or Enter.
 - **Length:** periods of 5, 10, 15 or 20 minutes, one or three of them. The clock stops at every whistle, so three times 5 minutes takes about 20.
 - **Rules:** offside, icing, and two minutes for a penalty: the referee's arm goes up, and he blows once the other team loses the puck. A goal
   against the smaller team ends its penalty. Never fewer than three players.
@@ -170,9 +175,15 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   in front of you. Your stick can poke it away from an attacker who comes too close.
 - **A tie:** 5 minutes of three against three, the next goal wins, then a shootout: three shots each, and on until one scores and the other does not.
   "Only a shootout" goes straight there.
-- The league sets how fast they skate, pass and shoot and how well they do it; Speeds changes the first three. Drill formations play no part.
+- The level sets how fast they skate, pass and shoot and how well they do it; Speeds changes the first three. Drill formations play no part.
 
 Shots, saves and places count in Stats, under Games.
+
+## A season
+
+"Season" in the menu. Choose 4 to 10 teams, 5 to 44 games, the periods, the level and the playoffs, and change any team you like. Then play the games
+one by one, or skip those you have no time for: the game works out a result from both levels. A win gives 3 points, after overtime or a shootout 2, and losing there 1.
+The first four play semifinals and a final. The season stays in this browser; a game you leave halfway waits for you.
 
 ## Drills
 
@@ -260,6 +271,8 @@ No real brands are included. What you type stays in the headset.
 - `src/play.js`: how shooters skate, deke, fake and shoot, the levels (`LEVELS`) and shooting early or late (`STYLES`)
 - `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
 - `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies and the benches
+- `src/clubs.js`: the teams: names, colours, ready sets, the second jersey; `src/season.js`: fixtures, table, playoffs, results of skipped games
+- `src/opening.js`: the show before a game: who, what and where at each beat; `src/intro.js` draws it; `src/anthem.js`: its music
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
 - `src/stats.js`: what is kept of each round, and the sums
@@ -273,7 +286,7 @@ No real brands are included. What you type stays in the headset.
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
 - `src/world.js`: the ice and the nets; `src/arena.js`: boards, glass, stands, lights and roof
-- `src/board.js`: menu, results, scoreboard; `src/pages.js`: stats, formations, gear and keyboard; `src/preview.js`: the picture of the gear
+- `src/board.js`: menu, results, scoreboard; `src/pages.js`: stats, formations, gear and keyboard; `src/leaguepages.js`: games, teams and seasons; `src/preview.js`: the picture of the gear
 - `src/area.js`: size and edge of the play area
 - `src/version.js`: which version is running, and getting a newer one
 - `src/main.js`: controllers, sound, round flow

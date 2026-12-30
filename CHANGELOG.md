@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.20.0 (preview), 2026-12-30
+
+- **Season:** a new button in the menu. Your team plays a league of 4, 6, 8 or 10 teams.
+  - You choose the number of games (5 to 44), the periods, the level, whether the others are all as good or some better and some worse, and the
+    playoffs: none, one game, best of three or best of five. The first four of the table play on.
+  - Every team has a name, colors and a level you can change, also during the season.
+  - Play each game or skip it. The table, your games, the playoffs and your saves are on the season page. It is kept after closing the app. A game
+    you leave halfway does not count: it waits for you.
+- **A show before the game:** out through the tunnel behind your team, a dark arena with beams, sparks and phone lights, pictures on the ice, your
+  five one by one, then the lights and the horn. With music made in code. In "Show first" you choose all of it (45 seconds), the short one (10) or none. B or Y skips it.
+- **Colors for both teams:** press a team on the page "Play a game". Eight ready sets, or a color each for jersey, stripes, pants and helmet, and a name. The
+  drills, benches, walls, scoreboard and the other goalie follow. If both look alike, the others put on a second jersey.
+- **A level for each team:** U18 against Mestis, for example. The better team has the puck more, shoots more and takes fewer penalties.
+- Saves you keep remember the colors both teams had.
+
 ## 0.19.0 (preview), 2026-12-30
 
 - **Play a game:** the new button beside Start. Five against five from the first faceoff to the last horn, with you in the net of the blue team.
