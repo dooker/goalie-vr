@@ -148,6 +148,8 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - The scoreboard says by how much you closed the catcher too early or too late.
 - After a goal you see it again in slow motion, over and over, each time from another side. B or Y: play on. After a save, B or Y shows
   the save the same way, until the next shot. Settings > Goal replay (off, once, until I stop it) and Save replay. On screen: the buttons, or Enter.
+- Keep a save to watch it again later: A or X while it is shown, or Saves in the results, where the six best of the round are. Saves in
+  the menu has all you kept (up to 24): watch one, watch all, or delete. They stay in this browser.
 - Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
 - A or X: leave the round
@@ -250,6 +252,7 @@ No real brands are included. What you type stays in the headset.
 - `src/notes.js`: the feedback you write in the game
 - `src/feel.js`: what each save feels like in the controllers
 - `src/tape.js`: records the last seconds and sets the pace of the replay; `src/replay.js`: its screen and cameras (`VIEWS`); `src/head.js`: the goalie's head in it
+- `src/keeps.js`: the saves you keep, and which ones of a round are the best (`worth`)
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
 - `src/world.js`: the ice and the nets; `src/arena.js`: boards, glass, stands, lights and roof

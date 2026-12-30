@@ -16,16 +16,21 @@ export function mix(a, b, k) {
   // a player who started something else in between is shown as he was
   return { n, men: a.men.map((m, i) => (m.play && b.men[i]?.play === m.play ? { play: m.play, t: m.t + (b.men[i].t - m.t) * k } : m)) };
 }
+const read = list => t => {
+  if (!list.length) return null; let lo = 0, hi = list.length - 1; if (t <= list[0].at) return list[0]; if (t >= list[hi].at) return list[hi];
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (list[m].at <= t) lo = m; else hi = m; }
+  const a = list[lo], b = list[hi]; return mix(a, b, (t - a.at) / (b.at - a.at || 1));
+};
+// A part of a tape that nobody records on any more: the moments from a to b, and one more on each side.
+export function piece(list, a = -Infinity, b = Infinity) {
+  const from = Math.max(0, list.findIndex(m => m.at >= a) - 1), end = list.findIndex(m => m.at > b), moments = list.slice(from, end < 0 ? undefined : end + 1);
+  return { at: read(moments), from: moments[0]?.at ?? null, until: moments.at(-1)?.at ?? null, moments };
+}
 export function buildTape() {
   let list = [];
-  const read = list => t => {
-    if (!list.length) return null; let lo = 0, hi = list.length - 1; if (t <= list[0].at) return list[0]; if (t >= list[hi].at) return list[hi];
-    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (list[m].at <= t) lo = m; else hi = m; }
-    const a = list[lo], b = list[hi]; return mix(a, b, (t - a.at) / (b.at - a.at || 1));
-  };
   return {
     // what was recorded so far, to be kept; the tape goes on empty
-    cut() { const was = list; list = []; return { at: read(was), from: was[0]?.at ?? null, until: was.at(-1)?.at ?? null }; },
+    cut() { const was = list; list = []; return piece(was); }, copy: () => piece(list),
     at: t => read(list)(t), add(t, moment) { list.push({ at: t, ...moment }); while (list[0].at < t - KEEP) list.shift(); }, clear() { list = []; }, get from() { return list[0]?.at ?? null; }, get size() { return list.length; },
   };
 }

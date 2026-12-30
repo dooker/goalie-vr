@@ -4,6 +4,7 @@ import { DRILLS, FOLDERS, inFolder } from './logic.js';
 import { LEVELS, STYLES } from './play.js';
 import { OWN_MAX, roomFor } from './team.js';
 import { wrap } from './notes.js';
+import { MOST, titleOf, touchOf } from './keeps.js';
 import { PAINTS, PARTS, AREAS, MAKES, SETS, FIXED, css, hex, makeOf, setOf, shared, tints } from './paint.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8';
 export const PREVIEW = { x: 50, y: 96, w: 924, h: 300 }; // where the picture of the gear hangs, in the menu's pixels
@@ -115,5 +116,23 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
     const half = s.speaks ? 294 : 600; button('key:space', 50, 730, half, 86); text(g, 'Space', 50 + half / 2, 775, 36, '#fff', 'center'); if (s.speaks) { button('key:headset', 356, 730, 294, 86, false, BLUE); fit(g, 'Speak, or big keys', 503, 775, 34, 270, '#fff', 600); } button('key:erase', 662, 730, 312, 86); text(g, 'Erase', 818, 775, 36, '#fff', 'center');
     button('key:done', 50, 846, 600, 140, false, RED); text(g, 'Done', 350, 918, 48, '#fff', 'center'); button('key:cancel', 662, 846, 312, 140); text(g, 'Cancel', 818, 918, 40, '#fff', 'center');
   }
-  return { stats, stat, team: setup, gear, keys, notes: feedback, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
+  /* ---------- saves to watch again ---------- */
+  const ROWS = 7, told = o => [touchOf(o.part), DRILLS.find(d => d.id === o.drill)?.name, LEVELS.find(l => l.key === o.level)?.name].filter(Boolean).join(', ');
+  const saveRow = (g, y, id, title, sub, right, h = 86) => { button(id, 50, y, 724, h, false); fit3(g, '▶  ' + title, 74, y + h * 0.36, 34, 676, '#fff', 600); fit3(g, sub, 74, y + h * 0.76, 26, 676, SOFT, 400); right(786, y); };
+  function fit3(g, s, x, y, size, w, color, weight) { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); }
+  function keeps(g, s) {
+    const all = s.keeps, from = Math.max(0, Math.min(s.from0 ?? 0, Math.floor((all.length - 1) / ROWS) * ROWS)); text(g, 'Your saves', 50, 56, 52); text(g, `${all.length} of ${MOST}`, 974, 58, 30, SOFT, 'right', 400);
+    if (!all.length) ['Nothing kept yet.', 'After a round, press Saves in the results: the best ones are there.', 'Or watch a save during a round (B or Y) and keep it (A or X).'].forEach((t, i) => fit(g, t, 512, 380 + i * 60, i ? 32 : 44, 924, i ? SOFT : '#fff', i ? 400 : 600));
+    all.slice(from, from + ROWS).forEach((o, i) => saveRow(g, 104 + i * 95, 'watch:' + o.id, titleOf(o), `${told(o)}, ${day(o.at / 60000)}`, (x, y) => { const id = 'drop:' + o.id, sure = s.sure === id; button(id, x, y, 188, 86, false, sure ? RED : undefined); text(g, sure ? 'Sure?' : 'Delete', x + 94, y + 45, 32, '#fff', 'center'); }));
+    if (s.say) fit(g, s.say, 512, 780, 28, 924, YEL);
+    if (all.length > 1) { button('reel', 50, 798, 456, 70, false, BLUE); text(g, '▶  Watch all', 278, 835, 34, '#fff', 'center'); }
+    if (all.length > ROWS) { const n = Math.floor((all.length - 1) / ROWS) + 1, p = from / ROWS; button('from:' + Math.max(0, from - ROWS), 530, 798, 120, 70); text(g, '‹', 590, 832, 48, '#fff', 'center'); text(g, `${p + 1} / ${n}`, 752, 835, 34, '#fff', 'center'); button('from:' + Math.min((n - 1) * ROWS, from + ROWS), 854, 798, 120, 70); text(g, '›', 914, 832, 48, '#fff', 'center'); }
+    back(g);
+  }
+  // the best saves of the round that just ended
+  function bests(g, s) {
+    const all = s.result.best; if (!all.length) return fit(g, 'No saves to show from this round.', 512, 520, 36, 924); fit(g, s.say || 'The best of this round. Press one to watch it. Kept ones are under Saves in the menu.', 512, 304, 28, 924, s.say ? YEL : SOFT);
+    all.forEach((f, i) => saveRow(g, 334 + i * 84, 'watch:r' + i, titleOf({ ...f.entry, place: f.entry.aim }), touchOf(f.entry.part), (x, y) => { if (f.kept) return text(g, '✓ Kept', x + 94, y + 40, 32, '#5fd38a', 'center'); button('keep:' + i, x, y, 188, 78, false, BLUE); text(g, 'Keep', x + 94, y + 41, 34, '#fff', 'center'); }, 78));
+  }
+  return { stats, stat, keeps, bests, team: setup, gear, keys, notes: feedback, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
 }

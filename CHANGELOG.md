@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.18.0 (preview), 2026-12-30
+
+- **Keep your best saves** and watch them again whenever you like, also after closing the app.
+  - After a round: press Saves in the results. The six best ones are there, hard, close and far from your body first. Watch or keep each.
+  - During a round: B or Y shows your last save, A or X keeps it.
+  - Saves in the menu lists the ones you kept. Watch one, watch them all in a row, or delete one. There is room for 24.
+- A or X no longer leaves the round while one of your saves is shown: there it keeps the save. B or Y goes on playing.
+
 ## 0.17.0 (preview), 2026-12-30
 
 - **The drills are in five folders:** Basics, One shooter, Rushes, In your zone and Sharpen up. Press a folder to see its drills. Stats has

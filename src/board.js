@@ -51,7 +51,7 @@ export function buildMenu(scene) {
     button('less:speed', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
     button('more:speed', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
     button('page:speeds', 146, 582, 274, 66); fit(g, `average ${s.speed} km/h`, 283, 616, 34, 254, '#fff', 600);
-    button('page:stats', 546, 582, 206, 66); text(g, 'Stats', 649, 616, 36, '#fff', 'center'); button('page:settings', 768, 582, 206, 66); text(g, 'Settings', 871, 616, 36, '#fff', 'center');
+    [['stats', 'Stats'], ['keeps', 'Saves'], ['settings', 'Settings']].forEach(([id, t], i) => { button('page:' + id, 532 + i * 150, 582, 142, 66); fit(g, t, 603 + i * 150, 616, 34, 124, '#fff', 600); });
     button('page:team', 50, 664, 924, 72); const F = s.forms.find(f => f.id === s.form), all = new Set(s.men.map(m => m.style)); // one line says what is set
     fit(g, `Formation and players: ${F ? F.name + ', ' : ''}${all.size > 1 ? 'each his own way' : STYLES.find(x => x.id === [...all][0]).name.toLowerCase()}`, 512, 701, 34, 880, '#fff', 600);
     // slider: press or drag anywhere on the row
@@ -180,9 +180,9 @@ export function buildMenu(scene) {
     const r = s.result, posts = r.log.filter(e => e.post).length, on = r.log.length - posts, pct = on ? Math.round(100 * r.saves / on) : 0; // off the post is not a shot on goal
     if (s.update) { button('update', 594, 44, 380, 90, false, YEL); text(g, `Get ${s.update}`, 784, 90, s.update.length > 8 ? 32 : 40, NAVY, 'center'); }
     text(g, `${pct}% saved`, 50, 95, 84); text(g, `${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, average ${r.speed} km/h, ${r.level}${r.seen == null ? '' : `, puck seen ${Math.round(r.seen * 100)}%`}`, 50, 175, r.seen == null ? 36 : 32, '#dbe8f0', 'left', 400);
-    const page = ['goals', 'where', 'map'].includes(s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); [['main', 'Save %'], ['goals', 'Goals'], ['where', 'Position'], ['map', 'Shot map']].forEach(([id, t], i) => { button('page:' + id, 50 + i * 174, 210, 164, 62, page === id); fit(g, t, 132 + i * 174, 242, 30, 146, '#fff', 600); });
-    if (page !== 'map') { button(every ? 'span:round' : 'span:all', 756, 210, 218, 62, every); fit(g, 'All my rounds', 865, 242, 30, 194, '#fff', 600); }
-    if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
+    const page = ['goals', 'where', 'map', 'bests'].includes(s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); [['main', 'Save %'], ['goals', 'Goals'], ['where', 'Position'], ['map', 'Shot map'], ['bests', 'Saves']].forEach(([id, t], i) => { button('page:' + id, 50 + i * 146, 210, 138, 62, page === id); fit(g, t, 119 + i * 146, 242, 30, 122, '#fff', 600); });
+    if (page !== 'map' && page !== 'bests') { button(every ? 'span:round' : 'span:all', 784, 210, 190, 62, every); fit(g, 'All my rounds', 879, 242, 30, 170, '#fff', 600); }
+    if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
     else goals(g, every ? s.places : r.log.reduce((n, e) => { if (e.place) n[e.place] = (n[e.place] ?? 0) + 1; return n; }, {}), r.gloveLeft);
     button('start', 50, 850, 450, 126, false, RED); text(g, 'Again', 275, 914, 48, '#fff', 'center');
     button('menu', 524, 850, 450, 126); text(g, 'Drills', 749, 914, 48, '#fff', 'center');
