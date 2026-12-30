@@ -2,6 +2,23 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.15.0 (preview), 2026-12-30
+
+- **Players are much faster.** They used to skate at 12 km/h on average, in every league. Now it is 16 in U16 and up to 24 in SM-liiga, with
+  short bursts near 40. Passes are faster too. How long the blade shows the direction before a shot has not changed.
+- **Set the speeds yourself:** Settings > Speeds, or press the speed in the menu. Shots, skating and passes, each with + and −. Choosing a
+  league brings that league's speeds.
+- **Shot speed is now the average, not the most.** Set 80 km/h and the shots of a round average 80: some are harder, some softer. Your own
+  setting was turned into the average it had, so shooters who skate in shoot as hard as before; breakaways, 2 on 0, power play and 3 on 2
+  shoot harder. Tips, rebounds and wraparounds are slower than what you set. The results show the real average.
+- **A goal is shown again until you stop it,** each time from another side: nine cameras, such as behind the net, over the shooter or low on
+  the ice. B or Y: play on. Settings > Goal replay: off, once, or until I stop it.
+- **Watch a save again:** press B or Y after it, until the next shot. It runs the same way as a goal. Settings > Save replay turns it off.
+- **The goalie in the replay has a head:** a face, a helmet with a cage and stripes in your jersey's colors, and a neck. On a computer the
+  whole body is there too.
+- **Feedback:** Settings > Feedback lets you write what is wrong or missing without taking the headset off. If the headset's browser offers
+  its own keyboard in VR, you can use that one, or speak. `npm run feedback` copies the notes to the computer.
+
 ## 0.14.0 (preview), 2026-12-30
 
 - **See each goal again, in slow motion.** A big screen in the rink shows you in the net, with the puck's path in yellow. Settings >

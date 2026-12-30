@@ -1,7 +1,7 @@
 // The menu, results and scoreboard: drawn on canvases that hang in the rink.
 import * as T from 'three';
-import { DRILLS, SHOTS, clampShots, PLACES, OPEN_NET, NET_W, NET_H, MIN_SPEED, MAX_SPEED } from './logic.js';
-import { LEVELS, STYLES } from './play.js';
+import { DRILLS, SHOTS, clampShots, PLACES, OPEN_NET, NET_W, NET_H } from './logic.js';
+import { LEVELS, STYLES, SPEEDS } from './play.js';
 import { buildPages } from './pages.js';
 const FONT = 'system-ui, sans-serif', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447';
 
@@ -37,7 +37,7 @@ export function buildMenu(scene) {
   function draw(state) {
     last = state; buttons = []; const { g } = p;
     g.fillStyle = NAVY; g.fillRect(0, 0, W, H); g.fillStyle = RED; g.fillRect(0, 0, W, 14);
-    const page = { settings, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
+    const page = { settings, speeds, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
     api.covered = !!(state.space || state.result); p.tex.needsUpdate = true;
   }
   function menu(g, s) {
@@ -51,9 +51,9 @@ export function buildMenu(scene) {
     });
     const about = DRILLS.find(d => hover === 'drill:' + d.id) ?? DRILLS.find(d => d.id === s.drill), note = s.notes?.[about.id] ?? about.note; fit(g, note, 512, 468, 32, 924);
     LEVELS.forEach((l, i) => { button('level:' + i, 50 + i * 155.6, 500, 146, 66, s.level === i); fit(g, l.name, 123 + i * 155.6, 534, 30, 130, '#fff', 600); });
-    button('slower', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
-    button('faster', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
-    text(g, `up to ${s.speed} km/h`, 283, 615, 36, '#fff', 'center');
+    button('less:speed', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
+    button('more:speed', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
+    button('page:speeds', 146, 582, 274, 66); fit(g, `average ${s.speed} km/h`, 283, 616, 34, 254, '#fff', 600);
     button('page:stats', 546, 582, 206, 66); text(g, 'Stats', 649, 616, 36, '#fff', 'center'); button('page:settings', 768, 582, 206, 66); text(g, 'Settings', 871, 616, 36, '#fff', 'center');
     button('page:team', 50, 664, 924, 72); const F = s.forms.find(f => f.id === s.form), all = new Set(s.men.map(m => m.style)); // one line says what is set
     fit(g, `Formation and players: ${F ? F.name + ', ' : ''}${all.size > 1 ? 'each his own way' : STYLES.find(x => x.id === [...all][0]).name.toLowerCase()}`, 512, 701, 34, 880, '#fff', 600);
@@ -70,12 +70,23 @@ export function buildMenu(scene) {
   const row = (g, title, y, list, h = 70) => { text(g, title, 50, y + h / 2, 32, '#dbe8f0', 'left', 400); const w = (730 - 14 * (list.length - 1)) / list.length; list.forEach(([id, t, on], i) => { button(id, 244 + i * (w + 14), y, w, h, on); fit(g, t, 244 + i * (w + 14) + w / 2, y + h / 2 + 1, 34, w - 24, '#fff', 600); }); };
   function settings(g, s) {
     text(g, 'Settings', 50, 72, 56);
-    row(g, 'Glove on', 124, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]]);
-    row(g, 'Go down', 212, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 308, 28, '#dbe8f0', 'left', 400);
-    row(g, 'Sounds', 350, [['sounds:real', 'Real hockey', s.sounds !== 'few'], ['sounds:few', 'Only shots and saves', s.sounds === 'few']]);
-    text(g, 'Real hockey adds skates, passes and the posts.', 244, 446, 28, '#dbe8f0', 'left', 400);
-    row(g, 'Goal replay', 488, [['replay:off', 'Off', s.replay === 'off'], ['replay:front', 'Shooters\u2019 side', s.replay === 'front'], ['replay:top', 'From above', s.replay === 'top']]); text(g, 'Each goal once more, slowly. B or Y skips it.', 244, 584, 28, '#dbe8f0', 'left', 400);
-    button('page:gear', 50, 636, 924, 96); text(g, 'Your gear: brands, names and colors', 512, 686, 38, '#fff', 'center'); button('page:cast', 50, 750, 924, 96); text(g, 'Show the game on another screen', 512, 800, 38, '#fff', 'center'); back(g);
+    row(g, 'Glove on', 112, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]]);
+    row(g, 'Go down', 192, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 284, 28, '#dbe8f0', 'left', 400);
+    row(g, 'Sounds', 316, [['sounds:real', 'Real hockey', s.sounds !== 'few'], ['sounds:few', 'Only shots and saves', s.sounds === 'few']]);
+    text(g, 'Real hockey adds skates, passes and the posts.', 244, 408, 28, '#dbe8f0', 'left', 400);
+    row(g, 'Goal replay', 440, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']]);
+    row(g, 'Save replay', 520, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']]); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 612, 28, 730);
+    [['page:speeds', 'Speeds'], ['page:gear', 'Your gear'], ['page:cast', 'Show on another screen'], ['page:notes', 'Feedback']].forEach(([id, t], i) => { const x = 50 + i % 2 * 468, y = 650 + Math.floor(i / 2) * 104; button(id, x, y, 456, 92); fit(g, t, x + 228, y + 48, 38, 420, '#fff', 600); }); back(g);
+  }
+  // How fast everything goes. A league sets all three; + and - change one.
+  function speeds(g, s) {
+    const L = LEVELS[s.level]; text(g, 'Speeds', 50, 72, 56);
+    [['speed', 'Shots', 'The average: some are harder, some softer.'], ['skate', 'Skating', 'The average on a rush. Hands get quicker too.'], ['pass', 'Passes', 'From stick to stick.']].forEach(([id, name, about], i) => {
+      const y = 150 + i * 190, { min, max } = SPEEDS[id], v = s[id]; text(g, name, 50, y + 48, 44); button('less:' + id, 330, y, 110, 96); text(g, '−', 385, y + 48, 64, '#fff', 'center'); button('more:' + id, 864, y, 110, 96); text(g, '+', 919, y + 48, 64, '#fff', 'center');
+      text(g, `${v} km/h`, 652, y + 34, 50, '#fff', 'center'); g.fillStyle = '#17384f'; g.beginPath(); g.roundRect(470, y + 74, 364, 14, 7); g.fill(); g.fillStyle = '#1d5fb8'; g.beginPath(); g.roundRect(470, y + 74, Math.max(14, 364 * (v - min) / (max - min)), 14, 7); g.fill(); text(g, about, 330, y + 126, 28, '#dbe8f0', 'left', 400);
+    });
+    const same = Object.keys(SPEEDS).every(id => s[id] === L[SPEEDS[id].of]); if (same) fit(g, `This is how fast ${L.name} plays. Another league brings its own speeds.`, 512, 790, 30, 924); else { button('league', 50, 744, 924, 92); text(g, `Back to how fast ${L.name} plays`, 512, 792, 38, '#fff', 'center'); }
+    back(g, 'page:' + (s.from ?? 'main'));
   }
   // Only the headset itself can start casting; a web page has no way to. So: the steps.
   function cast(g) {
@@ -120,7 +131,7 @@ export function buildMenu(scene) {
   function results(g, s) {
     const r = s.result, posts = r.log.filter(e => e.post).length, on = r.log.length - posts, pct = on ? Math.round(100 * r.saves / on) : 0; // off the post is not a shot on goal
     if (s.update) { button('update', 594, 44, 380, 90, false, YEL); text(g, `Get ${s.update}`, 784, 90, s.update.length > 8 ? 32 : 40, NAVY, 'center'); }
-    text(g, `${pct}% saved`, 50, 95, 84); text(g, `${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, up to ${r.speed} km/h, ${r.level}`, 50, 175, 36, '#dbe8f0', 'left', 400);
+    text(g, `${pct}% saved`, 50, 95, 84); text(g, `${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, average ${r.speed} km/h, ${r.level}`, 50, 175, 36, '#dbe8f0', 'left', 400);
     const page = s.page === 'map' || s.page === 'all' ? s.page : 'main'; [['main', 'Where goals go in'], ['all', 'All my rounds'], ['map', 'Shot map']].forEach(([id, t], i) => { button('page:' + id, 50 + i * 312, 210, 300, 62, page === id); fit(g, t, 200 + i * 312, 242, 30, 272, '#fff', 600); });
     page === 'map' ? map(g, r) : goals(g, page === 'all' ? s.places : r.log.reduce((n, e) => { if (e.place) n[e.place] = (n[e.place] ?? 0) + 1; return n; }, {}), r.gloveLeft);
     button('start', 50, 850, 450, 126, false, RED); text(g, 'Again', 275, 914, 48, '#fff', 'center');
@@ -140,10 +151,10 @@ export function buildMenu(scene) {
 
 export function buildScoreboard(scene) {
   const p = panel(6, 2.4, 1024, 410); p.mesh.position.set(0, 4.4, -15); scene.add(p.mesh); hangLogo(p.mesh, 2.8, 2.6);
-  let hint = '';
-  return { mesh: p.mesh, hint(s) { hint = s; }, draw(big, small, color = '#fff') { // hint: a line that stays below the score
+  let hint = '', last = ['', ''];
+  return { mesh: p.mesh, hint(s, now = false) { hint = s; if (now) this.draw(...last); }, draw(...what) { // hint: a line that stays below the score; now: do not wait for the next score
+    const [big, small, color = '#fff'] = last = what;
     const { g } = p; g.fillStyle = '#06141f'; g.fillRect(0, 0, 1024, 410); g.fillStyle = RED; g.fillRect(0, 0, 1024, 12);
     text(g, big, 512, 128, 116, '#fff', 'center'); g.font = `600 66px ${FONT}`; text(g, small, 512, hint ? 236 : 262, Math.min(66, 66 * 980 / g.measureText(small).width), color, 'center'); if (hint) { g.font = `600 58px ${FONT}`; text(g, hint, 512, 346, Math.min(58, 58 * 980 / g.measureText(hint).width), YEL, 'center'); } p.tex.needsUpdate = true;
   } };
 }
-export const clampSpeed = v => Math.min(MAX_SPEED, Math.max(MIN_SPEED, v));

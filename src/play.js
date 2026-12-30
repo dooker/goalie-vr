@@ -10,17 +10,25 @@ export const PLAYERS = [
 
 // tell: seconds before release from which the blade shows the true direction.
 // load: how long the shot is prepared. lie: head keeps looking at the wrong corner.
-// kmh: how hard they shoot at most. pass: m/s, hold: shortest time on the stick, once: chance of a one-timer, react: seconds to a
+// kmh: how hard they shoot on average. skate: how fast they skate on a rush, on average. pass: how fast they pass (all km/h). hold: shortest time on the stick, once: chance of a one-timer, react: seconds to a
 // rebound. tier: 0..2 for lists with three entries (team.js). key: the number older versions saved results under.
 // The steps between the leagues are estimates, not measurements.
 export const LEVELS = [
-  { name: 'U16', key: 0, tier: 0, kmh: 60, tell: 0.45, load: 1.35, fake: 0, moves: [0, 1], spread: 0.5, lie: 0, pass: 10, hold: 0.95, once: 0, react: 0.75 },
-  { name: 'U18', key: 3, tier: 0, kmh: 75, tell: 0.36, load: 1.18, fake: 0.2, moves: [0, 1], spread: 0.65, lie: 0.12, pass: 11.5, hold: 0.8, once: 0.2, react: 0.66 },
-  { name: 'U20', key: 4, tier: 1, kmh: 85, tell: 0.32, load: 1.08, fake: 0.3, moves: [0, 2], spread: 0.75, lie: 0.18, pass: 12.3, hold: 0.72, once: 0.35, react: 0.62 },
-  { name: 'Suomi-sarja', key: 1, tier: 1, kmh: 95, tell: 0.28, load: 1, fake: 0.4, moves: [0, 2], spread: 0.8, lie: 0.25, pass: 13, hold: 0.65, once: 0.45, react: 0.58 },
-  { name: 'Mestis', key: 5, tier: 2, kmh: 110, tell: 0.22, load: 0.9, fake: 0.52, moves: [1, 2], spread: 0.9, lie: 0.45, pass: 14.5, hold: 0.58, once: 0.58, react: 0.51 },
-  { name: 'SM-liiga', key: 2, tier: 2, kmh: 125, tell: 0.16, load: 0.8, fake: 0.65, moves: [1, 3], spread: 1, lie: 0.7, pass: 16, hold: 0.52, once: 0.7, react: 0.45 },
+  { name: 'U16', key: 0, tier: 0, kmh: 50, skate: 16, tell: 0.45, load: 1.35, fake: 0, moves: [0, 1], spread: 0.5, lie: 0, pass: 40, hold: 0.95, once: 0, react: 0.75 },
+  { name: 'U18', key: 3, tier: 0, kmh: 65, skate: 18, tell: 0.36, load: 1.18, fake: 0.2, moves: [0, 1], spread: 0.65, lie: 0.12, pass: 45, hold: 0.8, once: 0.2, react: 0.66 },
+  { name: 'U20', key: 4, tier: 1, kmh: 70, skate: 19, tell: 0.32, load: 1.08, fake: 0.3, moves: [0, 2], spread: 0.75, lie: 0.18, pass: 50, hold: 0.72, once: 0.35, react: 0.62 },
+  { name: 'Suomi-sarja', key: 1, tier: 1, kmh: 80, skate: 20, tell: 0.28, load: 1, fake: 0.4, moves: [0, 2], spread: 0.8, lie: 0.25, pass: 55, hold: 0.65, once: 0.45, react: 0.58 },
+  { name: 'Mestis', key: 5, tier: 2, kmh: 95, skate: 22, tell: 0.22, load: 0.9, fake: 0.52, moves: [1, 2], spread: 0.9, lie: 0.45, pass: 60, hold: 0.58, once: 0.58, react: 0.51 },
+  { name: 'SM-liiga', key: 2, tier: 2, kmh: 105, skate: 24, tell: 0.16, load: 0.8, fake: 0.65, moves: [1, 3], spread: 1, lie: 0.7, pass: 70, hold: 0.52, once: 0.7, react: 0.45 },
 ];
+// The three speeds you can set, in km/h; a league brings its own (of: under which name).
+export const SPEEDS = { speed: { of: 'kmh', min: 30, max: 120, step: 5 }, skate: { of: 'skate', min: 8, max: 28, step: 1 }, pass: { of: 'pass', min: 20, max: 100, step: 5 } };
+export const clampSpeed = (id, v, level = 0) => { const { of, min, max, step } = SPEEDS[id]; return Math.min(max, Math.max(min, Math.round((Number(v) || LEVELS[level][of]) / step) * step)); };
+// A play is planned at one pace and played at another: `rate` seconds of the plan go by in each real second. So everything skated gets faster, and
+// what must stay as it is in real time is planned `rate` times longer: how long a shot is loaded, how long the blade shows the
+// direction (tell), and the puck's way through the air. Hands and decisions go half along (`soft`): at twice the speed a deke would be a blur.
+export const PACE = 12, rateOf = skate => skate / PACE, soft = rate => Math.sqrt(rate), easy = rate => Math.max(1, rate / 1.6); // easy: nobody races back to the line.
+// PACE: km/h on a rush at rate 1, measured (a test does it again)
 // What a player does with the puck. shoot: gets it away at once, from where he is, not so well aimed. wait: looks for the
 // perfect shot, with more moves, more passes and the corners. eager: how likely he shoots instead of passing on.
 export const STYLES = [{ id: 'shoot', name: 'Shoots early', eager: 0.75 }, { id: 'mixed', name: 'Mixed', eager: 0.4 }, { id: 'wait', name: 'Waits', eager: 0.12 }];
@@ -36,11 +44,13 @@ export function finer(p, style, rnd) { // mixed keeps the target
   return p;
 }
 
-// load: seconds; pace: share of the drill's top speed.
+// load: seconds; pace: how hard it is, next to the others.
 export const SHOTS_BY = {
   wrist: { load: 0.42, pace: [0.7, 0.95] }, snap: { load: 0.27, pace: [0.65, 0.9] },
   slap: { load: 0.62, pace: [0.85, 1] }, backhand: { load: 0.4, pace: [0.5, 0.7] },
 };
+// How hard one shot is, as a share of the average: over all the types he may pick (list) it comes out at 1.
+export function hardness(type, list, spread, rnd) { const at = (t, k) => { const [lo, hi] = SHOTS_BY[t].pace; return hi - k * (hi - lo) * spread; }; return at(type, rnd()) / (list.reduce((s, t) => s + at(t, 0.5), 0) / list.length); }
 export const MIX = { rush: ['wrist', 'wrist', 'wrist', 'snap', 'snap', 'snap', 'slap', 'slap', 'backhand'], break: ['wrist', 'snap', 'snap', 'backhand', 'backhand'] };
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
@@ -58,13 +68,13 @@ export function makeKeys() {
   return { list, get last() { return list[list.length - 1]; }, add(t, o) { list.push({ ...list[list.length - 1], ...o, t: Math.max(t, list[list.length - 1].t + 0.02) }); } };
 }
 // The blade hops over the puck to its other side.
-function hop(k, t, o, c) { k.add(t - 0.05, { ...o, y: 0 }); k.add(t, { ...o, y: 0.045, c: 0 }); k.add(t + 0.05, { ...o, y: 0, c }); }
+function hop(k, t, o, c, q = 1) { k.add(t - 0.05 * q, { ...o, y: 0 }); k.add(t, { ...o, y: 0.045, c: 0 }); k.add(t + 0.05 * q, { ...o, y: 0, c }); }
 
-export function dribble(k, t0, t1, rnd) {
-  let t = t0 + 0.12, out = true;
-  while (t < t1 - 0.16) {
-    hop(k, t, { a: 0.3 + (out ? 0.15 : -0.17) * (0.7 + rnd() * 0.6), b: 0.94 + rnd() * 0.08, tw: 0.1, w: 0 }, out ? 0.045 : -0.045);
-    t += 0.24 + rnd() * 0.16; out = !out;
+export function dribble(k, t0, t1, rnd, q = 1) { // q: how much slower than planned
+  let t = t0 + 0.12 * q, out = true;
+  while (t < t1 - 0.16 * q) {
+    hop(k, t, { a: 0.3 + (out ? 0.15 : -0.17) * (0.7 + rnd() * 0.6), b: 0.94 + rnd() * 0.08, tw: 0.1, w: 0 }, out ? 0.045 : -0.045, q);
+    t += (0.24 + rnd() * 0.16) * q; out = !out;
   }
   k.add(t1, { a: 0.3, b: 0.98, y: 0, c: 0.045 });
 }
@@ -93,7 +103,7 @@ const MOVES = {
   } },
 };
 
-export function shotKeys(k, type, tR, load, tell, target, lookAt) {
+export function shotKeys(k, type, tR, load, tell, target, lookAt, rate = 1) {
   const at = u => tR - load * u, aim = { ax: target.x, ay: target.y, w: 1, c: 0.045, lx: lookAt };
   const rise = 0.12 + 0.55 * target.y, tl = Math.min(tell, load * 0.92);
   // by `tl` before release the blade is set; what comes before keeps the old aim
@@ -115,11 +125,12 @@ export function shotKeys(k, type, tR, load, tell, target, lookAt) {
   steps.forEach((p, i) => k.add(p.t, { ...p.o, ...back, ...(p.t >= set - 0.021 || i === steps.length - 1 ? aim : pre) }));
   // follow-through towards the target, then back to skating
   const sg = type === 'backhand' ? -1 : 1, big = type === 'slap' ? 1.25 : 1, out = 0.36 * Math.min(1, rise * big); // the higher it ends, the further the arms reach out
-  k.add(tR + 0.12, { a: (sg > 0 ? 0.26 : -0.12), b: (sg > 0 ? 1.3 : 1.15) + out * 0.8, y: rise * big, tw: -0.3 * sg, cr: 0.45 });
-  k.add(tR + 0.32, { a: sg > 0 ? 0.12 : 0.05, b: (sg > 0 ? 1.32 : 1.15) + out, y: rise * big * 1.15, tw: -0.3 * sg });
-  k.add(tR + 0.58, { a: 0.26, b: 1.06 + out * 0.3, y: rise * big * 0.22, tw: -0.12 * sg }); // blade down first, then back
-  k.add(tR + 0.85, { ...CARRY, w: 0.2, bh: back.bh, lx: target.x });
-  k.add(tR + 1.4, { ...CARRY });
+  const q = Math.min(rate, 2.2), z = Math.min(rate, 1.6); // the follow-through takes as long as it does, but he lets go of the aim before he turns away
+  k.add(tR + 0.12 * q, { a: (sg > 0 ? 0.26 : -0.12), b: (sg > 0 ? 1.3 : 1.15) + out * 0.8, y: rise * big, tw: -0.3 * sg, cr: 0.45 });
+  k.add(tR + 0.32 * q, { a: sg > 0 ? 0.12 : 0.05, b: (sg > 0 ? 1.32 : 1.15) + out, y: rise * big * 1.15, tw: -0.3 * sg });
+  k.add(tR + 0.58 * z, { a: 0.26, b: 1.06 + out * 0.3, y: rise * big * 0.22, tw: -0.12 * sg }); // blade down first, then back
+  k.add(tR + 0.85 * z, { ...CARRY, w: 0.2, bh: back.bh, lx: target.x });
+  k.add(tR + 1.4 * z, { ...CARRY });
 }
 
 export function readKeys(list, t) {
@@ -145,15 +156,14 @@ export function readPath(play, t) {
   const p = f => (2 * u3 - 3 * u2 + 1) * A[f] + (u3 - 2 * u2 + u) * h * A['v' + f] + (3 * u2 - 2 * u3) * B[f] + (u3 - u2) * h * B['v' + f];
   let x = p('x'); const z = p('z');
   const stay = 1 - smooth((t - play.tR) / 1.6);
-  for (const j of play.jinks) x += j.dx * smooth((t - j.t) / 0.5) * stay;
+  for (const j of play.jinks) x += j.dx * smooth((t - j.t) / (0.5 * (play.rate > 1 ? soft(play.rate) : 1))) * stay;
   return { x, z };
 }
 
 const FPS = 30;
 export function skate(play, until = play.end) { // heading, lean and stride for every 1/30 s
   const n = Math.ceil(until * FPS) + 1, T = { yaw: [], lean: [], pitch: [], stride: [], phase: [] };
-  let { yaw = null, lean = 0, pitch = 0, stride = 0, phase = 0 } = play.start ?? {}; const quick = play.quick ?? 6; // rad/s
- 
+  let { yaw = null, lean = 0, pitch = 0, stride = 0, phase = 0 } = play.start ?? {}; const quick = play.quick ?? 6, rate = play.rate ?? 1; // rad/s
   const h = 1 / FPS, at = i => readPath(play, i * h); let a = at(-1), p = a, b = at(0);
   for (let i = 0; i < n; i++) {
     const t = i * h; a = p; p = b; b = at(i + 1); const vx = (b.x - a.x) / (2 * h), vz = (b.z - a.z) / (2 * h), sp = Math.hypot(vx, vz);
@@ -165,10 +175,10 @@ export function skate(play, until = play.end) { // heading, lean and stride for 
     let turn = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
     yaw += clamp(turn * 0.25, -quick * h, quick * h);
     const ax = (b.x - 2 * p.x + a.x) / (h * h), az = (b.z - 2 * p.z + a.z) / (h * h);
-    lean += (clamp((ax * -Math.cos(yaw) + az * Math.sin(yaw)) / 9.8, -0.4, 0.4) - lean) * 0.2; // to the player's right
-    pitch += (clamp((ax * Math.sin(yaw) + az * Math.cos(yaw)) / 9.8, -0.25, 0.3) - pitch) * 0.2;
+    lean += (clamp((ax * -Math.cos(yaw) + az * Math.sin(yaw)) * rate * rate / 9.8, -0.4, 0.4) - lean) * 0.2; // to the player's right
+    pitch += (clamp((ax * Math.sin(yaw) + az * Math.cos(yaw)) * rate * rate / 9.8, -0.25, 0.3) - pitch) * 0.2;
     const effort = t < play.tR ? smooth(t / 0.3) * lerp(0.18, 1, smooth((play.busy - t) / 0.4)) : smooth((t - play.tR - 1) / 0.6) * smooth((left - 0.8) / 0.8);
-    stride += (effort - stride) * 0.2; phase += h * (0.75 + 0.12 * Math.min(sp, 6)) * (stride > 0.05 ? 1 : 0);
+    stride += (effort - stride) * 0.2; phase += h / rate * (0.75 + 0.12 * Math.min(sp * rate, 9)) * (stride > 0.05 ? 1 : 0);
     T.yaw.push(yaw); T.lean.push(lean); T.pitch.push(pitch); T.stride.push(stride); T.phase.push(phase);
   }
   return T;
@@ -180,7 +190,7 @@ function readSkate(T, t) {
 }
 
 // From home H to the shooting spot R, past the net and round the boards back home.
-export function rushPath(H, R, vR, tR, rnd, sway = 2.6) {
+export function rushPath(H, R, vR, tR, rnd, sway = 2.6, w = 1) { // w: how much longer the way back takes (easy)
   const mid = { x: lerp(H.x, R.x, 0.55) + (rnd() - 0.5) * sway, z: lerp(H.z, R.z, 0.55) }, tm = tR * (0.48 + rnd() * 0.12);
   const pace = 2 + rnd() * 3, dx = R.x - H.x, dz = R.z - H.z, len = Math.hypot(dx, dz);
   const side = Math.sign(H.x) || (rnd() < 0.5 ? -1 : 1), near = Math.min(R.z + vR * 0.6, -2.45);
@@ -188,19 +198,20 @@ export function rushPath(H, R, vR, tR, rnd, sway = 2.6) {
     { t: 0, x: H.x, z: H.z, vx: 0, vz: 0 },
     { t: tm, x: mid.x, z: mid.z, vx: dx / len * pace, vz: dz / len * pace },
     { t: tR, x: R.x, z: R.z, vx: (rnd() - 0.5) * 0.9, vz: vR },
-    { t: tR + 0.95, x: R.x + side * 0.7, z: near, vx: side * 2.2, vz: 0 },
-    { t: tR + 2.9, x: side * 6.4, z: Math.min(R.z, -4.2), vx: side * 1.8, vz: -2.4 },
-    { t: tR + 4.9, x: side * 9, z: -11.5, vx: 0, vz: -3.4 },
-    { t: tR + 6.9, x: H.x + side * 0.9, z: H.z - 1.7, vx: -side * 1.4, vz: 0.5 },
-    { t: tR + 8.1, x: H.x, z: H.z, vx: 0, vz: 0 },
+    { t: tR + 0.95 * w, x: R.x + side * 0.7, z: near, vx: side * 2.2 / w, vz: 0 },
+    { t: tR + 2.9 * w, x: side * 6.4, z: Math.min(R.z, -4.2), vx: side * 1.8 / w, vz: -2.4 / w },
+    { t: tR + 4.9 * w, x: side * 9, z: -11.5, vx: 0, vz: -3.4 / w },
+    { t: tR + 6.9 * w, x: H.x + side * 0.9, z: H.z - 1.7, vx: -side * 1.4 / w, vz: 0.5 / w },
+    { t: tR + 8.1 * w, x: H.x, z: H.z, vx: 0, vz: 0 },
   ];
 }
 
 /* ---------- the plan ---------- */
-export function makePlay({ player, drill, level, kmh, gloveLeft, style = 'mixed', iron = 0, rnd = Math.random }) {
+// kmh: the average of all shots. rate: how much faster than planned it is played (rateOf). tell and tR are in the plan's seconds.
+export function makePlay({ player, drill, level, kmh, gloveLeft, style = 'mixed', iron = 0, rate = 1, rnd = Math.random }) {
   const pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))], P = PLAYERS[player], lv = styled(LEVELS[level], style);
   const kind = drill.kind || 'rush', zone = pick(drill.zones), good = finer(pickTarget(zone, gloveLeft, rnd), style, rnd), target = iron && rnd() < iron ? atPost(good, rnd) : good; // iron: how often it hits the post
-  const type = pick(MIX[kind]), S = SHOTS_BY[type], load = S.load * lv.load;
+  const type = pick(MIX[kind]), q = soft(rate), load = SHOTS_BY[type].load * lv.load * rate, tell = lv.tell * rate;
   const wrong = { x: target.x > 0.1 ? -0.6 : target.x < -0.1 ? 0.6 : pick([-0.6, 0.6]), y: rnd() < 0.5 ? 0.9 : 0.1 };
 
   // which moves come before the shot
@@ -211,26 +222,26 @@ export function makePlay({ player, drill, level, kmh, gloveLeft, style = 'mixed'
     const pool = rnd() < lv.fake ? ['fakeshot', 'lookoff'] : ['dangle', 'toedrag'];
     const left = pool.filter(m => m !== moves[moves.length - 1]); moves.push(pick(left));
   }
-  const busyFor = load + moves.reduce((s, m) => s + MOVES[m].dur, 0) + 0.1;
-  const tR = Math.max(2.1 + rnd() * 1.7, busyFor + 1.1 + rnd() * 0.5), busy = tR - busyFor;
+  const busyFor = load + moves.reduce((s, m) => s + MOVES[m].dur * q, 0) + 0.1;
+  // the last one: ten metres in less than 1.25 real seconds is more than anybody can skate
+  const tR = Math.max(2.1 + rnd() * 1.7, busyFor + 1.1 + rnd() * 0.5, 1.25 * rate), busy = tR - busyFor;
 
   // sideways cuts that go with the moves; the shooting spot already includes them
   const jinks = []; let t = busy, sum = 0; const side0 = -P.s; // forehand side in world x, facing the net
-  for (const m of moves) { const dx = MOVES[m].jink * side0 * (0.7 + rnd() * 0.5); jinks.push({ t: t + 0.12, dx }); sum += dx; t += MOVES[m].dur; }
+  for (const m of moves) { const dx = MOVES[m].jink * side0 * (0.7 + rnd() * 0.5); jinks.push({ t: t + 0.12 * q, dx }); sum += dx; t += MOVES[m].dur * q; }
 
   const far = kind === 'break' ? { x: (rnd() - 0.5) * 1.3, z: -3.75 + rnd() * 0.4 } : { x: (rnd() - 0.5) * 4.6, z: (type === 'slap' ? -7.2 : -6.8) + rnd() * 1.7 };
   const R = { x: far.x - sum, z: far.z }, H = P.home, vR = kind === 'break' ? 1.3 + rnd() * 0.5 : 1.5 + rnd() * 1.5;
-  const path = rushPath(H, R, vR, tR, rnd);
+  const w = easy(rate), path = rushPath(H, R, vR, tR, rnd, 2.6, w);
 
-  const k = makeKeys(); dribble(k, 0.3, busy, rnd); t = busy;
-  for (const m of moves) { MOVES[m].run(k, t, wrong); t += MOVES[m].dur; }
+  const k = makeKeys(); dribble(k, 0.3, busy, rnd, q); t = busy;
+  for (const m of moves) { const t0 = t, slow = { add: (u, o) => k.add(t0 + (u - t0) * q, o) }; MOVES[m].run(slow, t0, wrong); t += MOVES[m].dur * q; }
   const lies = rnd() < lv.lie;
-  shotKeys(k, type, tR, load, lv.tell, target, lies ? wrong.x : target.x);
+  shotKeys(k, type, tR, load, tell, target, lies ? wrong.x : target.x, rate);
 
-  const play = { player, s: P.s, kind, type, moves, zone, target, wrong, tR, busy, tell: Math.min(lv.tell, load * 0.92), path, jinks, keys: k.list, end: tR + 8.1 };
+  const play = { player, s: P.s, kind, type, moves, zone, target, wrong, tR, busy, rate, tell: Math.min(tell, load * 0.92), path, jinks, keys: k.list, end: tR + 8.1 * w };
   play.skate = skate(play);
-  const [lo, hi] = S.pace, top = kind === 'break' ? 0.8 : 1;
-  const speed = Math.max(25, kmh * top * (hi - rnd() * (hi - lo) * lv.spread)), from = samplePlay(play, tR).puck;
+  const speed = Math.max(25, kmh * hardness(type, MIX[kind], lv.spread, rnd)), from = samplePlay(play, tR).puck;
   play.shot = { player, zone, type, kmh: speed, from, target, ...launch(from, target, speed) };
   return play;
 }

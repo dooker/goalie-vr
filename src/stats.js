@@ -1,11 +1,12 @@
 // Every round you play, kept in the headset's browser. Pure: main.js saves it, pages.js shows it.
-// A round: [minutes since 1970, drill, level key, km/h, shots on goal, saves, off the post, { place: goals }, 1 if left early].
+// A round: [minutes since 1970, drill, level key, km/h that was set (the hardest shot; from 0.15 on the average), shots on goal, saves, off the post, { place: goals }, 1 if left early,
+// the real average in km/h (from 0.15 on)].
 // As in real statistics a shot off the post is not a shot on goal. A round left early counts for the percentage, not as a best round.
 export const KEEP = 4000; // rounds; about 300 kB
 
 export function roundOf({ drill, level, kmh, log, left = false, now = Date.now() }) {
   const on = log.filter(e => !e.post), places = {}; for (const e of on) if (e.place) places[e.place] = (places[e.place] ?? 0) + 1;
-  return [Math.round(now / 60000), drill, level, kmh, on.length, on.filter(e => e.saved).length, log.length - on.length, places, left ? 1 : 0];
+  return [Math.round(now / 60000), drill, level, kmh, on.length, on.filter(e => e.saved).length, log.length - on.length, places, left ? 1 : 0, Math.round(log.reduce((s, e) => s + (e.kmh ?? kmh), 0) / (log.length || 1))];
 }
 // Rounds read back from the browser: whatever is not a round is left out.
 export const clean = list => (Array.isArray(list) ? list.filter(r => Array.isArray(r) && typeof r[1] === 'string' && [r[0], r[2], r[4], r[5]].every(Number.isFinite) && r[5] <= r[4]).slice(-KEEP) : []);

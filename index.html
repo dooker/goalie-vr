@@ -21,7 +21,8 @@ button{font:600 18px/1 system-ui,sans-serif;min-height:52px;padding:0 24px;borde
 button.main{background:#d8212f;border-color:#d8212f}
 button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
 #version{align-self:flex-start;min-height:0;padding:4px 0;border:0;background:none;font:14px/1.4 system-ui,sans-serif;color:#dbe8f0;text-align:left}
-#stop{position:absolute;right:16px;bottom:16px}
+#play{position:absolute;right:16px;bottom:16px;display:flex;gap:12px}
+#say{position:fixed;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 [hidden]{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -34,7 +35,8 @@ button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
   <p id="msg" aria-live="polite">Loading the rink…</p>
   <button id="version"></button>
 </div>
-<button id="stop" hidden>Stop round</button>
+<div id="play"><button id="again" hidden>Watch it again</button><button id="stop" hidden>Stop round</button></div>
+<textarea id="say" aria-hidden="true" tabindex="-1"></textarea>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -85,6 +85,18 @@ press it, then "Enter VR".
 lists what is on this computer, on GitHub, on the web and in the headset. The number lives in `package.json`;
 raise it, and add an entry to `CHANGELOG.md`, for every version you share.
 
+## Feedback from the headset
+
+Write it in the game: Settings > Feedback. It stays in the headset until you copy it: connect the headset (cable, or `npm run quest:wifi`),
+open the game and run
+
+```bash
+npm run feedback
+```
+
+It prints every open note with the version, the settings and the last round, and keeps them in `.git/feedback.json` (never committed).
+`npm run feedback done <id>` closes one.
+
 ## What changed in each version
 
 - [Releases](https://github.com/dooker/goalie-vr/releases): one page for each version, with a link to every code change
@@ -134,8 +146,10 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - The controllers shake when you make a save. A catch is a long slap and then a second one, the blocker one long hit, the stick a
   crack that shivers. Pads and body are duller, in both hands.
 - The scoreboard says by how much you closed the catcher too early or too late.
-- After a goal you see it again in slow motion, from the shooters' side or from above (Settings > Goal replay, also to turn it off).
-  B or Y skips it. On screen: the Skip button or Enter.
+- After a goal you see it again in slow motion, over and over, each time from another side. B or Y: play on. After a save, B or Y shows
+  the save the same way, until the next shot. Settings > Goal replay (off, once, until I stop it) and Save replay. On screen: the buttons, or Enter.
+- Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
+- Settings > Feedback: write down what is wrong or missing, without taking the headset off.
 - A or X: leave the round
 - In Tips and rebounds, Behind the net and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.
@@ -205,8 +219,9 @@ No real brands are included. What you type stays in the headset.
 - `src/stats.js`: what is kept of each round, and the sums
 - `src/paint.js`: colours, areas, ready sets and brands of your gear; `src/makes.js`: the shapes and pictures of each brand
 - `src/ice.js`, `src/horn.js`, `src/flourish.js`: the sounds, made in code
+- `src/notes.js`: the feedback you write in the game
 - `src/feel.js`: what each save feels like in the controllers
-- `src/tape.js`: records the last seconds and sets the pace of the replay; `src/replay.js`: its screen and cameras (`VIEWS`)
+- `src/tape.js`: records the last seconds and sets the pace of the replay; `src/replay.js`: its screen and cameras (`VIEWS`); `src/head.js`: the goalie's head in it
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
 - `src/world.js`: the rink

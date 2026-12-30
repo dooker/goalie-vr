@@ -4,17 +4,18 @@ import { flourish, isNice } from './flourish.js';
 import { ICE, hitSound } from './ice.js';
 import { feel, handOf } from './feel.js';
 import * as L from './logic.js';
-import { LEVELS, STYLES, nextStyle, samplePlay, idlePose } from './play.js';
+import { LEVELS, STYLES, SPEEDS, clampSpeed, rateOf, nextStyle, samplePlay, idlePose } from './play.js';
 import { castOf, formsOf, formOf, planScene, planRebound, setOwn, cleanOwn, placeFor, OWN_MAX } from './team.js';
 import * as S from './stats.js';
 import { dress as outfit, cleanGear, partsOf, shared, makeOf, AREAS, MAKES, FIXED, NAME_MAX } from './paint.js';
 import { buildPreview } from './preview.js';
-import { buildReplay, VIEWS } from './replay.js';
-import { buildTape, clip, SLOTS as AT } from './tape.js';
+import { buildReplay, hidden, VIEWS } from './replay.js';
+import { buildTape, buildDeck, clip, SHOW, SLOTS as AT } from './tape.js';
+import { NOTES, NOTE_MAX, noteOf, addNote, cleanNotes } from './notes.js';
 import { buildWorld, buildPuck } from './world.js';
 import { buildGear, POCKET, CUFF, BOARD } from './gear.js';
 import { SQUAD, loadPlayers, movePlayer } from './player.js';
-import { buildMenu, buildScoreboard, clampSpeed } from './board.js';
+import { buildMenu, buildScoreboard } from './board.js';
 import * as V from './version.js';
 import { goalieBody, posture, nearest } from './body.js';
 import { areaSize, tooSmall, outline } from './area.js';
@@ -34,15 +35,16 @@ function setCast(drill) {
   team = C.men.map(man => { const body = bodies[man.defend ? own++ : them++]; return { man, body, play: null, t: 0 }; }); dress();
 }
 const dress = () => team.forEach(m => m.body.show(game.mode === 'play' || !m.man.front)); // the one in front would stand in the menu
-const puck = buildPuck(scene), gear = buildGear(scene), menu = buildMenu(scene), score = buildScoreboard(scene), replay = buildReplay(scene), tape = buildTape();
+const puck = buildPuck(scene), gear = buildGear(scene), menu = buildMenu(scene), score = buildScoreboard(scene), replay = buildReplay(scene), tape = buildTape(), camera2 = buildDeck(Object.keys(VIEWS));
 
 /* ---------- settings ---------- */
 const KEY = 'goalie-trainer-v1'; // the app's first name; a new key would lose everyone's results
-const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms: {}, style: 'mixed', styles: {}, goals: {}, own: {}, gear: null, sounds: 'real', gloveLeft: true, tapDown: false, replay: 'front', best: {} };
+const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms: {}, style: 'mixed', styles: {}, goals: {}, own: {}, gear: null, sounds: 'real', gloveLeft: true, tapDown: false, replay: 'loop', review: 'on', best: {} }; // replay: off, once or loop; review: a button shows the last save again
 try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 if (!L.DRILLS.some(d => d.id === set.drill)) set.drill = 'warmup';
-set.shots = L.clampShots(set.shots); set.speed = clampSpeed(Number(set.speed) || 60); set.best = set.best || {}; set.forms ||= {}; set.styles ||= {}; set.goals ||= {}; set.own = cleanOwn(set.own, L.DRILLS); setOwn(set.own); set.gear = cleanGear(set.gear); gear.wear(set.gear); if (!STYLES.some(s => s.id === set.style)) set.style = 'mixed'; if (set.replay !== 'off' && !VIEWS[set.replay]) set.replay = 'front';
+set.shots = L.clampShots(set.shots); set.best = set.best || {}; set.forms ||= {}; set.styles ||= {}; set.goals ||= {}; set.own = cleanOwn(set.own, L.DRILLS); setOwn(set.own); set.gear = cleanGear(set.gear); gear.wear(set.gear); replay.head.wear(set.gear); if (!STYLES.some(s => s.id === set.style)) set.style = 'mixed'; if (!['off', 'once'].includes(set.replay)) set.replay = 'loop'; if (set.review !== 'off') set.review = 'on';
 if (!set.leagues) { set.level = Math.max(0, LEVELS.findIndex(l => l.key === set.level)); set.leagues = true; } if (!LEVELS[set.level]) set.level = 0; // versions before 0.10 had three levels
+if (!set.average) { set.speed = 0.85 * (Number(set.speed) || 60); set.average = true; } for (const id in SPEEDS) set[id] = clampSpeed(id, set[id], set.level); // before 0.15 speed was the most, not the average: this shoots as hard as it did
 for (const c of ['stand', 'power', 'screen', 'tips']) if (set.styles[c + ':']) { set.styles[c + ':usual'] ??= set.styles[c + ':']; delete set.styles[c + ':']; } // before 0.11 these had no formation to name
 // every round played: a key of its own, so that the slider does not write it all again. Before 0.11 only set.best and set.goals were kept.
 const BOOK = 'goalie-trainer-rounds'; let rounds = []; try { rounds = S.clean(JSON.parse(localStorage.getItem(BOOK))); } catch {}
@@ -52,6 +54,8 @@ function keepRound(left) { // left: the player left before the last shot
   if (!game.log.length) return; rounds = [...rounds, S.roundOf({ drill: set.drill, level: LEVELS[set.level].key, kmh: set.speed, log: game.log, left })].slice(-S.KEEP); sums.clear(); try { localStorage.setItem(BOOK, JSON.stringify(rounds)); } catch {}
 }
 function allPlaces() { const n = { ...set.goals }, o = tally(null).places; for (const k in o) n[k] = (n[k] ?? 0) + o[k]; return n; }
+let notes = []; const readNotes = () => { try { notes = cleanNotes(JSON.parse(localStorage.getItem(NOTES))); } catch {} }, went = []; readNotes(); // went: what went wrong in the background
+for (const k of ['error', 'warn']) { const was = console[k]; console[k] = (...a) => { went.push(a.map(String).join(' ').slice(0, 200)); went.splice(0, went.length - 8); was.apply(console, a); }; } addEventListener('error', e => { went.push(String(e.message).slice(0, 200)); });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch {} };
 
 /* ---------- sound (made in code, no files) ---------- */
@@ -127,10 +131,10 @@ function readPointer(e) {
 }
 renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; const id = readPointer(e); if (mouse.slides) setShots(menu.slide(mouse.uv)); pull(mouse, mouse.uv); menu.hover(mouse.slides ? 'shots' : id); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { mouse.slides = mouse.held = false; drop(mouse); });
-renderer.domElement.addEventListener('pointerdown', e => { if (renderer.xr.isPresenting) return; wakeSound(); const id = readPointer(e); if (game.phase === 'replay' && ray.intersectObject(replay.skip).length) return skipReplay(); mouse.touch = e.pointerType !== 'mouse'; mouse.held = !mouse.touch; if (id === 'shots') { mouse.slides = true; setShots(menu.slide(mouse.uv)); } else take(mouse, id, mouse.uv); });
+renderer.domElement.addEventListener('pointerdown', e => { if (renderer.xr.isPresenting) return; wakeSound(); const id = readPointer(e); if (game.phase === 'replay' && ray.intersectObject(replay.skip).length) return watch(); mouse.touch = e.pointerType !== 'mouse'; mouse.held = !mouse.touch; if (id === 'shots') { mouse.slides = true; setShots(menu.slide(mouse.uv)); } else take(mouse, id, mouse.uv); });
 addEventListener('keydown', e => {
-  if (game.mode === 'menu' && app.page === 'keys' && !e.metaKey && !e.ctrlKey) { const k = { Enter: 'done', Escape: 'cancel', Backspace: 'erase', ' ': 'space' }[e.key] ?? (/^[\wåäöÅÄÖ!.-]$/.test(e.key) ? e.key.toUpperCase() : ''); if (k) { e.preventDefault(); press('key:' + k); } return; }
-  if (e.key === 'Enter' && game.phase === 'replay') { e.preventDefault(); return skipReplay(); }
+  if (game.mode === 'menu' && app.page === 'keys' && document.activeElement !== say && !e.metaKey && !e.ctrlKey) { const k = { Enter: 'done', Escape: 'cancel', Backspace: 'erase', ' ': 'space' }[e.key] ?? (/^[\wåäöÅÄÖ!?,.-]$/.test(e.key) ? app.typing.max > 40 ? e.key : e.key.toUpperCase() : ''); if (k) { e.preventDefault(); key(k, true); save(); redraw(); } return; }
+  if (e.key === 'Enter' && game.mode === 'play' && (game.phase === 'replay' || canWatch())) { e.preventDefault(); return watch(); }
   if (e.key === 'Escape' && game.mode === 'play') leave(); if (e.code === 'Space' && game.mode === 'play') { down.key = true; e.preventDefault(); } });
 addEventListener('keyup', e => { if (e.code === 'Space') down.key = false; }); addEventListener('blur', () => { down.key = false; });
 
@@ -143,17 +147,27 @@ const app = { seen: null, about: 'all', tab: 'progress', part: 'all', area: 0, s
 // how each attacker of the chosen drill and formation plays: his own way, or like all the others
 const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id = formId()) => set.drill + ':' + (id ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
-const redraw = () => menu.draw({ ...set, ...app, tally, notes: { weak: weakNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
+const redraw = () => menu.draw({ ...set, ...app, tally, notes: { weak: weakNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
-  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play'; replay.close(); if (m !== 'play') game.phase = '';
+  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play'; replay.close(); if (m !== 'play') { game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
   rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
-function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; Object.assign(app, { page: 'main', say: '', held: null, sure: false }); setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
+function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; say.blur(); Object.assign(app, { page: 'main', say: '', held: null, sure: false }); setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
 // The keyboard page. done: what to do with the text.
 function type(title, was, max, done) { app.typing = { title, text: was, max, done, from: app.page }; app.page = 'keys'; }
-function key(k) {
-  const T = app.typing; if (!T) return; if (k === 'done' || k === 'cancel') { app.page = T.from; app.typing = null; if (k === 'done') T.done(T.text.trim()); }
-  else if (k === 'erase') T.text = T.text.slice(0, -1); else if (T.text.length < T.max) T.text += k === 'space' ? ' ' : k;
+// The headset's own keyboard writes into a field of the page nobody sees; it also takes dictation. Not every browser has one in VR: then there is ours.
+const say = $('say'); say.addEventListener('input', () => { if (!app.typing) return; app.typing.text = say.value.replace(/\s+/g, ' ').slice(0, app.typing.max); redraw(); });
+function ownKeyboard() { say.value = app.typing.text; say.blur(); say.focus(); }
+// Something is wrong or missing: what you write, and what was going on.
+function keepNote(text) {
+  if (!text) return; readNotes(); const { drill, level, speed, skate, pass, shots, style, replay, review, sounds, gloveLeft, tapDown } = set, r = rounds.at(-1);
+  notes = addNote(notes, noteOf(text, { version: app.version, vr: renderer.xr.isPresenting, set: { drill, level: LEVELS[level].name, form: formId(), speed, skate, pass, shots, style, replay, review, sounds, gloveLeft, tapDown }, lastRound: r ? { drill: r[1], shots: r[4], saves: r[5] } : null, went: [...went], trace: trace.slice(-5) }));
+  try { localStorage.setItem(NOTES, JSON.stringify(notes)); app.say = 'Saved.'; } catch { app.say = 'It could not be saved: the browser is full.'; }
+}
+function key(k, own = false) { // own: from a real keyboard, as it is
+  const T = app.typing; if (!T) return; if (k === 'done' || k === 'cancel') { app.page = T.from; app.typing = null; say.blur(); if (k === 'done') T.done(T.text.trim()); }
+  else if (k === 'headset') return ownKeyboard();
+  else if (k === 'erase') T.text = T.text.slice(0, -1); else if (T.text.length < T.max) T.text += k === 'space' ? ' ' : !own && T.max > 40 && !/(^|[.!?] ?)$/.test(T.text) ? k.toLowerCase() : k; // a longer text is not all in capitals
 }
 function leave() { if (game.shots >= game.total) return endRound(); keepRound(true); toMenu(); } // after the last shot the round is complete, also during its replay
 function press(id) {
@@ -162,7 +176,8 @@ function press(id) {
   if (id === 'start') return startRound();
   if (id === 'update') return V.update();
   const sure = app.sure; app.sure = false; app.say = '';
-  if (id.startsWith('page:')) { app.page = id.slice(5); app.dirty = true; }
+  if (id.startsWith('page:')) { const to = id.slice(5); if (to === 'speeds') app.from = app.page === 'settings' ? 'settings' : 'main'; if (to === 'notes') readNotes(); app.page = to; app.dirty = true; }
+  if (id === 'note:new') type('What is wrong or missing?', '', NOTE_MAX, keepNote);
   if (id.startsWith('seen:')) app.seen = id === 'seen:all' ? null : +id.slice(5);
   if (id.startsWith('stat:')) { app.about = id.slice(5); app.page = 'stat'; }
   if (id.startsWith('tab:')) app.tab = id.slice(4);
@@ -178,32 +193,32 @@ function press(id) {
   if (id === 'name:none') for (const o of worn) o.name = ''; if (id === 'name:brand') for (const o of worn) o.name = makeOf(o.make).name;
   if (id === 'name:own') { const was = shared(set.gear, app.part, o => o.name) ?? ''; type('Name on your gear', MAKES.some(m => m.name === was) ? '' : was, NAME_MAX, t => { for (const o of worn) o.name = t; }); }
   if (id.startsWith('paint:')) { const c = id.slice(6); for (const o of worn) if (c !== 'auto') o.paint[app.area] = +c; else if (app.area >= FIXED) o.paint[app.area] = null; }
-  if (/^(set|paint|make|name|key):/.test(id) && app.page === 'gear') { gear.wear(set.gear); app.dirty = true; }
+  if (/^(set|paint|make|name|key):/.test(id) && app.page === 'gear') { gear.wear(set.gear); replay.head.wear(set.gear); app.dirty = true; }
   if (id.startsWith('drill:')) { set.drill = id.slice(6); setCast(drill()); }
-  if (id === 'slower') set.speed = clampSpeed(set.speed - 10);
-  if (id === 'faster') set.speed = clampSpeed(set.speed + 10);
-  if (id.startsWith('level:')) { set.level = +id.slice(6); set.speed = LEVELS[set.level].kmh; } // each league shoots as hard as it does; + and - change that
+  if (/^(less|more):/.test(id)) { const k = id.slice(5); set[k] = clampSpeed(k, set[k] + (id[0] === 'l' ? -1 : 1) * SPEEDS[k].step); }
+  if (id.startsWith('level:')) set.level = +id.slice(6); if (id.startsWith('level:') || id === 'league') for (const k in SPEEDS) set[k] = LEVELS[set.level][SPEEDS[k].of]; // each league shoots, skates and passes as fast as it does; + and - change that
   if (id.startsWith('form:')) { set.forms[set.drill] = id.slice(5); setCast(drill()); }
   if (id.startsWith('all:')) { set.style = id.slice(4); delete set.styles[styleKey()]; }
   if (id.startsWith('man:')) { const i = id.slice(4); set.styles[styleKey()] = { ...set.styles[styleKey()], [i]: nextStyle(styleOf(i)) }; }
   if (id.startsWith('sounds:')) set.sounds = id.slice(7);
   if (id.startsWith('hand:')) set.gloveLeft = id === 'hand:left';
-  if (id.startsWith('replay:')) set.replay = id.slice(7);
+  if (id.startsWith('replay:')) set.replay = id.slice(7); if (id.startsWith('review:')) set.review = id.slice(7);
   if (id === 'hold' || id === 'tap') set.tapDown = id === 'tap';
   if (id === 'menu') game.result = null;
   save(); redraw();
 }
+const usual = () => (renderer.xr.isPresenting ? `Triggers: ${set.tapDown ? 'tap down / up' : 'go down'}, close catcher    A or X: menu` : ''); // the line below the score
 function startRound() {
   Object.assign(game, { total: set.shots, shots: 0, saves: 0, posts: 0, knocks: 0, knocker: '', knockAt: 0, miss: null, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
   tape.clear(); setCast(drill()); team.forEach(m => { m.play = null; }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting);
-  score.hint(renderer.xr.isPresenting ? `Triggers: ${set.tapDown ? 'tap down / up' : 'go down'}, close catcher    A or X: menu` : ''); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
+  game.film = null; score.hint(usual()); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
 }
 // A player or a group that is back in line gets the puck and starts after a random pause.
 function nextShot() {
   const free = cast.groups.map((g, i) => i).filter(i => cast.groups[i].every(j => !team[j].play)), other = free.filter(i => i !== game.last), from = other.length ? other : free;
   if (!from.length) return;
-  const i = game.last = from[Math.floor(Math.random() * from.length)], t = -0.2 - Math.random() * (cast.zone ? 0.7 : 1.6);
-  const P = game.plan = planScene({ drill: aimed(), group: cast.groups[i], level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft, form: formId(), iron: 0.07, styles: Object.fromEntries(cast.men.map((_, j) => [j, styleOf(j)])) });
+  const i = game.last = from[Math.floor(Math.random() * from.length)], rate = rateOf(set.skate), t = (-0.2 - Math.random() * (cast.zone ? 0.7 : 1.6)) * rate;
+  const P = game.plan = planScene({ drill: aimed(), group: cast.groups[i], level: set.level, kmh: set.speed, pass: set.pass, rate, gloveLeft: set.gloveLeft, form: formId(), iron: 0.07, styles: Object.fromEntries(cast.men.map((_, j) => [j, styleOf(j)])) });
   for (const j in P.men) Object.assign(team[j], { play: P.men[j], t });
   game.active = team[P.shooter]; game.shot = P.shot; game.miss = null; game.phase = 'rush'; puck.show(true); puck.puck.rotation.set(0, 0, 0);
 }
@@ -211,7 +226,7 @@ let clock = 0;
 function moveTeam(dt) {
   clock += dt;
   team.forEach((m, i) => {
-    if (m.play && (m.t += dt) >= m.play.end) m.play = null;
+    if (m.play && (m.t += dt * (m.play.rate ?? 1)) >= m.play.end) m.play = null;
     const { play, t } = game.phase === 'replay' ? game.replay.now.men[i] : m; // in a replay they do again what they did, while their own time goes on unseen
     m.pose = play ? samplePlay(play, t) : idlePose(m.man); movePlayer(m.body, m.pose, clock + i * 1.3);
     const push = Math.floor((m.pose.phase ?? 0) / Math.PI); if (push !== m.push && m.pose.stride > 0.25 && game.mode === 'play' && game.phase !== 'replay') sound('skate', m.pose, Math.min(1.4, 0.5 + m.pose.stride)); m.push = push; // one scrape for each push
@@ -219,7 +234,8 @@ function moveTeam(dt) {
 }
 function finish(saved, part, point) {
   const s = game.shot, off = !saved && part, post = saved && part === 'post'; game.shots++; if (post) game.posts++; else if (saved) game.saves++; // as in real statistics, off the post is not a shot on goal
-  game.log.push({ x: off ? point.x : s.target.x, y: off ? point.y : s.target.y, saved, post, part, zone: s.zone, type: s.type, place: saved ? null : L.goalPlace({ at: point, from: (s.next ?? s).from, off: off && part !== 'post', head: headPos(), gloveLeft: set.gloveLeft }) });
+  if (canRecord()) game.film = { saved, released: game.released, end: clock, from: s.from, tape: null };
+  game.log.push({ kmh: s.kmh, x: off ? point.x : s.target.x, y: off ? point.y : s.target.y, saved, post, part, zone: s.zone, type: s.type, place: saved ? null : L.goalPlace({ at: point, from: (s.next ?? s).from, off: off && part !== 'post', head: headPos(), gloveLeft: set.gloveLeft }) });
   score.draw(`${game.saves} / ${game.shots - game.posts}`, `${saved ? part === 'post' ? 'Off the post' : `Save: ${part}` : off ? `Goal off the ${part}` : `Goal: ${L.ZONE_NAMES[s.zone]}`}, ${s.type} ${Math.round(s.kmh)} km/h`, saved ? '#5fd38a' : '#ff8a91');
   if (!saved || part === 'glove') sound(!saved ? 'goal' : isNice(s.kmh, point, headPos(), set.speed) ? 'nice' : 'glove'); if (part === 'glove') buzz(part); else if (!saved && !off) inHands('both', h => pulse(h, 0.3, 250)); // any other touch was felt when it happened
   game.scored = saved ? null : clock; game.phase = 'after'; game.held = false; game.t0 = 0; game.again = saved && part !== 'glove' && !!drill().rebound && game.shots < game.total; game.part = part; game.done = !saved || part === 'glove'; game.pos.set(point.x, point.y, point.z);
@@ -227,7 +243,7 @@ function finish(saved, part, point) {
 // A save that leaves the puck in front: the nearest attacker shoots it again, and that counts as a shot of its own.
 function looseShot() {
   game.again = false; if (!game.fly.path) return;
-  const r = planRebound({ team, fly: game.fly, flown: game.flown, drill: drill(), level: set.level, kmh: set.speed, gloveLeft: set.gloveLeft });
+  const r = planRebound({ team, fly: game.fly, flown: game.flown, drill: drill(), level: set.level, kmh: set.speed, rate: rateOf(set.skate), gloveLeft: set.gloveLeft });
   if (r) { Object.assign(team[r.i], { play: r.play, t: 0 }); game.loose = r; game.knocks = 0; game.phase = 'loose'; }
 }
 // The puck met the catcher and was not caught: say by how much. miss: { at, held, say, told }, from the touch on.
@@ -239,7 +255,7 @@ function catchTiming() {
 // The puck moves on from `seen` to `t` and bounces off whatever it meets. Returns what the glove or the net caught.
 // The catcher closed on a puck that was stopped already.
 function hold(point) {
-  const e = game.log.at(-1), s = game.shot; Object.assign(game, { part: 'glove', done: true, held: false, t0: 0, miss: null }); if (e?.saved && e.part === 'open glove') e.part = 'glove';
+  const e = game.log.at(-1), s = game.shot; Object.assign(game, { part: 'glove', done: true, held: false, t0: 0, miss: null }); if (e?.saved && e.part === 'open glove') e.part = 'glove'; if (game.film && !game.film.tape) game.film.end = clock;
   score.draw(`${game.saves} / ${game.shots - game.posts}`, 'Caught', '#5fd38a'); sound(isNice(s.kmh, point, headPos(), set.speed) ? 'nice' : 'glove'); buzz('glove');
 }
 const KNOCKS = 8; // after so many touches the puck is stuck between two parts: it stops, or it would rattle there
@@ -259,7 +275,7 @@ const NOTHING = { name: 'nothing', c: { x: 0, y: -9, z: 0 }, r: 0.01 };
 function endRound() {
   const on = game.shots - game.posts, pct = S.percent(game.saves, on) ?? 0; keepRound(false);
   score.hint(''); score.draw(`${pct}%`, `${game.saves} saves, ${on - game.saves} goals`);
-  toMenu({ saves: game.saves, log: game.log, speed: set.speed, level: LEVELS[set.level].name, gloveLeft: set.gloveLeft });
+  toMenu({ saves: game.saves, log: game.log, speed: Math.round(game.log.reduce((s, e) => s + e.kmh, 0) / (game.log.length || 1)), level: LEVELS[set.level].name, gloveLeft: set.gloveLeft });
 }
 
 /* ---------- where the goalie is ---------- */
@@ -317,49 +333,65 @@ function shapes(dt) {
   game.yaw += (nearest(want.yaw, game.yaw) - game.yaw) * soon * want.sure; game.lean.x += (want.x - game.lean.x) * soon; game.lean.z += (want.z - game.lean.z) * soon;
   return out.concat(follow(head, down.k, game.yaw, game.lean, wrists), L.POSTS);
 }
-// Stick, pads and body go where the hands and the head are. Returns their shapes.
-function follow(head, close, yaw, lean, wrists = wristsNow()) {
-  const st = L.stickPose(gear.blocker.position, turnOf(gear.blocker), gear.blocker.scale.x), inVR = renderer.xr.isPresenting; gear.stick.position.copy(st.heel); gear.stick.quaternion.copy(st.q);
-  const b = goalieBody(head, game.standY, close > 0.99 ? 1 : close, inVR ? wrists : null, yaw, lean);
-  b.shapes.filter(s => s.name.endsWith('pad')).forEach((s, i) => { gear.pads[i].position.copy(s.c); gear.pads[i].quaternion.copy(s.q); }); if (inVR) gear.body(b);
+// Stick, pads and body go where the hands and the head are. Returns their shapes. whole: with arms and body, as in VR and in a replay.
+let stands = null; // the body as last worked out
+function follow(head, close, yaw, lean, wrists = wristsNow(), whole = renderer.xr.isPresenting) {
+  const st = L.stickPose(gear.blocker.position, turnOf(gear.blocker), gear.blocker.scale.x); gear.stick.position.copy(st.heel); gear.stick.quaternion.copy(st.q);
+  const b = stands = goalieBody(head, game.standY, close > 0.99 ? 1 : close, whole ? wrists : null, yaw, lean);
+  b.shapes.filter(s => s.name.endsWith('pad')).forEach((s, i) => { gear.pads[i].position.copy(s.c); gear.pads[i].quaternion.copy(s.q); }); if (whole) gear.body(b);
   return st.shapes.concat(b.shapes);
 }
 // the wrists: just inside the cuffs
 function wristsNow() { const worn = [gear.glove, gear.blocker].map(o => { const w = inGear(o, WRIST); return { ...w, arm: L.add(inGear(o, ABOVE), w, -1) }; }); return set.gloveLeft ? worn : worn.reverse(); }
 
-/* ---------- a goal once more ---------- */
+/* ---------- a goal or a save once more ---------- */
 const HQ = new T.Quaternion(), wasAt = [new T.Vector3(), new T.Quaternion(), new T.Vector3(), new T.Quaternion()];
 function record() {
   const { glove: a, blocker: b } = gear, h = headPos(), p = puck.puck.position; camera.getWorldQuaternion(HQ);
   tape.add(clock, { n: [...a.position, ...a.quaternion, ...b.position, ...b.quaternion, h.x, h.y, h.z, ...HQ, p.x, p.y, p.z, grab.k, game.yaw, game.lean.x, game.lean.z, down.k], men: team.map(m => ({ play: m.play, t: m.t })) });
 }
-let noReplay = false; const replays = () => set.replay !== 'off' && !noReplay; // noReplay: it went wrong once, so not again until the page is opened anew
+let noReplay = false; const replays = () => set.replay !== 'off' && !noReplay, canRecord = () => replays() || set.review === 'on' && !noReplay; // noReplay: it went wrong once, so not again until the page is opened anew
 const point = (n, i) => ({ x: n[i], y: n[i + 1], z: n[i + 2] });
+// film: { saved, released, end, from, tape }: one shot, on the game's clock. Its part of the tape is cut out as soon as something new is recorded.
+const cutFilm = () => { if (game.film && !game.film.tape) game.film.tape = tape.cut(); };
 function startReplay() {
-  const c = clip(game.released, game.scored, tape.from), path = []; for (let t = c.shot; t <= game.scored; t += Math.max(1 / 80, (game.scored - c.shot) / 88)) path.push(point(tape.at(t).n, AT.puck));
-  replay.open(set.replay, game.shot.from, path, renderer.xr.isPresenting ? 'B or Y: skip' : 'Skip'); game.replay = { c, s: 0, now: tape.at(c.from), due: 0 }; game.phase = 'replay'; puck.show(true);
+  cutFilm(); const film = game.film; game.film = null; if (film?.tape.from == null) return nextUp();
+  const { tape: T, saved } = film, c = clip(film.released, film.end, T.from, T.until, saved ? SHOW.saved : SHOW.after), path = []; for (let t = c.shot; t <= c.to; t += Math.max(1 / 80, (c.to - c.shot) / 88)) path.push(point(T.at(t).n, AT.puck));
+  team.forEach(m => { if (game.phase === 'rush') m.play = null; }); // a rush that had begun starts anew
+  game.replay = { c, film, s: 0, now: T.at(c.from), due: 0 }; game.phase = 'replay'; replay.open(path); otherAngle(); puck.show(true); gear.show(renderer.xr.isPresenting); if (!renderer.xr.isPresenting) gear.seeThrough(false);
 }
+// Every time from somewhere else, and not from where a player stands in the way.
+function otherAngle() {
+  const { c, film } = game.replay, men = [c.shot, (c.shot + c.to) / 2, c.to].flatMap(t => film.tape.at(t).men.map((m, i) => (m.play ? samplePlay(m.play, m.t) : idlePose(team[i].man)))), inVR = renderer.xr.isPresenting;
+  replay.turn(camera2(id => !hidden(id, film.from, men)), film.from, film.saved ? 'Your save' : 'The goal', inVR ? `B or Y: ${game.shots >= game.total ? 'results' : 'play on'}` : game.shots >= game.total ? 'Results' : 'Play on');
+}
+// The last shot can be watched until the next one leaves the blade.
+const canWatch = () => game.mode === 'play' && set.review === 'on' && !noReplay && !!game.film && /^(after|wait|rush)$/.test(game.phase) && !(game.phase === 'after' && !game.film.saved && replays());
+// The button (B or Y): stops a replay, or shows the last shot.
+function watch() { if (game.mode !== 'play') return; if (game.phase === 'replay') nextUp(); else if (canWatch()) startReplay(); }
+function offerFilm() { const can = canWatch(); if (can === game.offered) return; game.offered = can; $('again').hidden = !can || renderer.xr.isPresenting; if (renderer.xr.isPresenting) score.hint(can ? 'B or Y: watch it again' : usual(), true); }
 function runReplay(dt) {
-  const r = game.replay; if ((r.s += dt) >= r.c.long) return nextUp(); const t = r.c.time(r.s); r.now = tape.at(t); r.due -= dt; puck.set(point(r.now.n, AT.puck)); replay.along((t - r.c.shot) / (game.scored - r.c.shot));
+  const r = game.replay; if ((r.s += dt) >= r.c.long) { if (set.replay === 'once') return nextUp(); r.s = 0; otherAngle(); }
+  const t = r.c.time(r.s); r.now = r.film.tape.at(t); r.due -= dt; puck.set(point(r.now.n, AT.puck)); replay.along((t - r.c.shot) / (r.c.to - r.c.shot));
 }
-// Your gear where it was, the picture for the screen, and your gear back in your hands (on a flat screen it would cover the picture: there it is gone until the next shot). Thirty pictures a second are enough.
+// Your gear where it was, the picture for the screen, and your gear back in your hands (on a flat screen it would cover the picture: there it is gone until the next shot).
+// On a flat screen the hands float far in front: there the goalie leans forward to them. Thirty pictures a second are enough.
 function drawReplay() {
-  const r = game.replay, { n } = r.now, { glove: a, blocker: b } = gear; r.due = 1 / 31; [a.position, a.quaternion, b.position, b.quaternion].forEach((v, i) => wasAt[i].copy(v));
+  const r = game.replay, { n } = r.now, { glove: a, blocker: b } = gear, inVR = renderer.xr.isPresenting, eyes = point(n, AT.head), lean = { x: n[AT.leanX], z: n[AT.leanZ] }; if (!inVR) { eyes.y -= 0.08; eyes.z -= 0.5; lean.z = 0.42; } r.due = 1 / 31; [a.position, a.quaternion, b.position, b.quaternion].forEach((v, i) => wasAt[i].copy(v));
   try {
-    gear.show(true); a.position.fromArray(n, AT.glove); a.quaternion.fromArray(n, AT.gloveQ); b.position.fromArray(n, AT.blocker); b.quaternion.fromArray(n, AT.blockerQ); gear.squeeze(n[AT.close]);
-    follow(point(n, AT.head), n[AT.down], n[AT.yaw], { x: n[AT.leanX], z: n[AT.leanZ] }); replay.mask.position.fromArray(n, AT.head); replay.mask.quaternion.fromArray(n, AT.headQ); replay.draw(renderer);
-  } finally { if (!renderer.xr.isPresenting) gear.show(false); [a.position, a.quaternion, b.position, b.quaternion].forEach((v, i) => v.copy(wasAt[i])); gear.squeeze(grab.k); follow(headPos(), down.k, game.yaw, game.lean); }
+    gear.bodied = true; gear.show(true); a.position.fromArray(n, AT.glove); a.quaternion.fromArray(n, AT.gloveQ); b.position.fromArray(n, AT.blocker); b.quaternion.fromArray(n, AT.blockerQ); gear.squeeze(n[AT.close]);
+    follow(eyes, n[AT.down], n[AT.yaw], lean, wristsNow(), true); replay.head.put(eyes, HQ.fromArray(n, AT.headQ), stands.neck, stands.q); replay.draw(renderer);
+  } finally { gear.bodied = inVR; gear.show(inVR); [a.position, a.quaternion, b.position, b.quaternion].forEach((v, i) => v.copy(wasAt[i])); gear.squeeze(grab.k); follow(headPos(), down.k, game.yaw, game.lean); }
 }
-const skipReplay = () => { if (game.mode === 'play' && game.phase === 'replay') nextUp(); };
 // The shot is over, and so is its replay: the next one, or the results.
-function nextUp() { replay.close(); gear.show(true); puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = -0.3 - Math.random() * 0.7; } }
+function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = -0.3 - Math.random() * 0.7; } }
 
 function step(dt) {
   moveGear(dt); const now = shapes(dt); game.t += dt; const s = game.shot;
   if (game.phase === 'wait' && game.t > 0) nextShot();
   else if (game.phase === 'rush') {
     const m = game.active;
-    if (m.t >= m.play.tR) { game.phase = 'fly'; game.fly = s; game.flown = m.t - m.play.tR; game.released = clock - game.flown; game.seen = 0; game.first = null; game.knocks = 0; sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); }
+    if (m.t >= m.play.tR) { game.phase = 'fly'; game.film = null; game.fly = s; game.flown = (m.t - m.play.tR) / m.play.rate; game.released = clock - game.flown; game.seen = 0; game.first = null; game.knocks = 0; sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); }
     const flying = game.plan.passes.findIndex(p => m.t > p.t0 && m.t < p.t1); if (flying !== game.pass) { const p = game.plan.passes[Math.max(flying, game.pass ?? -1)]; if (p && game.phase === 'rush') sound('pass', flying < 0 ? p.to : p.from); game.pass = flying; } // off one blade, onto the next
     if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.flown) : game.plan.puck(m.t));
   } else if (game.phase === 'fly') {
@@ -374,7 +406,7 @@ function step(dt) {
     const r = game.loose, was = game.fly; game.flown += dt; const caught = flyOn(dt, now, true), p = L.puckAt(game.fly, game.flown);
     if (caught) { game.phase = 'after'; hold(caught.point); }
     else if (game.fly !== was) { game.phase = 'after'; game.t0 = 0; game.done = false; } // the goalie got a pad or stick on it
-    else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = team[r.i].t - r.T; game.released = clock - game.flown; game.miss = null; game.seen = 0; game.first = null; game.knocks = 0; sound('wrist', r.shot.from); }
+    else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = (team[r.i].t - r.T) / r.play.rate; game.released = clock - game.flown; game.miss = null; game.seen = 0; game.first = null; game.knocks = 0; sound('wrist', r.shot.from); }
     puck.set(game.phase === 'fly' ? r.shot.from : p);
   } else if (game.phase === 'after') {
     game.t0 += dt; if (game.part === 'glove' && grab.k > 0.9) game.held = true;
@@ -382,9 +414,9 @@ function step(dt) {
     if (game.part === 'glove') game.pos.copy(inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }));
     else if (!game.done) { game.flown += dt; const caught = flyOn(dt, now, game.part !== 'dropped'); if (caught) hold(caught.point); const g = game.fly.goal; if (g && game.flown >= g.t) game.done = true; game.pos.copy(L.puckAt(game.fly, g ? Math.min(g.t - 0.01, game.flown) : game.flown)); }
     puck.set(game.pos);
-    if (game.scored != null && replays()) { if (game.t0 > 0.8) startReplay(); } else if (game.t0 > 1.2) nextUp();
+    if (game.scored != null && replays()) { if (game.t0 > 0.8) startReplay(); } else if (game.t0 > (game.shots >= game.total && canWatch() ? 3 : 1.2)) nextUp(); // after the last shot there is time to press the button
   } else if (game.phase === 'replay') runReplay(dt);
-  catchTiming(); if (replays() && /^(rush|fly|loose|after)$/.test(game.phase)) record();
+  catchTiming(); offerFilm(); if (canRecord() && /^(rush|fly|loose|after)$/.test(game.phase)) record();
   game.before = now;
 }
 
@@ -425,7 +457,7 @@ function frame(ms, xrFrame) {
     for (const h of hands) {
       const down = !!h.src?.gamepad?.buttons?.[4]?.pressed; // A or X: leave the round
       if (down && !h.wasDown && game.mode === 'play') leave(); h.wasDown = down;
-      const pass = !!h.src?.gamepad?.buttons?.[5]?.pressed; if (pass && !h.wasPass) skipReplay(); h.wasPass = pass; // B or Y
+      const pass = !!h.src?.gamepad?.buttons?.[5]?.pressed; if (pass && !h.wasPass) watch(); h.wasPass = pass; // B or Y
       if (game.mode !== 'menu') { h.slides = false; h.drag = null; }
       if (game.mode === 'menu' && h.src) { if (h.slides) { setShots(menu.slide(uvAt(h)), h); over = 'shots'; } else { if (h.drag) pull(h, uvAt(h)); over = pointAt(h) || over; } }
     }
@@ -454,7 +486,7 @@ async function lookForUpdate() { // never during a round
 }
 setInterval(lookForUpdate, 15000);
 $('screen').onclick = () => { wakeSound(); $('start').hidden = true; toMenu(); };
-$('stop').onclick = () => leave();
+$('stop').onclick = () => leave(); $('again').onclick = () => { watch(); $('again').blur(); };
 async function enterVR() {
   wakeSound();
   const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
@@ -470,4 +502,4 @@ $('vr').onclick = () => enterVR().catch(e => { $('msg').textContent = 'VR did no
   if (ok && new URLSearchParams(location.search).has('app')) enterVR().catch(e => { console.warn('no VR by itself:', e.message); $('msg').textContent = 'Press Enter VR to begin.'; });
 })();
 renderer.setAnimationLoop(frame);
-window.goalie = { area, trace, app, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, setCast, moveTeam, game, set, mouse, press, replay, tape, weak, skipReplay, hands, take, pull, drop, get rounds() { return rounds; }, tally, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console
+window.goalie = { area, trace, app, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, setCast, moveTeam, game, set, mouse, press, replay, tape, weak, watch, canWatch, get notes() { return notes; }, hands, take, pull, drop, get rounds() { return rounds; }, tally, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console

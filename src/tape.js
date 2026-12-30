@@ -1,11 +1,11 @@
-// The last seconds of play, kept so that a goal can be shown again, slower. Pure: main.js records, replay.js draws.
+// The last seconds of play, kept so that a goal or a save can be shown again, slower. Pure: main.js records, replay.js draws.
 // A moment: n, a flat list of numbers (SLOTS says which), and men: who does what, { play, t } for each player on the ice.
 export const SLOTS = { glove: 0, gloveQ: 3, blocker: 7, blockerQ: 10, head: 14, headQ: 17, puck: 21, close: 24, yaw: 25, leanX: 26, leanZ: 27, down: 28 };
 const TURNS = [SLOTS.gloveQ, SLOTS.blockerQ, SLOTS.headQ]; // four numbers that belong together: a direction
-export const KEEP = 4; // seconds
-// before: how much of the run-up is shown, after: how long past the goal, run and fly: speed before and after the release (1: as it was),
+export const KEEP = 6; // seconds
+// before: how much of the run-up is shown, after: how long past the goal, saved: how long past a save (where does the puck go?), run and fly: speed before and after the release (1: as it was),
 // longest: the flight never takes longer than this to watch, hold: the picture stands still at the end.
-export const SHOW = { before: 0.6, after: 0.1, run: 0.5, fly: 0.2, longest: 4, hold: 1 };
+export const SHOW = { before: 0.6, after: 0.1, saved: 0.45, run: 0.5, fly: 0.2, longest: 4, hold: 1 };
 
 export function mix(a, b, k) {
   const n = a.n.map((v, i) => v + (b.n[i] - v) * k);
@@ -18,15 +18,24 @@ export function mix(a, b, k) {
 }
 export function buildTape() {
   let list = [];
-  const at = t => {
+  const read = list => t => {
     if (!list.length) return null; let lo = 0, hi = list.length - 1; if (t <= list[0].at) return list[0]; if (t >= list[hi].at) return list[hi];
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (list[m].at <= t) lo = m; else hi = m; }
     const a = list[lo], b = list[hi]; return mix(a, b, (t - a.at) / (b.at - a.at || 1));
   };
-  return { at, add(t, moment) { list.push({ at: t, ...moment }); while (list[0].at < t - KEEP) list.shift(); }, clear() { list = []; }, get from() { return list[0]?.at ?? null; }, get size() { return list.length; } };
+  return {
+    // what was recorded so far, to be kept; the tape goes on empty
+    cut() { const was = list; list = []; return { at: read(was), from: was[0]?.at ?? null, until: was.at(-1)?.at ?? null }; },
+    at: t => read(list)(t), add(t, moment) { list.push({ at: t, ...moment }); while (list[0].at < t - KEEP) list.shift(); }, clear() { list = []; }, get from() { return list[0]?.at ?? null; }, get size() { return list.length; },
+  };
 }
-// shot: when the puck left the blade, goal: when it went in, first: the oldest moment there is. All on the game's clock.
-export function clip(shot, goal, first = -Infinity) {
-  const from = Math.max(first, shot - SHOW.before), to = goal + SHOW.after, run = Math.max(0, shot - from) / SHOW.run, speed = Math.max(SHOW.fly, (to - shot) / SHOW.longest), fly = (to - shot) / speed;
+// shot: when the puck left the blade, goal: when it went in or was saved, first and last: the oldest and the newest moment there is. All on the game's clock.
+export function clip(shot, goal, first = -Infinity, last = Infinity, after = SHOW.after) {
+  const from = Math.max(first, shot - SHOW.before), to = Math.max(shot + 0.05, Math.min(last, goal + after)), run = Math.max(0, shot - from) / SHOW.run, speed = Math.max(SHOW.fly, (to - shot) / SHOW.longest), fly = (to - shot) / speed;
   return { from, shot, to, long: run + fly + SHOW.hold, time: s => (s < run ? from + s * SHOW.run : Math.min(to, shot + (s - run) * speed)) }; // time: which moment to show s seconds after the replay began
+}
+// Which camera next: all of them once, in a mixed order, before one comes again, and never the same twice in a row. fine: can this one be used now?
+export function buildDeck(names, rnd = Math.random) {
+  let left = [], last = null;
+  return fine => { for (let round = 0; round < 2; round++) { const i = left.findIndex(n => n !== last && fine(n)); if (i >= 0) return last = left.splice(i, 1)[0]; left = names.map(n => [rnd(), n]).sort((a, b) => a[0] - b[0]).map(p => p[1]); } return last = names.find(n => n !== last); };
 }

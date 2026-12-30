@@ -22,7 +22,7 @@ export const DRILLS = [
   { id: 'weak', name: 'Weak spots', note: 'Most shots go where you let in goals', zones: ['GH', 'BH', 'GL', 'BL', '5H'] }, // stats.js chooses the corners
 ];
 export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole' };
-export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }, MIN_SPEED = 40, MAX_SPEED = 140; // shots per round
+export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }; // shots per round
 export const clampShots = n => Math.min(SHOTS.max, Math.max(SHOTS.min, Math.round((Number(n) || SHOTS.usual) / SHOTS.step) * SHOTS.step));
 
 export function pickTarget(zone, gloveLeft, rnd = Math.random) {

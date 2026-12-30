@@ -3,6 +3,7 @@
 import { DRILLS } from './logic.js';
 import { LEVELS, STYLES } from './play.js';
 import { OWN_MAX, roomFor } from './team.js';
+import { wrap } from './notes.js';
 import { PAINTS, PARTS, AREAS, MAKES, SETS, FIXED, css, hex, makeOf, setOf, shared, tints } from './paint.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8';
 export const PREVIEW = { x: 50, y: 96, w: 924, h: 300 }; // where the picture of the gear hangs, in the menu's pixels
@@ -91,13 +92,26 @@ export function buildPages({ text, fit, button, area, row, back, goals, hovered 
     back(g, 'page:settings');
   }
 
-  /* ---------- a keyboard, for names ---------- */
+  /* ---------- feedback ---------- */
+  function feedback(g, s) {
+    const list = [...s.written].reverse(), open = list.filter(n => !n.read).length; text(g, 'Feedback', 50, 72, 56); button('note:new', 50, 116, 924, 96, false, RED); text(g, 'Write what is wrong or missing', 512, 166, 40, '#fff', 'center');
+    fit(g, s.say ? s.say + ' It waits in this headset until the computer copies it.' : list.length ? `${open} of ${list.length} not on the computer yet.` : 'It stays in this headset until the computer copies it.', 512, 248, 28, 924, s.say ? YEL : SOFT);
+    let y = 290; for (const n of list) { // the newest first, as many as fit
+      g.font = '400 30px system-ui, sans-serif'; const lines = wrap(n.text, 880, t => g.measureText(t).width), h = 56 + lines.length * 38; if (y + h > 856) { text(g, `and ${list.length - list.indexOf(n)} older`, 72, Math.min(y + 16, 860), 26, SOFT, 'left', 400); break; }
+      g.fillStyle = '#17384f'; g.beginPath(); g.roundRect(50, y, 924, h - 10, 14); g.fill(); const d = new Date(n.at); text(g, `${d.getDate()}.${d.getMonth() + 1}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, 72, y + 24, 24, SOFT, 'left', 400); text(g, n.read ? 'on the computer' : 'only here', 952, y + 24, 24, n.read ? '#5fd38a' : YEL, 'right', 400);
+      lines.forEach((t, i) => text(g, t, 72, y + 60 + i * 38, 30, '#fff', 'left', 400)); y += h;
+    }
+    back(g, 'page:settings');
+  }
+
+  /* ---------- a keyboard, for names and feedback ---------- */
   function keys(g, s) {
-    const T = s.typing; text(g, T.title, 50, 64, 50); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(50, 120, 924, 120, 14); g.fill(); text(g, T.text + (T.text.length < T.max ? '_' : ''), 80, 182, 64, NAVY);
-    text(g, `${T.text.length} of ${T.max}`, 974, 274, 28, SOFT, 'right', 400);
-    ['1234567890-', 'QWERTYUIOPÅ', 'ASDFGHJKLÖÄ', 'ZXCVBNM!.'].forEach((line, r) => [...line].forEach((c, i) => { const w = 924 / 11, x = 50 + i * w + (r === 3 ? w : 0), y = 310 + r * 104; button('key:' + c, x, y, w - 10, 92); text(g, c, x + (w - 10) / 2, y + 48, 44, '#fff', 'center'); }));
-    button('key:space', 50, 730, 600, 86); text(g, 'Space', 350, 775, 36, '#fff', 'center'); button('key:erase', 662, 730, 312, 86); text(g, 'Erase', 818, 775, 36, '#fff', 'center');
+    const T = s.typing; const long = T.max > 40, mark = T.text + (T.text.length < T.max ? '_' : ''); text(g, T.title, 50, 64, long ? 44 : 50); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(50, 110, 924, long ? 184 : 130, 14); g.fill();
+    if (long) { g.font = '600 36px system-ui, sans-serif'; wrap(mark, 870, t => g.measureText(t).width).slice(-4).forEach((t, i) => text(g, t, 76, 138 + i * 43, 36, NAVY)); } else text(g, mark, 80, 178, 64, NAVY);
+    text(g, `${T.text.length} of ${T.max}`, 974, long ? 66 : 274, 28, SOFT, 'right', 400);
+    ['1234567890-', 'QWERTYUIOPÅ', 'ASDFGHJKLÖÄ', 'ZXCVBNM,.!?'].forEach((line, r) => [...line].forEach((c, i) => { const w = 924 / 11, x = 50 + i * w, y = 310 + r * 104; button('key:' + c, x, y, w - 10, 92); text(g, c, x + (w - 10) / 2, y + 48, 44, '#fff', 'center'); }));
+    const half = s.speaks ? 294 : 600; button('key:space', 50, 730, half, 86); text(g, 'Space', 50 + half / 2, 775, 36, '#fff', 'center'); if (s.speaks) { button('key:headset', 356, 730, 294, 86, false, BLUE); fit(g, 'Speak, or big keys', 503, 775, 34, 270, '#fff', 600); } button('key:erase', 662, 730, 312, 86); text(g, 'Erase', 818, 775, 36, '#fff', 'center');
     button('key:done', 50, 846, 600, 140, false, RED); text(g, 'Done', 350, 918, 48, '#fff', 'center'); button('key:cancel', 662, 846, 312, 140); text(g, 'Cancel', 818, 918, 40, '#fff', 'center');
   }
-  return { stats, stat, team: setup, gear, keys, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
+  return { stats, stat, team: setup, gear, keys, notes: feedback, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
 }

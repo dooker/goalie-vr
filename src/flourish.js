@@ -16,4 +16,4 @@ export function flourish(rate) {
   let top = 0; for (const v of out) top = Math.max(top, Math.abs(v)); return out.map(v => v / top);
 }
 // Nice: caught far from the body or up high, and hard. shot: what was shot, p: where it was caught, head: the eyes.
-export const isNice = (kmh, p, head, fastest) => kmh >= 0.75 * fastest && (Math.abs(p.x - head.x) > 0.5 || p.y > 0.95 && Math.abs(p.x - head.x) > 0.3);
+export const isNice = (kmh, p, head, average) => kmh >= 0.9 * average && (Math.abs(p.x - head.x) > 0.5 || p.y > 0.95 && Math.abs(p.x - head.x) > 0.3);

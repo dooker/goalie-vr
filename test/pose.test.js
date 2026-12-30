@@ -36,9 +36,9 @@ test('hands and elbows do not jitter at headset speed', () => {
   const rig = makeRig(JSON.parse(fs.readFileSync(new URL('../assets/player.json', import.meta.url))).joints), J = ['handL', 'handR', 'foreL', 'foreR'];
   let seed = 11, n = 0, jumps = 0, worst = 0; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
   for (let i = 0; i < 40; i++) {
-    const play = makePlay({ player: i % 3, drill: DRILLS[i % 6], level: i % 3, kmh: 80, gloveLeft: true, rnd }); let a = null, b = null;
-    for (let t = 0; t < play.tR + 1.5; t += 1 / 72) {
-      solve(rig, samplePlay(play, t), t); const c = J.map(k => rig.pos[k].clone());
+    const rate = [1, 1.5, 2, 2.33][i % 4], play = makePlay({ player: i % 3, drill: DRILLS[i % 6], level: i % 3, kmh: 80, rate, gloveLeft: true, rnd }); let a = null, b = null;
+    for (let s = 0; s < play.tR / rate + 1.5; s += 1 / 72) {
+      const t = s * rate; solve(rig, samplePlay(play, t), s); const c = J.map(k => rig.pos[k].clone());
       if (a) { const j = Math.max(...c.map((v, k) => v.clone().addScaledVector(b[k], -2).add(a[k]).length())); n++; worst = Math.max(worst, j); if (j > 0.04) jumps++; }
       a = b; b = c;
     }

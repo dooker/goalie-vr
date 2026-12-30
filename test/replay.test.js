@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTape, clip, KEEP, SHOW, SLOTS } from '../src/tape.js';
+import { buildTape, buildDeck, clip, KEEP, SHOW, SLOTS } from '../src/tape.js';
 import * as L from '../src/logic.js';
 import * as S from '../src/stats.js';
 const moment = (x, q = [0, 0, 0, 1], men = []) => { const n = Array(29).fill(0); n[SLOTS.puck] = x; for (const k of ['gloveQ', 'blockerQ', 'headQ']) q.forEach((v, i) => { n[SLOTS[k] + i] = v; }); return { n, men }; };
@@ -19,6 +19,15 @@ test('a replay runs forwards from the run-up to the goal, slowly, and never take
     let was = -1; for (let s = 0; s <= c.long; s += 1 / 90) { const t = c.time(s); assert.ok(t >= was && t - Math.max(was, c.from) <= SHOW.run / 90 + 1e-9, 'a jump'); was = t; }
   }
   assert.equal(clip(10, 10.4, 9.9).time(0), 9.9, 'never before the tape begins');
+});
+test('a save is cut out of the tape and stays while the next rush is recorded; it is shown a little past the save, but not past the tape', () => {
+  const T = buildTape(); for (let i = 0; i <= 180; i++) T.add(i / 90, moment(i)); const film = T.cut(); assert.deepEqual([film.from, film.until, T.size, T.at(1)], [0, 2, 0, null]); for (let i = 0; i < 900; i++) T.add(3 + i / 90, moment(-1)); assert.ok(Math.abs(film.at(1).n[SLOTS.puck] - 90) < 1e-9);
+  assert.equal(clip(1, 1.4, film.from, film.until, SHOW.saved).to, 1.4 + SHOW.saved); assert.equal(clip(1, 1.8, film.from, film.until, SHOW.saved).to, 2);
+});
+test('each replay comes from another side: all of them in turn, never twice in a row, and none that is blocked', () => {
+  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, names = ['a', 'b', 'c', 'd', 'e'], next = buildDeck(names, rnd), all = Array.from({ length: 200 }, () => next(() => true));
+  assert.ok(all.every((n, i) => n !== all[i - 1])); for (let i = 0; i < 200; i += 5) assert.ok(new Set(all.slice(i, i + 5)).size >= 4); const few = Array.from({ length: 60 }, () => next(n => n < 'c')); assert.ok(few.every((n, i) => n < 'c' && n !== few[i - 1]));
+  assert.ok(names.includes(next(() => false)), 'all blocked: still a picture');
 });
 test('weak spots: more shots where goals went in, but every corner gets some', () => {
   const r = (drill, places) => [1, drill, 0, 80, 20, 10, 0, places, 0], part = (w, c) => w.zones.filter(z => z === c).length / w.zones.length;
