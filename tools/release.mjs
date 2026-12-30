@@ -10,11 +10,15 @@ const quiet = (...a) => { try { return run(...a); } catch { return ''; } }, wait
 const stop = why => { console.log(why); process.exit(1); };
 const { version } = JSON.parse(readFileSync(root + 'package.json', 'utf8')), tag = 'v' + version;
 
-// This version's part of the changelog.
+const REPO = 'https://github.com/dooker/goalie-vr';
+
+// This version's part of the changelog. before: the version before it.
 export function section(changelog, v) {
   const parts = changelog.split(/^## /m).slice(1), p = parts.find(x => x.startsWith(v + ' ') || x.startsWith(v + ',')); if (!p) return null;
-  const [head, ...rest] = p.split('\n'); return { first: p === parts[0], preview: head.includes('(preview)'), text: rest.join('\n').trim() };
+  const [head, ...rest] = p.split('\n'); return { first: p === parts[0], preview: head.includes('(preview)'), text: rest.join('\n').trim(), before: parts[parts.indexOf(p) + 1]?.match(/^[\d.]+/)?.[0] ?? null };
 }
+// What GitHub shows with the release: the entry, and links to every line that changed and to the older versions.
+export const notes = (e, v) => `${e.text}\n\n${e.before ? `[Every code change since ${e.before}](${REPO}/compare/v${e.before}...v${v}) · ` : ''}[All versions](${REPO}/blob/main/CHANGELOG.md)`;
 const entry = section(readFileSync(root + 'CHANGELOG.md', 'utf8'), version);
 
 function check() {
@@ -41,5 +45,5 @@ async function release() {
   if (!url) stop(`Merged, but the release has not shown up. See: gh run list --branch main`);
   run('git', 'fetch', '-q', '--tags', 'origin'); console.log(`Released: ${url}\nYou are on main now. For the next version: git switch -c my-change`);
 }
-const job = { release, check, notes: () => console.log(entry.text), preview: () => process.exit(entry.preview ? 0 : 1) }[process.argv[2]];
+const job = { release, check, notes: () => console.log(notes(entry, version)), preview: () => process.exit(entry.preview ? 0 : 1) }[process.argv[2]];
 if (process.argv[1] === fileURLToPath(import.meta.url)) { if (job) await job(); else stop('npm run release, or npm run release:check'); }

@@ -27,3 +27,17 @@ export function trend(list, drill = null, level = null) {
   const a = list.filter(mine(drill, level)), n = Math.min(10, Math.floor(a.length / 2)); if (n < 3) return null;
   const p = b => percent(b.reduce((s, r) => s + r[5], 0), b.reduce((s, r) => s + r[4], 0)), now = p(a.slice(-n)), was = p(a.slice(0, -n)); return now == null || was == null ? null : { n, now, was };
 }
+
+// The drill that shoots where goals go in. Its corners come from the last goals of the other drills: a drill that only shoots at one side says
+// nothing about the other, and this one would only prove itself right. Goals off the goalie or past one out of position have no corner.
+const ONE_SIDED = ['glove', 'blocker', 'low', 'weak'], CORNER = { HG: ['GH'], HB: ['BH'], TC: ['GH', 'BH'], LG: ['GL'], FG: ['GL'], LB: ['BL'], FB: ['BL'], '5H': ['5H'] };
+export const FEW = 8, LATELY = 60, CORNERS = ['GH', 'BH', 'GL', 'BL', '5H']; // goals: too few to say anything, and how many count
+// zones: a list to pick from, twenty places: two for each corner, ten shared out by the goals. top: the corners with the most, weakest first; none when there are too few goals.
+export function weakSpots(list) {
+  const n = Object.fromEntries(CORNERS.map(c => [c, 0])); let all = 0;
+  for (let i = list.length - 1; i >= 0 && all < LATELY; i--) { if (ONE_SIDED.includes(list[i][1])) continue; const p = list[i][7]; for (const k in p) { const to = CORNER[k]; if (to && p[k] > 0) { all += p[k]; for (const c of to) n[c] += p[k] / to.length; } } }
+  if (all < FEW) return { zones: CORNERS, top: [], goals: all };
+  const part = CORNERS.map(c => ({ c, k: 10 * n[c] / all })), more = part.map(p => Math.floor(p.k)); let left = 10 - more.reduce((a, b) => a + b, 0);
+  for (const i of part.map((p, i) => i).sort((a, b) => part[b].k % 1 - part[a].k % 1)) if (left-- > 0) more[i]++;
+  return { zones: CORNERS.flatMap((c, i) => Array(2 + more[i]).fill(c)), top: [...part].sort((a, b) => b.k - a.k).filter(p => p.k >= 2.5).slice(0, 2).map(p => p.c), goals: all };
+}

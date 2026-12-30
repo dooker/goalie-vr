@@ -24,10 +24,10 @@ export function buildPages({ text, fit, button, area, row, back, goals, hovered 
     const every = s.tally(null, s.seen); text(g, 'Stats', 50, 56, 52); if (s.tally(null, null).since) text(g, `since ${day(s.tally(null, null).since)}`, 974, 58, 28, SOFT, 'right', 400);
     levels(g, s, 94); [['Rounds', 508], ['Shots', 624], ['Saved', 742], ['Best', 844]].forEach(([t, x]) => text(g, t, x, 174, 26, SOFT, 'right', 400)); text(g, 'Lately', 960, 174, 26, SOFT, 'right', 400);
     [[null, 'All drills'], ...DRILLS.map(d => [d.id, d.name])].forEach(([id, name], i) => {
-      const o = id ? s.tally(id, s.seen) : every, y = 194 + i * 45; button('stat:' + (id ?? 'all'), 50, y, 924, 41, false, id ? undefined : '#24506e');
-      text(g, name, 66, y + 22, 27, '#fff', 'left', id ? 600 : 800); if (!o.rounds && o.best == null) return text(g, '–', 742, y + 22, 27, SOFT, 'right');
-      text(g, o.rounds, 508, y + 22, 27, '#fff', 'right', 400); text(g, o.shots, 624, y + 22, 27, '#fff', 'right', 400); text(g, show(o.percent), 742, y + 22, 29, YEL, 'right'); text(g, show(o.best), 844, y + 22, 27, '#fff', 'right', 400);
-      line(g, o.last.slice(-12), 868, y + 7, 92, 27);
+      const o = id ? s.tally(id, s.seen) : every, y = 194 + i * 42.4; button('stat:' + (id ?? 'all'), 50, y, 924, 38.5, false, id ? undefined : '#24506e');
+      text(g, name, 66, y + 21, 27, '#fff', 'left', id ? 600 : 800); if (!o.rounds && o.best == null) return text(g, '–', 742, y + 21, 27, SOFT, 'right');
+      text(g, o.rounds, 508, y + 21, 27, '#fff', 'right', 400); text(g, o.shots, 624, y + 21, 27, '#fff', 'right', 400); text(g, show(o.percent), 742, y + 21, 29, YEL, 'right'); text(g, show(o.best), 844, y + 21, 27, '#fff', 'right', 400);
+      line(g, o.last.slice(-12), 868, y + 6, 92, 26);
     });
     back(g);
   }

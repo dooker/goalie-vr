@@ -2,6 +2,22 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.14.0 (preview), 2026-12-30
+
+- **See each goal again, in slow motion.** A big screen in the rink shows you in the net, with the puck's path in yellow. Settings >
+  Goal replay chooses the camera: from the shooters' side or from above, or no replay. **B or Y skips it** (on a computer: the
+  Skip button or Enter). Your own view stays where it is; around you the shooter and the puck do it again as well.
+- **A new drill, Weak spots.** Half of its shots are spread over all corners, the other half go where you let in goals: it looks
+  at the last 60 in the other drills. The menu says which corners those are.
+- **The scoreboard says why it was not a catch:** closed 0.08 s too late, closed 0.03 s too early, or the catcher stayed open.
+- **You feel each save in the controllers, and each one feels different.** Until now every save was the same short tap.
+  A catch is a long slap and then a second one as the catcher holds the puck. The blocker is one long hit, the stick a crack
+  that shivers after it, the mask the longest of all. Pads, chest and arms are duller, in both hands.
+- In an open catcher, or one shut too early, you feel only one short hit: no second one means no catch.
+- A slow puck is felt less than a hard shot. A pad no longer cuts off what the stick hand is feeling.
+- Leaving after the last shot shows the results, and the round counts as complete.
+- Each release on GitHub links to every code change since the version before it.
+
 ## 0.13.0 (preview), 2026-12-29
 
 - **Four brands of gear, and they look different.** I GOOLI! is the usual gear, ROUTA is square and flat, HALLA round and

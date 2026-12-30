@@ -49,7 +49,7 @@ export function buildMenu(scene) {
       if (wide > room) { button('drill:' + d.id, x, y, 300, 60, s.drill === d.id); buttons.pop(); text(g, d.name, x + 16, y + 32, 30 * room / wide); }
       if (saved != null) text(g, saved + '%', x + 288, y + 32, 26, YEL, 'right');
     });
-    const note = (DRILLS.find(d => hover === 'drill:' + d.id) ?? DRILLS.find(d => d.id === s.drill)).note; fit(g, note, 512, 468, 32, 924);
+    const about = DRILLS.find(d => hover === 'drill:' + d.id) ?? DRILLS.find(d => d.id === s.drill), note = s.notes?.[about.id] ?? about.note; fit(g, note, 512, 468, 32, 924);
     LEVELS.forEach((l, i) => { button('level:' + i, 50 + i * 155.6, 500, 146, 66, s.level === i); fit(g, l.name, 123 + i * 155.6, 534, 30, 130, '#fff', 600); });
     button('slower', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
     button('faster', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
@@ -70,11 +70,12 @@ export function buildMenu(scene) {
   const row = (g, title, y, list, h = 70) => { text(g, title, 50, y + h / 2, 32, '#dbe8f0', 'left', 400); const w = (730 - 14 * (list.length - 1)) / list.length; list.forEach(([id, t, on], i) => { button(id, 244 + i * (w + 14), y, w, h, on); fit(g, t, 244 + i * (w + 14) + w / 2, y + h / 2 + 1, 34, w - 24, '#fff', 600); }); };
   function settings(g, s) {
     text(g, 'Settings', 50, 72, 56);
-    row(g, 'Glove on', 170, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]]);
-    row(g, 'Go down', 290, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 392, 28, '#dbe8f0', 'left', 400);
-    row(g, 'Sounds', 450, [['sounds:real', 'Real hockey', s.sounds !== 'few'], ['sounds:few', 'Only shots and saves', s.sounds === 'few']]);
-    text(g, 'Real hockey adds skates, passes and the posts.', 244, 552, 28, '#dbe8f0', 'left', 400);
-    button('page:gear', 50, 620, 924, 96); text(g, 'Your gear: brands, names and colors', 512, 670, 38, '#fff', 'center'); button('page:cast', 50, 736, 924, 96); text(g, 'Show the game on another screen', 512, 786, 38, '#fff', 'center'); back(g);
+    row(g, 'Glove on', 124, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]]);
+    row(g, 'Go down', 212, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 308, 28, '#dbe8f0', 'left', 400);
+    row(g, 'Sounds', 350, [['sounds:real', 'Real hockey', s.sounds !== 'few'], ['sounds:few', 'Only shots and saves', s.sounds === 'few']]);
+    text(g, 'Real hockey adds skates, passes and the posts.', 244, 446, 28, '#dbe8f0', 'left', 400);
+    row(g, 'Goal replay', 488, [['replay:off', 'Off', s.replay === 'off'], ['replay:front', 'Shooters\u2019 side', s.replay === 'front'], ['replay:top', 'From above', s.replay === 'top']]); text(g, 'Each goal once more, slowly. B or Y skips it.', 244, 584, 28, '#dbe8f0', 'left', 400);
+    button('page:gear', 50, 636, 924, 96); text(g, 'Your gear: brands, names and colors', 512, 686, 38, '#fff', 'center'); button('page:cast', 50, 750, 924, 96); text(g, 'Show the game on another screen', 512, 800, 38, '#fff', 'center'); back(g);
   }
   // Only the headset itself can start casting; a web page has no way to. So: the steps.
   function cast(g) {

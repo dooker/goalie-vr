@@ -19,6 +19,7 @@ export const DRILLS = [
   { id: 'tips', name: 'Tips and rebounds', note: 'The player in front redirects shots and shoots loose pucks', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'tips', rebound: true },
   { id: 'behind', name: 'Behind the net', note: 'Look over your shoulder: round the net, or a pass out front', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'behind', rebound: true },
   { id: 'three', name: '3 on 2', note: 'Three against two of your defenders: find the late man', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'three', rebound: true },
+  { id: 'weak', name: 'Weak spots', note: 'Most shots go where you let in goals', zones: ['GH', 'BH', 'GL', 'BL', '5H'] }, // stats.js chooses the corners
 ];
 export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole' };
 export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }, MIN_SPEED = 40, MAX_SPEED = 140; // shots per round
@@ -95,6 +96,10 @@ export function goDownButton(b, pressed, tap) {
 // An open catcher stops the puck dead and lets it fall; one that was shut before the puck came lets it bounce off.
 export const SHUT = 0.25, LATE = 0.3, REACH = 0.2; // seconds before, seconds after, and how far the puck may be out by then (metres)
 export const catcherName = g => (g.shut ? 'closed glove' : g.held > 0 ? 'glove' : 'open glove');
+// Why it was no catch, for the scoreboard. held: how long the catcher had been shut when the puck came,
+// after: how long after the puck it closed; null: it never did.
+export const tooEarly = held => `Closed ${Math.max(0.01, held - SHUT).toFixed(2)} s too early`;
+export const tooLate = after => (after == null ? 'The catcher stayed open' : after > LATE ? `Closed ${Math.max(0.01, after - LATE).toFixed(2)} s too late` : 'Closed in time, but the puck was out');
 export function squeeze(g, pressed, dt) {
   g.held = pressed ? g.held + dt : 0; const d = Math.min(1, dt / 0.09); g.k = Math.min(1, Math.max(0, g.k + (pressed ? d : -d))); g.shut = g.held > SHUT; return g;
 }

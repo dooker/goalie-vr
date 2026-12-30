@@ -7,8 +7,8 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Fourteen drills, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
-round, stats for every drill, and gear in your own colours.
+Fifteen drills, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
+round, goals again in slow motion, stats for every drill, and gear in your own colours.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Penalty kill as the goalie sees it: nine players, one of them blocking the view](docs/screenshot.jpg)
@@ -85,6 +85,11 @@ press it, then "Enter VR".
 lists what is on this computer, on GitHub, on the web and in the headset. The number lives in `package.json`;
 raise it, and add an entry to `CHANGELOG.md`, for every version you share.
 
+## What changed in each version
+
+- [Releases](https://github.com/dooker/goalie-vr/releases): one page for each version, with a link to every code change
+- [CHANGELOG.md](CHANGELOG.md): all versions in one list, the newest first
+
 ## Release a version
 
 1. Work on a branch: `git switch -c my-change`.
@@ -126,6 +131,11 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   Shut too early (more than a quarter of a second), it bounces off. Open it after a catch and the puck falls out.
 - The body turns with your hands: chest, hips and pads. Reach to one side and it also moves there, up to 40 cm. The head is
   your own.
+- The controllers shake when you make a save. A catch is a long slap and then a second one, the blocker one long hit, the stick a
+  crack that shivers. Pads and body are duller, in both hands.
+- The scoreboard says by how much you closed the catcher too early or too late.
+- After a goal you see it again in slow motion, from the shooters' side or from above (Settings > Goal replay, also to turn it off).
+  B or Y skips it. On screen: the Skip button or Enter.
 - A or X: leave the round
 - In Tips and rebounds, Behind the net and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.
@@ -146,6 +156,7 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 | Tips and rebounds | The player in front redirects shots, and shoots pucks you leave lying |
 | 3 on 2 | Two wings and a middle man against two of your defenders. He drives to the net or comes late. They shoot pucks you leave lying |
 | Behind the net | Look over your shoulder: a player comes round the net, or passes out front |
+| Weak spots | One shooter at a time. Most shots go where you let in goals in the other drills; the menu says where |
 
 ## Players
 
@@ -194,6 +205,8 @@ No real brands are included. What you type stays in the headset.
 - `src/stats.js`: what is kept of each round, and the sums
 - `src/paint.js`: colours, areas, ready sets and brands of your gear; `src/makes.js`: the shapes and pictures of each brand
 - `src/ice.js`, `src/horn.js`, `src/flourish.js`: the sounds, made in code
+- `src/feel.js`: what each save feels like in the controllers
+- `src/tape.js`: records the last seconds and sets the pace of the replay; `src/replay.js`: its screen and cameras (`VIEWS`)
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
 - `src/world.js`: the rink
