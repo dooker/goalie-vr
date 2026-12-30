@@ -12,12 +12,16 @@ test('goals land in the right box of the goal sheet', () => {
 test('the posts ring: some shots go in off the iron, some fly out, none slip through it', () => {
   let i = 0, o = 0; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647; let n = 3;
   for (let k = 0; k < 400; k++) {
-    const t = L.atPost(L.pickTarget(['GH', 'BH', 'GL', 'BL'][k % 4], true, rnd), rnd), from = { x: (rnd() - 0.5) * 8, y: L.PUCK_R, z: -7 }, s = { from, ...L.launch(from, t, 90) }; let hit = null; for (let q = 0; q < s.time && !hit; q += 1 / 72) hit = L.firstTouch(s, q, Math.min(s.time, q + 1 / 72), L.POSTS, L.POSTS);
+    const t = L.atPost(L.pickTarget(['GH', 'BH', 'GL', 'BL', 'TC'][k % 5], true, rnd), rnd), from = { x: (rnd() - 0.5) * 8, y: L.PUCK_R, z: -7 }, s = { from, ...L.launch(from, t, 90) }; let hit = null; for (let q = 0; q < s.time && !hit; q += 1 / 72) hit = L.firstTouch(s, q, Math.min(s.time, q + 1 / 72), L.POSTS, L.POSTS);
     if (!hit) { assert.ok(Math.abs(t.x) < 0.915 && t.y < 1.22, 'straight through the pipe'); continue; } assert.equal(hit.part, 'post'); L.outcome(L.freePath(hit.point, hit.v), L.POSTS) === 'goal' ? i++ : o++;
   }
   assert.ok(i > 40 && o > 80, `${i} in, ${o} out`);
 });
-test('normal shots never touch the posts', () => { for (const z of ['GH', 'BH', 'GL', 'BL', '5H']) for (let k = 0; k < 200; k++) { const p = L.pickTarget(z, true); assert.ok(!L.POSTS.some(s => L.touches(p, s))); } });
+test('about one shot in ten goes to top center, and it lands in that box', () => {
+  for (const d of L.DRILLS.filter(d => d.zones.length > 8)) { const k = d.zones.filter(z => z === 'TC').length / d.zones.length; assert.ok(k > 0.08 && k < 0.12, d.id); }
+  assert.ok(L.DRILLS.filter(d => d.zones.includes('TC')).length > 10); for (let k = 0; k < 300; k++) { const t = L.pickTarget('TC', true); assert.equal(place(t.x, t.y), 'TC'); const p = L.atPost(t, Math.random); assert.ok(p.y > t.y && p.x === t.x, 'off the bar'); }
+});
+test('normal shots never touch the posts', () => { for (const z of Object.keys(L.ZONE_NAMES)) for (let k = 0; k < 200; k++) { const p = L.pickTarget(z, true); assert.ok(!L.POSTS.some(s => L.touches(p, s))); } });
 test('every sound of the ice is short and clean', () => {
   for (const k in ICE) { const x = ICE[k](24000); assert.ok(x.length < 24000 && x.every(v => Number.isFinite(v) && Math.abs(v) <= 1) && Math.abs(x[x.length - 1]) < 0.02, k); } for (const p of ['left pad', 'right pad', 'body', 'arm', 'mask', 'stick', 'blocker', 'post']) assert.ok(ICE[hitSound(p)], p);
 });

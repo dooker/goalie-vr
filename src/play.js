@@ -39,7 +39,7 @@ export function styled(lv, style) {
   return lv;
 }
 export function finer(p, style, rnd) { // mixed keeps the target
-  const s = Math.sign(p.x); if (Math.abs(p.x) < 0.2) return p;
+  const s = Math.sign(p.x); if (Math.abs(p.x) < 0.3) return p; // through the middle, low or high
   if (style === 'shoot') return { ...p, x: p.x * 0.78, y: p.y > 0.4 ? p.y - 0.12 * rnd() : p.y }; if (style === 'wait') return { ...p, x: s * (0.7 + rnd() * 0.12), y: p.y > 0.4 ? 0.95 + rnd() * 0.17 : p.y };
   return p;
 }
@@ -232,7 +232,9 @@ export function makePlay({ player, drill, level, kmh, gloveLeft, style = 'mixed'
 
   const far = kind === 'break' ? { x: (rnd() - 0.5) * 1.3, z: -3.75 + rnd() * 0.4 } : { x: (rnd() - 0.5) * 4.6, z: (type === 'slap' ? -7.2 : -6.8) + rnd() * 1.7 };
   const R = { x: far.x - sum, z: far.z }, H = P.home, vR = kind === 'break' ? 1.3 + rnd() * 0.5 : 1.5 + rnd() * 1.5;
-  const w = easy(rate), path = rushPath(H, R, vR, tR, rnd, 2.6, w);
+  // a way in that is too fast somewhere for anybody to skate is drawn again
+  const w = easy(rate), top = path => { let m = 0, q = null; for (let u = 0; u <= tR; u += 0.05) { const p = readPath({ path, jinks, tR, rate }, u); if (q) m = Math.max(m, Math.hypot(p.x - q.x, p.z - q.z) * 20 * rate); q = p; } return m; };
+  let path = rushPath(H, R, vR, tR, rnd, 2.6, w), most = top(path); for (let n = 0; n < 8 && most > Math.max(11.5, 7.7 * rate); n++) { const other = rushPath(H, R, vR, tR, rnd, 2.6 - 0.3 * n, w), m = top(other); if (m < most) { path = other; most = m; } }
 
   const k = makeKeys(); dribble(k, 0.3, busy, rnd, q); t = busy;
   for (const m of moves) { const t0 = t, slow = { add: (u, o) => k.add(t0 + (u - t0) * q, o) }; MOVES[m].run(slow, t0, wrong); t += MOVES[m].dur * q; }

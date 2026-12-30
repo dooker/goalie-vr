@@ -9,7 +9,7 @@ const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE
 export const PREVIEW = { x: 50, y: 96, w: 924, h: 300 }; // where the picture of the gear hangs, in the menu's pixels
 const day = minutes => { const d = new Date(minutes * 60000); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
 
-export function buildPages({ text, fit, button, area, row, back, goals, hovered }) {
+export function buildPages({ text, fit, button, area, row, back, goals, saves, position, hovered }) {
   const rink = { X: 512, Y: 788, kx: 45.5, kz: 25 }; // metres to pixels, as last drawn
   const levels = (g, s, y) => [['all', 'All levels'], ...LEVELS.map((l, i) => [String(i), l.name])].forEach(([id, name], i) => { const x = 50 + i * 132.9; button('seen:' + id, x, y, 126, 54, String(s.seen ?? 'all') === id); fit(g, name, x + 63, y + 28, 26, 110, '#fff', 600); });
   const show = p => (p == null ? '–' : p + '%');
@@ -25,7 +25,7 @@ export function buildPages({ text, fit, button, area, row, back, goals, hovered 
     const every = s.tally(null, s.seen); text(g, 'Stats', 50, 56, 52); if (s.tally(null, null).since) text(g, `since ${day(s.tally(null, null).since)}`, 974, 58, 28, SOFT, 'right', 400);
     levels(g, s, 94); [['Rounds', 508], ['Shots', 624], ['Saved', 742], ['Best', 844]].forEach(([t, x]) => text(g, t, x, 174, 26, SOFT, 'right', 400)); text(g, 'Lately', 960, 174, 26, SOFT, 'right', 400);
     [[null, 'All drills'], ...DRILLS.map(d => [d.id, d.name])].forEach(([id, name], i) => {
-      const o = id ? s.tally(id, s.seen) : every, y = 194 + i * 42.4; button('stat:' + (id ?? 'all'), 50, y, 924, 38.5, false, id ? undefined : '#24506e');
+      const o = id ? s.tally(id, s.seen) : every, y = 192 + i * 40; button('stat:' + (id ?? 'all'), 50, y, 924, 36.5, false, id ? undefined : '#24506e');
       text(g, name, 66, y + 21, 27, '#fff', 'left', id ? 600 : 800); if (!o.rounds && o.best == null) return text(g, '–', 742, y + 21, 27, SOFT, 'right');
       text(g, o.rounds, 508, y + 21, 27, '#fff', 'right', 400); text(g, o.shots, 624, y + 21, 27, '#fff', 'right', 400); text(g, show(o.percent), 742, y + 21, 29, YEL, 'right'); text(g, show(o.best), 844, y + 21, 27, '#fff', 'right', 400);
       line(g, o.last.slice(-12), 868, y + 6, 92, 26);
@@ -33,17 +33,17 @@ export function buildPages({ text, fit, button, area, row, back, goals, hovered 
     back(g);
   }
   function stat(g, s) {
-    const id = s.about === 'all' ? null : s.about, o = s.tally(id, s.seen), name = id ? DRILLS.find(d => d.id === id).name : 'All drills', sheet = s.tab === 'goals';
+    const id = s.about === 'all' ? null : s.about, o = s.tally(id, s.seen), name = id ? DRILLS.find(d => d.id === id).name : 'All drills', tab = s.tab;
     text(g, name, 50, 56, 52); text(g, show(o.percent), 974, 62, 76, YEL, 'right');
     fit2(g, o.rounds ? `${o.saves} saves of ${o.shots} shots, ${o.rounds} ${o.rounds === 1 ? 'round' : 'rounds'}, best ${show(o.best)}${o.posts ? `, ${o.posts} off the post` : ''}` : 'No rounds yet. Play one and it shows up here.', 50, 122, 30, 924);
-    levels(g, s, 150); [['tab:progress', 'Progress', !sheet], ['tab:goals', 'Where goals go in', sheet]].forEach(([b, t, on], i) => { button(b, 50 + i * 468, 218, 456, 58, on); text(g, t, 278 + i * 468, 249, 30, '#fff', 'center'); });
-    if (sheet) goals(g, id || s.seen != null ? o.places : s.places, s.gloveLeft);
+    levels(g, s, 150); [['progress', 'Progress'], ['saves', 'Save %'], ['goals', 'Goals'], ['where', 'Position']].forEach(([b, t], i) => { button('tab:' + b, 50 + i * 234, 218, 222, 58, tab === b); text(g, t, 161 + i * 234, 249, 30, '#fff', 'center'); });
+    if (tab === 'saves') saves(g, o.aims, s.gloveLeft); else if (tab === 'where') position(g, o.stood, s.angle !== 'off'); else if (tab === 'goals') goals(g, id || s.seen != null ? o.places : s.places, s.gloveLeft);
     else {
       const x = 130, y = 310, w = 830, h = 440, list = o.last.slice(-40); g.strokeStyle = '#2b506a'; g.lineWidth = 2;
       for (const p of [0, 25, 50, 75, 100]) { const at = y + h * (1 - p / 100); g.beginPath(); g.moveTo(x - 14, at); g.lineTo(x + w + 14, at); g.stroke(); text(g, p + '%', x - 26, at, 24, SOFT, 'right', 400); }
       line(g, list, x, y, w, h, true); const t = s.trend(id, s.seen);
       text(g, !list.length ? 'Each round becomes a dot on this line.' : list.length === 1 ? 'One round so far.' : `The last ${list.length} rounds, the newest at the right.`, 512, 784, 28, SOFT, 'center', 400);
-      if (t) fit(g, `Last ${t.n} rounds: ${t.now}%. Before that: ${t.was}%.${t.now > t.was ? ' Getting better.' : ''}`, 512, 834, 32, 924, '#fff', 600);
+      if (id === 'hidden' && o.seen.length) fit(g, `You saw ${o.seen.at(-1)}% of the puck's way last time. The least so far: ${Math.min(...o.seen)}%.`, 512, 834, 32, 924, '#fff', 600); else if (t) fit(g, `Last ${t.n} rounds: ${t.now}%. Before that: ${t.was}%.${t.now > t.was ? ' Getting better.' : ''}`, 512, 834, 32, 924, '#fff', 600);
     }
     back(g, 'page:stats', 'Back to stats');
   }

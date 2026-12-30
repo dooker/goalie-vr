@@ -221,8 +221,8 @@ export function makeScene({ drill, group, level, kmh, pass = LEVELS[level].pass,
       }
       return best;
     };
-    // room for the redirected puck to pass his legs
-    const beside = x0 => { const sg = Math.sign(target.x) || 1; for (let n = 0; n < 9; n++) { const p = { x: x0 - sg * 0.1 * n, z: H.z }, d = to(p, from), a = 0.46 * sg, b = { x: p.x - Math.cos(d) * a + Math.sin(d) * 0.9, z: p.z + Math.sin(d) * a + Math.cos(d) * 0.9 }; if (off(p, b, target) > 0.43 && off(p, from, b) > 0.43 || n === 8) return p.x; } };
+    // room for the redirected puck to pass his legs; under the middle of the bar it comes closest
+    const beside = x0 => { const sg = Math.sign(target.x) || 1, room = zone === 'TC' ? 0.6 : 0.43; for (let n = 0; n < 11; n++) { const p = { x: x0 - sg * 0.1 * n, z: H.z }, d = to(p, from), a = 0.46 * sg, b = { x: p.x - Math.cos(d) * a + Math.sin(d) * 0.9, z: p.z + Math.sin(d) * a + Math.cos(d) * 0.9 }; if (off(p, b, target) > room && off(p, from, b) > 0.43 || n === 10) return p.x; } };
     if (P.front) { // between the goalie's eyes and the puck, but not in the way of the shot
       const see = t => { const w = where(t), x = clamp(w.x * H.z / w.z, -1.1, 1.1); return { x, z: H.z }; }, sees = see(tR), line = from.x + (target.x - from.x) * (H.z - from.z) / (GOAL_Z - from.z), side = Math.sign(sees.x - line) || 1;
       const room = 0.52 * Math.hypot(1, (target.x - from.x) / (GOAL_Z - from.z)), x = tips ? beside(clamp(sees.x, -0.3, 0.3)) : Math.abs(sees.x - line) < room ? line + side * room : sees.x; for (const t of times.filter(t => t > 0.4 && t < tR - 0.1 - 0.4 * Math.max(0.5, rate))) { const [t0, x0] = knots[knots.length - 1], far = 3 * (t - t0) / rate; knots.push([t, clamp(see(t).x, x0 - far, x0 + far), H.z]); } // a quick pass is quicker than he is
@@ -277,7 +277,7 @@ const ready = { ...CARRY, a: stick, b: 0.95, cr: 0.6, tw: 0 }; m.skate = skate(m
   const puck = t => { for (const p of passes) if (t > p.t0 && t < p.t1) { const k = (t - p.t0) / (p.t1 - p.t0); return { ...mix(p.from, p.to, k), y: PUCK_R + 4 * lift * k * (1 - k) }; } let n = last; while (n && t <= passes[n - 1].t0) n--; return samplePlay(men[order[n]], t).puck; };
   return { rate, men, shooter, order, once, type, tR, end, shot, passes, puck, tip, aimed, round, late };
 }
-const zoneOf = (t, gloveLeft) => Math.abs(t.x) < 0.2 ? '5H' : (t.x < 0 === gloveLeft ? 'G' : 'B') + (t.y > 0.4 ? 'H' : 'L');
+const zoneOf = (t, gloveLeft) => t.y > 0.4 && Math.abs(t.x) < 0.3 ? 'TC' : Math.abs(t.x) < 0.2 ? '5H' : (t.x < 0 === gloveLeft ? 'G' : 'B') + (t.y > 0.4 ? 'H' : 'L');
 
 /* ---------- loose pucks ---------- */
 // The goalie left the puck in front: who gets to it first, and shoots it in one touch?

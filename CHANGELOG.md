@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.16.0 (preview), 2026-12-30
+
+- **Save percentage for each place in the net:** ten shots high glove and one goal is 90% there. After a round, and in Stats for every drill
+  and level. Red is below your own average, green above, and it names your weakest place. A goal off your pads counts where the shot was
+  going. Earlier rounds kept only the goals, so the counting starts with this version.
+- **Do you stand in the right place?** When a shot leaves the blade, the game measures how far you are from the angle: the line from the
+  puck to the middle of the net. The scoreboard says it after each shot ("25 cm too far left"), a replay shows the angle as a blue band on
+  the ice, and Position in the results and in Stats says how much more you save when you are on it. Only in VR.
+- **A new drill, Hidden puck.** The puck vanishes on its way, so you have to read the blade. Each save hides it sooner, each goal later.
+  How little of its way you need to see is the number to beat; it is kept for each level.
+- Now and then a player skated in at close to 50 km/h for a moment, faster than anybody can. No longer.
+- **Shooters aim under the bar too:** about one shot in ten goes to top center, in every drill but Warm-up, Glove side, Blocker side and
+  Butterfly. Some hit the bar. Until now nobody ever shot there.
+- The results have four pages: Save %, Goals, Position and Shot map. "All my rounds" works on the first three.
+
 ## 0.15.0 (preview), 2026-12-30
 
 - **Players are much faster.** They used to skate at 12 km/h on average, in every league. Now it is 16 in U16 and up to 24 in SM-liiga, with

@@ -29,6 +29,10 @@ WebXR ice hockey goalie trainer, target device Meta Quest 2 with Touch controlle
 - Weak spots (`weakSpots` in `src/stats.js`) leaves out one-sided drills and itself, or it would only prove itself right.
 - Vibration (`src/feel.js`): a list of beats for each piece of gear, sent by `buzz` in `src/main.js`. A new pulse ends the one before it, so beats may not overlap. Web pages on the Quest have had a system bug that sends the right hand's pulse to the left controller and the left hand's to none (seen by others on Horizon OS 2.1, 2026): check that before changing code.
 - "Where goals go in" (`goalPlace`, `PLACES`) follows the owner's own goal sheet: keep the names and their order.
+- Save percentages by place (`aim` in the log, `aimsOf` and `byPlace` in `src/stats.js`) count every shot on goal where it was going, seen from where the goalie stood at the release. So there is no "off pad" or "open net" there, and the two sheets may differ a little.
+- Shots to top center are the zone `TC`: half as often as each corner (`twice` in `src/logic.js`). They pass closest to a tipping player, so `beside` in `src/team.js` gives them more room.
+- The angle (`standing`, `ON_ANGLE` in `src/logic.js`) is measured at the release (`letGo` in `src/main.js`), only in VR. The band in the replay is as wide as what counts.
+- Hidden puck: `SEEN` is a staircase, one number for each level in `set.seen`. It may only hide the puck in flight, before the first touch.
 - Units are metres; the goalie looks towards -z, goal line at z=0.9, left is -x.
 - Quest cannot track legs: pads and body are estimated from head height. A pad keeps its size (`PAD`) and only tilts (`padPose`). The stick is one stiff piece fixed in the blocker hand (`STICK`, `stickPose` in `src/logic.js`) with the sizes of a real senior stick; only the ice turns it. `src/gear.js` draws it from the same numbers the bounces use.
 - After a touch the puck flies on by `bounce` and `freePath`; a save counts once `outcome` says it cannot go in. `BOUNCE` holds estimates, not measurements.

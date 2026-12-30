@@ -4,28 +4,32 @@ export const GOAL_Z = 0.9, NET_W = 1.83, NET_H = 1.22, PUCK_R = 0.045, G = 9.81;
 
 // zones: which corners the drill shoots at. kind 'break': dekes in close. calm: no dekes. cast: who is on the ice (team.js).
 // rebound: attackers shoot pucks the goalie leaves lying in front.
+// Top center comes half as often as each corner: about one shot in ten.
+const twice = list => [...list, ...list, 'TC'], WIDE = twice(['GH', 'BH', 'GL', 'BL']), ANY = twice(['GH', 'BH', 'GL', 'BL', '5H']);
 export const DRILLS = [
   { id: 'warmup', name: 'Warm-up', note: 'Skate in and shoot, no dekes', zones: ['GH', 'BH', 'GL', 'BL'], calm: true },
   { id: 'glove', name: 'Glove side', note: 'High and low to the glove', zones: ['GH', 'GH', 'GL'] },
   { id: 'blocker', name: 'Blocker side', note: 'High and low to the blocker', zones: ['BH', 'BH', 'BL'] },
   { id: 'low', name: 'Butterfly', note: 'Low shots and five-hole', zones: ['GL', 'BL', '5H'] },
-  { id: 'break', name: 'Breakaway', note: 'One on one, dekes in close', zones: ['GH', 'BH', 'GL', 'BL', '5H'], kind: 'break' },
-  { id: 'mixed', name: 'Mixed', note: 'Anything goes', zones: ['GH', 'BH', 'GL', 'BL', '5H'] },
-  { id: 'stand', name: 'Standing shot', note: 'No skating: five shooters, each from their own spot', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'stand' },
-  { id: 'two', name: '2 on 0', note: 'Two alone against you: passes across, then the shot', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'pair' },
-  { id: 'screen', name: 'Screen', note: 'Long shots with a player in front blocking your view', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'screen' },
-  { id: 'power', name: 'Power play', note: 'Your team lost the puck: 2 on 1 the other way', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'odd' },
-  { id: 'kill', name: 'Penalty kill', note: '5 on 4 against you: passes, one-timers and a screen', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'kill' },
-  { id: 'tips', name: 'Tips and rebounds', note: 'The player in front redirects shots and shoots loose pucks', zones: ['GH', 'BH', 'GL', 'BL'], cast: 'tips', rebound: true },
-  { id: 'behind', name: 'Behind the net', note: 'Look over your shoulder: round the net, or a pass out front', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'behind', rebound: true },
-  { id: 'three', name: '3 on 2', note: 'Three against two of your defenders: find the late man', zones: ['GH', 'BH', 'GL', 'BL', '5H'], cast: 'three', rebound: true },
-  { id: 'weak', name: 'Weak spots', note: 'Most shots go where you let in goals', zones: ['GH', 'BH', 'GL', 'BL', '5H'] }, // stats.js chooses the corners
+  { id: 'break', name: 'Breakaway', note: 'One on one, dekes in close', zones: ANY, kind: 'break' },
+  { id: 'mixed', name: 'Mixed', note: 'Anything goes', zones: ANY },
+  { id: 'stand', name: 'Standing shot', note: 'No skating: five shooters, each from their own spot', zones: WIDE, cast: 'stand' },
+  { id: 'two', name: '2 on 0', note: 'Two alone against you: passes across, then the shot', zones: ANY, cast: 'pair' },
+  { id: 'screen', name: 'Screen', note: 'Long shots with a player in front blocking your view', zones: WIDE, cast: 'screen' },
+  { id: 'power', name: 'Power play', note: 'Your team lost the puck: 2 on 1 the other way', zones: ANY, cast: 'odd' },
+  { id: 'kill', name: 'Penalty kill', note: '5 on 4 against you: passes, one-timers and a screen', zones: WIDE, cast: 'kill' },
+  { id: 'tips', name: 'Tips and rebounds', note: 'The player in front redirects shots and shoots loose pucks', zones: WIDE, cast: 'tips', rebound: true },
+  { id: 'behind', name: 'Behind the net', note: 'Look over your shoulder: round the net, or a pass out front', zones: ANY, cast: 'behind', rebound: true },
+  { id: 'three', name: '3 on 2', note: 'Three against two of your defenders: find the late man', zones: ANY, cast: 'three', rebound: true },
+  { id: 'weak', name: 'Weak spots', note: 'Most shots go where you let in goals', zones: ['GH', 'BH', 'GL', 'BL', '5H', 'TC'] }, // stats.js chooses the corners
+  { id: 'hidden', name: 'Hidden puck', note: 'The puck vanishes on its way: read the blade', zones: ANY, calm: true }, // SEEN: for how much of its way it is seen
 ];
-export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole' };
+export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole', TC: 'top center' };
 export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }; // shots per round
 export const clampShots = n => Math.min(SHOTS.max, Math.max(SHOTS.min, Math.round((Number(n) || SHOTS.usual) / SHOTS.step) * SHOTS.step));
 
 export function pickTarget(zone, gloveLeft, rnd = Math.random) {
+  if (zone === 'TC') return { x: (rnd() - 0.5) * 0.5, y: 0.95 + rnd() * 0.17, z: GOAL_Z }; // just under the bar
   const gloveSign = gloveLeft ? -1 : 1, side = zone[0] === 'G' ? gloveSign : zone[0] === 'B' ? -gloveSign : 0;
   const x = side ? side * (0.45 + rnd() * 0.35) : (rnd() - 0.5) * 0.12;
   return { x, y: zone[1] === 'H' && side ? 0.72 + rnd() * 0.38 : PUCK_R, z: GOAL_Z };
@@ -179,20 +183,38 @@ const PIPE = 0.03, half = (x, y) => ({ x, y, z: 0 });
 export const POSTS = [...[-1, 1].map(s => ({ name: 'post', c: { x: s * NET_W / 2, y: NET_H / 2, z: GOAL_Z }, v: half(0, NET_H / 2), r: PIPE })), { name: 'post', c: { x: 0, y: NET_H, z: GOAL_Z }, v: half(NET_W / 2, 0), r: PIPE }];
 // A shot that catches the iron: from just inside, where it goes in off the post, to the middle of the pipe, where it flies out.
 export function atPost(p, rnd) {
-  if (Math.abs(p.x) < 0.2) return p; const near = PIPE + PUCK_R, k = 0.1 * rnd();
-  return p.y > 0.4 && rnd() < 0.35 ? { ...p, x: p.x * 0.8, y: NET_H - near + k } : { ...p, x: Math.sign(p.x) * (NET_W / 2 - near + k) };
+  const top = p.y > 0.4 && Math.abs(p.x) < 0.3; if (!top && Math.abs(p.x) < 0.2) return p; const near = PIPE + PUCK_R, k = 0.1 * rnd();
+  return top ? { ...p, y: NET_H - near + k } : p.y > 0.4 && rnd() < 0.35 ? { ...p, x: p.x * 0.8, y: NET_H - near + k } : { ...p, x: Math.sign(p.x) * (NET_W / 2 - near + k) };
 }
 
 /* ---------- where goals go in ---------- */
 // The places of a goalie coach's goal sheet, as the goalie sees them, for a catcher on the left.
 export const PLACES = [['HG', 'High glove'], ['TC', 'Bardown / top center'], ['HB', 'High blocker'], ['FG', 'Far glove'], ['OFF', 'Off pad / body'], ['FB', 'Far blocker'], ['LG', 'Low glove'], ['5H', '5-hole'], ['LB', 'Low blocker']], OPEN_NET = 'OUT';
 // at: where it crossed the goal line, from: where the shot left, off: it touched the goalie first, head: the goalie's eyes
-export function goalPlace({ at, from, off, head, gloveLeft }) {
-  if (off) return 'OFF'; const k = (head.z - from.z) / (GOAL_Z - from.z), past = from.x + (at.x - from.x) * k - head.x; // how far from the goalie it went by
-  if (Math.abs(past) > 0.85) return OPEN_NET; const high = at.y > 0.6, side = at.x < 0 === gloveLeft ? 'G' : 'B';
+// aim: only where the shot was going, whether it was saved or not: no 'OFF' and no 'OUT'. That is how shots and saves are counted for each place.
+export function goalPlace({ at, from, off, head, gloveLeft, aim = false }) {
+  if (off && !aim) return 'OFF'; const k = (head.z - from.z) / (GOAL_Z - from.z), past = from.x + (at.x - from.x) * k - head.x; // how far from the goalie it went by
+  if (Math.abs(past) > 0.85 && !aim) return OPEN_NET; const high = at.y > 0.6, side = at.x < 0 === gloveLeft ? 'G' : 'B';
   if (!high && Math.abs(past) < 0.2) return '5H'; if (high) return Math.abs(at.x) < 0.3 ? 'TC' : 'H' + side;
   return Math.abs(at.x) > 0.4 && from.x * at.x < 0 && Math.abs(from.x) > 0.8 ? 'F' + side : 'L' + side; // far: from the other side of the ice
 }
+
+/* ---------- standing on the angle ---------- */
+// The angle: the line from the puck to the middle of the net. off: how far from it the goalie's head is when the puck leaves the blade,
+// in metres, + is too far to the goalie's right. lane: where the shot came from, L, M or R as the goalie sees it.
+// null: so close to the net that the post counts, not the angle.
+export const ON_ANGLE = 0.15, LANES = [['L', 'From your left'], ['M', 'From the middle'], ['R', 'From your right']];
+export function standing(from, head) {
+  const x = -from.x, z = GOAL_Z - from.z, l = Math.hypot(x, z); if (l < 2) return null;
+  return { off: ((head.x - from.x) * z - (head.z - from.z) * x) / l, lane: from.x < -1 ? 'L' : from.x > 1 ? 'R' : 'M' };
+}
+export const angleNote = s => (!s ? '' : Math.abs(s.off) <= ON_ANGLE ? 'On your angle' : `${Math.round(Math.abs(s.off) * 100)} cm too far ${s.off > 0 ? 'right' : 'left'}`);
+
+/* ---------- the drill with the hidden puck ---------- */
+// The share of its way that the puck is seen, one number for each level. A save makes it vanish sooner, a goal later: it settles where two of three are saved.
+export const SEEN = { start: 0.6, least: 0, most: 0.9, save: -0.05, goal: 0.1 };
+export const cleanSeen = v => (Number.isFinite(v) ? Math.min(SEEN.most, Math.max(SEEN.least, Math.round(v * 20) / 20)) : SEEN.start);
+export const nextSeen = (v, saved) => cleanSeen(cleanSeen(v) + (saved ? SEEN.save : SEEN.goal));
 
 /* ---------- bounces ---------- */
 // e: how much speed comes back straight off the surface, grip: how much it slows the puck along the surface.

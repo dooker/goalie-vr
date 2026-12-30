@@ -32,9 +32,9 @@ test('each replay comes from another side: all of them in turn, never twice in a
 test('weak spots: more shots where goals went in, but every corner gets some', () => {
   const r = (drill, places) => [1, drill, 0, 80, 20, 10, 0, places, 0], part = (w, c) => w.zones.filter(z => z === c).length / w.zones.length;
   assert.deepEqual(S.weakSpots([]).top, []); assert.deepEqual(S.weakSpots([r('mixed', { LG: 3 })]), { zones: S.CORNERS, top: [], goals: 3 });
-  const w = S.weakSpots([r('mixed', { LG: 6, FG: 3, '5H': 2, HB: 1, OFF: 9, OUT: 4 })]); assert.equal(w.zones.length, 20); assert.equal(w.top[0], 'GL'); assert.ok(part(w, 'GL') > 0.4); for (const c of S.CORNERS) assert.ok(part(w, c) >= 0.1, c); assert.equal(w.goals, 12);
+  const w = S.weakSpots([r('mixed', { LG: 6, FG: 3, '5H': 2, HB: 1, OFF: 9, OUT: 4 })]); assert.equal(w.zones.length, 20); assert.equal(w.top[0], 'GL'); assert.ok(part(w, 'GL') > 0.4); for (const c of S.CORNERS) assert.ok(part(w, c) >= (c === 'TC' ? 0.05 : 0.1), c); assert.equal(w.goals, 12);
   assert.deepEqual(S.weakSpots([r('glove', { HG: 50 }), r('weak', { HG: 50 })]).top, [], 'one-sided drills say nothing about the rest');
-  assert.equal(S.weakSpots([r('mixed', { HG: 40 }), r('mixed', { LB: S.LATELY })]).top[0], 'BL', 'the last goals count'); assert.equal(S.weakSpots([r('mixed', { TC: 10 })]).top.length, 2);
+  assert.equal(S.weakSpots([r('mixed', { HG: 40 }), r('mixed', { LB: S.LATELY })]).top[0], 'BL', 'the last goals count'); assert.deepEqual(S.weakSpots([r('mixed', { TC: 10 })]).top, ['TC']);
   assert.ok(L.DRILLS.find(d => d.id === 'weak').zones.every(z => S.CORNERS.includes(z)));
 });
 test('the scoreboard says how far off the catcher was', () => {

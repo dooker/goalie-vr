@@ -7,8 +7,8 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Fifteen drills, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
-round, goals again in slow motion, stats for every drill, and gear in your own colours.
+Sixteen drills, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
+round, goals again in slow motion, save percentages for each place in the net, and gear in your own colours.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Penalty kill as the goalie sees it: nine players, one of them blocking the view](docs/screenshot.jpg)
@@ -171,6 +171,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 | 3 on 2 | Two wings and a middle man against two of your defenders. He drives to the net or comes late. They shoot pucks you leave lying |
 | Behind the net | Look over your shoulder: a player comes round the net, or passes out front |
 | Weak spots | One shooter at a time. Most shots go where you let in goals in the other drills; the menu says where |
+| Hidden puck | One shooter at a time. The puck vanishes on its way: read the blade. Each save hides it sooner, each goal later |
+
+About one shot in ten goes to top center, just under the bar, except in Warm-up, Glove side, Blocker side and Butterfly.
 
 ## Players
 
@@ -185,9 +188,18 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 ## Stats
 
 The menu shows the save percentage of each drill at the level you have chosen. **Stats** lists rounds, shots, save percentage and
-best round for every drill; press one for its progress and for where the goals go in. A shot off the post is not a shot on
+best round for every drill; press one for its progress, its save percentages, its goals and your position. A shot off the post is not a shot on
 goal. A round you leave early counts for the percentage, not as a best round. The results stay in the browser of the headset:
 clearing its data deletes them.
+
+**Save %:** how many of the shots to each place you saved, such as 9 of 10 high glove: 90%. Red is below your own average, green above; a
+place gets a color after 5 shots. It shows after each round and in Stats. A goal off your pads counts where the shot was going. Rounds from before
+0.16 kept only the goals and are not in it.
+
+**Position:** the angle is the line from the puck to the middle of the net. When a shot leaves the blade, the game measures how far your head is from
+that line; within 15 cm is on it. The scoreboard says it after each shot, a replay shows the angle as a blue band on the ice, and the page
+compares your saves on and off it. "After a shot: Say nothing" on that page hides both. Only in VR: on a computer you cannot move. Shots
+from right beside the net are left out.
 
 ## Your gear
 
@@ -217,6 +229,7 @@ No real brands are included. What you type stays in the headset.
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
 - `src/stats.js`: what is kept of each round, and the sums
+- `ON_ANGLE` in `src/logic.js`: how close to the line counts as on it; `SEEN`: how the hidden puck gets harder
 - `src/paint.js`: colours, areas, ready sets and brands of your gear; `src/makes.js`: the shapes and pictures of each brand
 - `src/ice.js`, `src/horn.js`, `src/flourish.js`: the sounds, made in code
 - `src/notes.js`: the feedback you write in the game
