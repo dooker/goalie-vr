@@ -1,5 +1,6 @@
 // The last seconds of play, kept so that a goal or a save can be shown again, slower. Pure: main.js records, replay.js draws.
-// A moment: n, a flat list of numbers (SLOTS says which), and men: who does what, { play, t } for each player on the ice.
+// A moment: n, a flat list of numbers (SLOTS says which), and men: who does what, { play, t } for each player on the ice. In a game nothing is
+// planned, so there it is { pose, no }, and more has the officials and the other goalie.
 export const SLOTS = { glove: 0, gloveQ: 3, blocker: 7, blockerQ: 10, head: 14, headQ: 17, puck: 21, close: 24, yaw: 25, leanX: 26, leanZ: 27, down: 28 };
 const TURNS = [SLOTS.gloveQ, SLOTS.blockerQ, SLOTS.headQ]; // four numbers that belong together: a direction
 export const KEEP = 6; // seconds
@@ -7,6 +8,12 @@ export const KEEP = 6; // seconds
 // longest: the flight never takes longer than this to watch, hold: the picture stands still at the end.
 export const SHOW = { before: 0.6, after: 0.1, saved: 0.45, run: 0.5, fly: 0.2, longest: 4, hold: 1 };
 
+// Between two poses, or anything else made of numbers. Directions go the short way round; whoever jumped (on or off the ice) does not glide there.
+const ROUND = new Set(['yaw', 'th']);
+export function blend(a, b, k) {
+  if (a === b) return a; if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * k; if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return a; if (Array.isArray(a)) return a.map((v, i) => blend(v, b[i], k));
+  if (Math.abs(a.x - b.x) > 1 || Math.abs(a.z - b.z) > 1) return a; const o = {}; for (const f in a) o[f] = ROUND.has(f) && typeof b[f] === 'number' ? a[f] + Math.atan2(Math.sin(b[f] - a[f]), Math.cos(b[f] - a[f])) * k : blend(a[f], b[f], k); return o;
+}
 export function mix(a, b, k) {
   const n = a.n.map((v, i) => v + (b.n[i] - v) * k);
   for (const q of TURNS) { // the short way round, and of length one again
@@ -14,7 +21,7 @@ export function mix(a, b, k) {
     for (let i = q; i < q + 4; i++) { n[i] = a.n[i] + (s * b.n[i] - a.n[i]) * k; l += n[i] ** 2; } l = Math.sqrt(l) || 1; for (let i = q; i < q + 4; i++) n[i] /= l;
   }
   // a player who started something else in between is shown as he was
-  return { n, men: a.men.map((m, i) => (m.play && b.men[i]?.play === m.play ? { play: m.play, t: m.t + (b.men[i].t - m.t) * k } : m)) };
+  return { n, more: blend(a.more, b.more, k), men: a.men.map((m, i) => (m.pose ? { no: m.no, pose: m.no === b.men[i]?.no ? blend(m.pose, b.men[i].pose, k) : m.pose } : m.play && b.men[i]?.play === m.play ? { play: m.play, t: m.t + (b.men[i].t - m.t) * k } : m)) };
 }
 const read = list => t => {
   if (!list.length) return null; let lo = 0, hi = list.length - 1; if (t <= list[0].at) return list[0]; if (t >= list[hi].at) return list[hi];

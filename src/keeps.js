@@ -30,7 +30,7 @@ export function pack(film, poseOf, about, now = Date.now()) {
   const T = film.tape, t0 = film.released, c = clip(t0, film.end, T.from, T.until, SHOW.saved), list = piece(T.moments, c.from, c.to).moments, n = Math.max(2, Math.ceil((c.to - c.from) * HZ) + 1), rows = film.men.map(() => []);
   for (let j = 0; j < n; j++) T.at(c.from + (c.to - c.from) * j / (n - 1)).men.forEach((m, i) => rows[i].push(flat(poseOf(m, i))));
   return { v: 1, id: now.toString(36), at: now, ...about, left: film.left, standY: film.standY, vr: film.vr, end: film.end - t0, from: film.from, stood: film.stood ?? null, span: [c.from - t0, c.to - t0],
-    men: film.men.map((m, i) => ({ defend: !!m.defend, front: !!m.front, p: text(rows[i].every(r => r.every((v, k) => v === rows[i][0][k])) ? rows[i][0] : rows[i].flat()) })), // who only stands there takes one row
+    men: film.men.map((m, i) => ({ defend: !!m.defend, front: !!m.front, ...(m.no ? { no: m.no } : {}), p: text(rows[i].every(r => r.every((v, k) => v === rows[i][0][k])) ? rows[i][0] : rows[i].flat()) })), // who only stands there takes one row
     t: text(list.map(m => m.at - t0)), n: text(list.flatMap(m => m.n)) };
 }
 // Back to a film that can be shown.

@@ -7,11 +7,11 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Twenty-six drills in five folders, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
+Play whole games with two teams, referees, penalties, overtime and a shootout, or train: twenty-six drills in five folders, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
 round, goals again in slow motion, save percentages for each place in the net, and gear in your own colours.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
-![Penalty kill as the goalie sees it: nine players, one of them blocking the view](docs/screenshot.jpg)
+![A game as the goalie sees it: two teams, the officials, the benches and the scoreboard](docs/screenshot.jpg)
 
 > **Preview.** Runs at 90 frames per second on a real Quest 2. Still being tuned.
 
@@ -152,11 +152,27 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   the menu has all you kept (up to 24): watch one, watch all, or delete. They stay in this browser.
 - Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
-- A or X: leave the round
+- A or X: leave the round. In a game: pause, and once more to leave
+- B or Y in a game: play on after a pause, start the next period, or see your last save again after a whistle
 - In Tips and rebounds, Behind the net, 3 on 1 and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.
   Lean down or drop to your knees and the pads tilt with the skates sliding out: the gap between the knees stays, and
   there is room under the pads. The go-down button lays them flat and closes the gap.
+
+## A game
+
+"Play a game" in the menu. You are the goalie of the blue team; the others wear white.
+
+- **Length:** periods of 5, 10, 15 or 20 minutes, one or three of them. The clock stops at every whistle, so three times 5 minutes takes about 20.
+- **Rules:** offside, icing, and two minutes for a penalty: the referee's arm goes up, and he blows once the other team loses the puck. A goal
+  against the smaller team ends its penalty. Never fewer than three players.
+- **Your part:** close the catcher on the puck and hold it for a second for a whistle, or open it and play goes on. Cover a puck that lies still
+  in front of you. Your stick can poke it away from an attacker who comes too close.
+- **A tie:** 5 minutes of three against three, the next goal wins, then a shootout: three shots each, and on until one scores and the other does not.
+  "Only a shootout" goes straight there.
+- The league sets how fast they skate, pass and shoot and how well they do it; Speeds changes the first three. Drill formations play no part.
+
+Shots, saves and places count in Stats, under Games.
 
 ## Drills
 
@@ -243,12 +259,13 @@ No real brands are included. What you type stays in the headset.
 - `src/logic.js`: drills, shot zones, speeds, size of the body and pads
 - `src/play.js`: how shooters skate, deke, fake and shoot, the levels (`LEVELS`) and shooting early or late (`STYLES`)
 - `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
+- `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies and the benches
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
 - `src/stats.js`: what is kept of each round, and the sums
 - `ON_ANGLE` in `src/logic.js`: how close to the line counts as on it; `SEEN`: how the hidden puck gets harder
 - `src/paint.js`: colours, areas, ready sets and brands of your gear; `src/makes.js`: the shapes and pictures of each brand
-- `src/ice.js`, `src/horn.js`, `src/flourish.js`: the sounds, made in code
+- `src/ice.js`, `src/horn.js`, `src/flourish.js`, `src/crowd.js`: the sounds, made in code
 - `src/notes.js`: the feedback you write in the game
 - `src/feel.js`: what each save feels like in the controllers
 - `src/tape.js`: records the last seconds and sets the pace of the replay; `src/replay.js`: its screen and cameras (`VIEWS`); `src/head.js`: the goalie's head in it

@@ -18,6 +18,9 @@ import { buildGear, POCKET, CUFF, BOARD } from './gear.js';
 import { SQUAD, loadPlayers, movePlayer } from './player.js';
 import { buildMenu, buildScoreboard } from './board.js';
 import * as V from './version.js';
+import { murmur, cheer, whistle } from './crowd.js';
+import { makeMatch, mmss, LENGTHS, MID } from './match.js';
+import { buildShow } from './show.js';
 import { goalieBody, posture, nearest } from './body.js';
 import { areaSize, tooSmall, outline } from './area.js';
 
@@ -35,17 +38,18 @@ function setCast(drill) {
   const C = castOf(drill, set.forms[drill.id]); if (C === cast) return; cast = C; seat(C.men);
 }
 function seat(men) {
-  bodies.forEach(b => b.show(false)); let them = 0, own = SQUAD; team = men.map(man => { const body = bodies[man.defend ? own++ : them++]; return { man, body, play: null, t: 0 }; }); dress();
+  bodies.forEach(b => b.show(false)); let them = 0, own = SQUAD; team = men.map(man => { const body = bodies[man.defend ? own++ : them++]; body.wear(man.no ?? null); body.near(0); return { man, body, play: null, t: 0 }; }); dress();
 }
 const dress = () => team.forEach(m => m.body.show(game.mode === 'play' || game.mode === 'show' || !m.man.front)); // the one in front would stand in the menu
 const puck = buildPuck(scene), gear = buildGear(scene), menu = buildMenu(scene), score = buildScoreboard(scene), replay = buildReplay(scene), tape = buildTape(), camera2 = buildDeck(Object.keys(VIEWS));
 
 /* ---------- settings ---------- */
 const KEY = 'goalie-trainer-v1'; // the app's first name; a new key would lose everyone's results
-const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms: {}, style: 'mixed', styles: {}, goals: {}, own: {}, gear: null, sounds: 'real', gloveLeft: true, tapDown: false, replay: 'loop', review: 'on', angle: 'on', seen: {}, best: {} }; // replay: off, once or loop; review: a button shows the last save again; angle: say after a shot whether you stood right; seen: the hidden puck, for each level
+const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms: {}, style: 'mixed', styles: {}, goals: {}, own: {}, gear: null, sounds: 'real', gloveLeft: true, tapDown: false, replay: 'loop', review: 'on', angle: 'on', seen: {}, best: {}, game: { minutes: 5, periods: 3 } }; // replay: off, once or loop; review: a button shows the last save again; angle: say after a shot whether you stood right; seen: the hidden puck, for each level
 try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 if (!L.DRILLS.some(d => d.id === set.drill)) set.drill = 'warmup';
 set.shots = L.clampShots(set.shots); set.best = set.best || {}; set.forms ||= {}; set.styles ||= {}; set.goals ||= {}; set.own = cleanOwn(set.own, L.DRILLS); setOwn(set.own); set.gear = cleanGear(set.gear); gear.wear(set.gear); replay.head.wear(set.gear); if (!STYLES.some(s => s.id === set.style)) set.style = 'mixed'; if (!['off', 'once'].includes(set.replay)) set.replay = 'loop'; if (set.review !== 'off') set.review = 'on'; if (set.angle !== 'off') set.angle = 'on'; if (!set.seen || typeof set.seen !== 'object') set.seen = {};
+set.game = { minutes: LENGTHS.includes(set.game?.minutes) ? set.game.minutes : 5, periods: set.game?.periods === 1 ? 1 : 3 };
 if (!set.leagues) { set.level = Math.max(0, LEVELS.findIndex(l => l.key === set.level)); set.leagues = true; } if (!LEVELS[set.level]) set.level = 0; // versions before 0.10 had three levels
 if (!set.average) { set.speed = 0.85 * (Number(set.speed) || 60); set.average = true; } for (const id in SPEEDS) set[id] = clampSpeed(id, set[id], set.level); // before 0.15 speed was the most, not the average: this shoots as hard as it did
 for (const c of ['stand', 'power', 'screen', 'tips']) if (set.styles[c + ':']) { set.styles[c + ':usual'] ??= set.styles[c + ':']; delete set.styles[c + ':']; } // before 0.11 these had no formation to name
@@ -54,24 +58,30 @@ const BOOK = 'goalie-trainer-rounds'; let rounds = []; try { rounds = S.clean(JS
 const sums = new Map(), levelKey = i => (i == null ? null : LEVELS[i].key);
 function tally(drill, level = null) { const k = drill + ':' + level; if (!sums.has(k)) sums.set(k, S.sum(rounds, drill, levelKey(level), set.best)); return sums.get(k); }
 function keepRound(left) { // left: the player left before the last shot
-  if (!game.log.length) return; rounds = [...rounds, S.roundOf({ drill: set.drill, level: LEVELS[set.level].key, kmh: set.speed, log: game.log, left, seen: hides() ? seenNow() : null })].slice(-S.KEEP); sums.clear(); try { localStorage.setItem(BOOK, JSON.stringify(rounds)); } catch {}
+  if (!game.log.length) return; rounds = [...rounds, S.roundOf({ drill: game.match ? 'match' : set.drill, level: LEVELS[set.level].key, kmh: set.speed, log: game.log, left, seen: hides() ? seenNow() : null })].slice(-S.KEEP); sums.clear(); try { localStorage.setItem(BOOK, JSON.stringify(rounds)); } catch {}
 }
 function allPlaces() { const n = { ...set.goals }, o = tally(null).places; for (const k in o) n[k] = (n[k] ?? 0) + o[k]; return n; }
+const GAMES = 'goalie-trainer-games'; let games = []; try { games = S.cleanGames(JSON.parse(localStorage.getItem(GAMES))); } catch {} // won and lost
 let keeps = []; try { keeps = readKeeps(localStorage); } catch {} // the saves you kept
 let notes = []; const readNotes = () => { try { notes = cleanNotes(JSON.parse(localStorage.getItem(NOTES))); } catch {} }, went = []; readNotes(); // went: what went wrong in the background
 for (const k of ['error', 'warn']) { const was = console[k]; console[k] = (...a) => { went.push(a.map(String).join(' ').slice(0, 200)); went.splice(0, went.length - 8); was.apply(console, a); }; } addEventListener('error', e => { went.push(String(e.message).slice(0, 200)); });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch {} };
 
 /* ---------- sound (made in code, no files) ---------- */
-let ac = null; const waves = {}, ear = new T.Vector3(); const RATE = 24000, MADE = { goal: [horn(RATE), 0.45], nice: [flourish(RATE), 0.5], ...Object.fromEntries(Object.entries(ICE).map(([k, f]) => [k, [f(RATE), { skate: 0.16, pass: 0.4, post: 0.75, slap: 0.8 }[k] ?? 0.65]])) }; // made once, while loading: too slow for one frame
+let ac = null; const waves = {}, ear = new T.Vector3(); const RATE = 24000, MADE = { goal: [horn(RATE), 0.45], nice: [flourish(RATE), 0.5], murmur: [murmur(RATE), 0], cheer: [cheer(RATE), 0.5], groan: [cheer(RATE, false), 0.32], whistle: [whistle(RATE), 0.6], ...Object.fromEntries(Object.entries(ICE).map(([k, f]) => [k, [f(RATE), { skate: 0.16, pass: 0.4, post: 0.75, slap: 0.8 }[k] ?? 0.65]])) }; // made once, while loading: too slow for one frame
 function wakeSound() { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} }
 // at: where it happens. Further away is softer, and it comes from that side.
-const EXTRA = new Set(['skate', 'pass', 'post']);
+const EXTRA = new Set(['skate', 'pass', 'post', 'cheer', 'groan']), SAME = new Set(['goal', 'nice', 'cheer', 'groan']);
+// The people in the hall, as long as a game lasts. loud: 0 is silence.
+let hall = null; function crowd(loud) {
+  try { if (!hall && loud > 0 && ac?.state === 'running' && set.sounds !== 'few') { const [wave] = MADE.murmur, b = ac.createBuffer(1, wave.length, RATE), n = ac.createBufferSource(), v = ac.createGain(); b.copyToChannel(wave, 0); n.buffer = b; n.loop = true; v.gain.value = 0; n.connect(v).connect(ac.destination); n.start(); hall = { n, v, loud: 0 }; }
+    if (!hall || Math.abs(hall.loud - loud) < 0.004) return; hall.loud = loud; hall.v.gain.setTargetAtTime(loud, ac.currentTime, loud ? 0.8 : 0.15); if (!loud) { hall.n.stop(ac.currentTime + 1); hall = null; } } catch (e) { console.warn('crowd:', e.message); }
+}
 function sound(kind, at, loudness = 1) {
   if (EXTRA.has(kind) && set.sounds === 'few') return;
   if (!ac || ac.state !== 'running') return;
   const now = ac.currentTime, out = ac.createGain(); out.connect(ac.destination);
-  if (MADE[kind]) { const [wave, loud] = MADE[kind], b = waves[kind] ?? ac.createBuffer(1, wave.length, RATE), n = ac.createBufferSource(); waves[kind] ??= b; if (waves[kind] === b) b.copyToChannel(wave, 0); n.buffer = waves[kind]; if (kind !== 'goal' && kind !== 'nice') n.playbackRate.value = 0.94 + Math.random() * 0.12; // never twice quite the same
+  if (MADE[kind]) { const [wave, loud] = MADE[kind], b = waves[kind] ?? ac.createBuffer(1, wave.length, RATE), n = ac.createBufferSource(); waves[kind] ??= b; if (waves[kind] === b) b.copyToChannel(wave, 0); n.buffer = waves[kind]; if (!SAME.has(kind)) n.playbackRate.value = 0.94 + Math.random() * 0.12; // never twice quite the same
     let far = 1; if (at) { ear.set(at.x, at.y ?? 0, at.z); camera.worldToLocal(ear); const d = ear.length(); far = 1 / (1 + d / 7); if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = 0.8 * ear.x / Math.max(1, d); n.connect(p).connect(out); } } if (!at || !ac.createStereoPanner) n.connect(out);
     out.gain.value = loud * loudness * far; n.start(); return; }
   const [len, vol] = { news: [0.7, 0.3] }[kind];
@@ -138,7 +148,7 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { mous
 renderer.domElement.addEventListener('pointerdown', e => { if (renderer.xr.isPresenting) return; wakeSound(); const id = readPointer(e); if (game.phase === 'replay') { const hit = ray.intersectObject(replay.skip)[0], b = hit && replay.press(hit.uv); if (b) return b === 'stop' ? watch() : second(); } mouse.touch = e.pointerType !== 'mouse'; mouse.held = !mouse.touch; if (id === 'shots') { mouse.slides = true; setShots(menu.slide(mouse.uv)); } else take(mouse, id, mouse.uv); });
 addEventListener('keydown', e => {
   if (game.mode === 'menu' && app.page === 'keys' && document.activeElement !== say && !e.metaKey && !e.ctrlKey) { const k = { Enter: 'done', Escape: 'cancel', Backspace: 'erase', ' ': 'space' }[e.key] ?? (/^[\wåäöÅÄÖ!?,.-]$/.test(e.key) ? app.typing.max > 40 ? e.key : e.key.toUpperCase() : ''); if (k) { e.preventDefault(); key(k, true); save(); redraw(); } return; }
-  if (e.key === 'Enter' && game.mode === 'play' && (game.phase === 'replay' || canWatch())) { e.preventDefault(); return watch(); }
+  if (e.key === 'Enter' && game.mode === 'play' && (game.match || game.phase === 'replay' || canWatch())) { e.preventDefault(); return watch(); }
   if (game.mode === 'show' && /^(Enter|Escape)$/.test(e.key)) { e.preventDefault(); return watch(); }
   if (e.key === 'Escape' && game.mode === 'play') leave(); if (e.code === 'Space' && game.mode === 'play') { down.key = true; e.preventDefault(); } });
 addEventListener('keyup', e => { if (e.code === 'Space') down.key = false; }); addEventListener('blur', () => { down.key = false; });
@@ -155,12 +165,12 @@ const app = { folder: null, shown: null, span: 'round', seen: null, about: 'all'
 // how each attacker of the chosen drill and formation plays: his own way, or like all the others
 const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id = formId()) => set.drill + ':' + (id ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
-const redraw = () => menu.draw({ ...set, ...app, tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
+const redraw = () => menu.draw({ ...set, ...app, record: S.record(games), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
-  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play' || m === 'show'; replay.close(); if (m !== 'play') { game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
+  game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play' || m === 'show'; replay.close(); if (m !== 'play') { game.match = null; show.close(); crowd(0); $('stop').textContent = 'Stop round'; $('again').textContent = 'Watch it again'; game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
   rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
-function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; say.blur(); Object.assign(app, { page: 'main', span: 'round', say: '', held: null, sure: false, from0: 0 }); setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
+function toMenu(result = null) { setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; say.blur(); Object.assign(app, { page: result?.match ? 'sheet' : 'main', span: 'round', say: '', held: null, sure: false, from0: 0 }); setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
 // The keyboard page. done: what to do with the text.
 function type(title, was, max, done) { app.typing = { title, text: was, max, done, from: app.page }; app.page = 'keys'; }
 // The headset's own keyboard writes into a field of the page nobody sees; it also takes dictation. Not every browser has one in VR: then there is ours.
@@ -177,14 +187,15 @@ function key(k, own = false) { // own: from a real keyboard, as it is
   else if (k === 'headset') return ownKeyboard();
   else if (k === 'erase') T.text = T.text.slice(0, -1); else if (T.text.length < T.max) T.text += k === 'space' ? ' ' : !own && T.max > 40 && !/(^|[.!?] ?)$/.test(T.text) ? k.toLowerCase() : k; // a longer text is not all in capitals
 }
-function leave() { if (game.shots >= game.total) return endRound(); keepRound(true); toMenu(); } // after the last shot the round is complete, also during its replay
+function leave() { if (game.mode !== 'play') return; if (game.match) return leaveMatch(); if (game.shots >= game.total) return endRound(); keepRound(true); toMenu(); } // after the last shot the round is complete, also during its replay
 function press(id) {
   if (!id || game.mode !== 'menu') return;
   if (id === 'space') { area.ok = true; return redraw(); }
-  if (id === 'start') return startRound();
+  if (id === 'start') return startRound(); if (id === 'play' || id === 'solo') return startMatch(id === 'solo');
+  if (id.startsWith('len:')) set.game.minutes = +id.slice(4); if (id.startsWith('per:')) set.game.periods = +id.slice(4);
   if (id === 'update') return V.update();
   const sure = app.sure; app.sure = false; app.say = '';
-  if (id.startsWith('page:')) { const to = id.slice(5); if (to === 'speeds') app.from = app.page === 'settings' ? 'settings' : 'main'; if (to === 'notes') readNotes(); app.page = to; app.dirty = true; }
+  if (id.startsWith('page:')) { const to = id.slice(5); if (to === 'speeds') app.from = ['settings', 'game'].includes(app.page) ? app.page : 'main'; if (to === 'notes') readNotes(); app.page = to; app.dirty = true; }
   if (id === 'note:new') type('What is wrong or missing?', '', NOTE_MAX, keepNote);
   if (id.startsWith('seen:')) app.seen = id === 'seen:all' ? null : +id.slice(5);
   if (id.startsWith('stat:')) { app.about = id.slice(5); app.page = 'stat'; }
@@ -214,7 +225,7 @@ function press(id) {
   if (id.startsWith('hand:')) set.gloveLeft = id === 'hand:left';
   if (id.startsWith('replay:')) set.replay = id.slice(7); if (id.startsWith('review:')) set.review = id.slice(7); if (id.startsWith('angle:')) set.angle = id.slice(6); if (id.startsWith('span:')) app.span = id.slice(5);
   if (id === 'hold' || id === 'tap') set.tapDown = id === 'tap';
-  if (id === 'menu') game.result = null;
+  if (id === 'menu') { game.result = null; app.page = 'main'; } // the page of the results that was open does not exist without them
   if (id.startsWith('keep:')) { const f = game.result?.best[+id.slice(5)]; if (f) app.say = keepFilm(f); }
   if (id.startsWith('drop:')) { if (sure !== id) app.sure = id; else { const k = id.slice(5); try { localStorage.removeItem(KEEPS + k); } catch {} keeps = keeps.filter(o => o.id !== k); game.result?.best.forEach(f => { if (f.kept === k) f.kept = null; }); } } // asked twice
   if (id.startsWith('from:')) app.from0 = +id.slice(5);
@@ -238,10 +249,10 @@ function nextShot() {
 }
 let clock = 0;
 function moveTeam(dt) {
-  clock += dt;
+  clock += dt; if (game.match) return moveMatch(dt);
   team.forEach((m, i) => {
     if (m.play && (m.t += dt * (m.play.rate ?? 1)) >= m.play.end) m.play = null;
-    const now = game.phase === 'replay' ? game.replay.now.men[i] : m, { play } = now; // in a replay they do again what they did, while their own time goes on unseen
+    const now = game.phase === 'replay' ? game.replay.now.men[i] : m, { play } = now; if (now.pose && game.mode === 'show') m.body.show(now.pose.z < 40); // in a replay they do again what they did, while their own time goes on unseen
     m.pose = game.phase === 'replay' ? poseOf(now, m.man) : play ? samplePlay(play, m.t) : idlePose(m.man); movePlayer(m.body, m.pose, clock + i * 1.3);
     const push = Math.floor((m.pose.phase ?? 0) / Math.PI); if (push !== m.push && m.pose.stride > 0.25 && game.mode === 'play' && game.phase !== 'replay') sound('skate', m.pose, Math.min(1.4, 0.5 + m.pose.stride)); m.push = push; // one scrape for each push
   });
@@ -372,7 +383,7 @@ function wristsNow(left = set.gloveLeft) { const worn = [gear.glove, gear.blocke
 const HQ = new T.Quaternion(), wasAt = [new T.Vector3(), new T.Quaternion(), new T.Vector3(), new T.Quaternion()];
 function record() {
   const { glove: a, blocker: b } = gear, h = headPos(), p = puck.puck.position; camera.getWorldQuaternion(HQ);
-  tape.add(clock, { n: [...a.position, ...a.quaternion, ...b.position, ...b.quaternion, h.x, h.y, h.z, ...HQ, p.x, p.y, p.z, grab.k, game.yaw, game.lean.x, game.lean.z, down.k], men: team.map(m => ({ play: m.play, t: m.t })) });
+  tape.add(clock, { n: [...a.position, ...a.quaternion, ...b.position, ...b.quaternion, h.x, h.y, h.z, ...HQ, p.x, p.y, p.z, grab.k, game.yaw, game.lean.x, game.lean.z, down.k], ...(game.match ? { more: moreNow(), men: game.match.men.map(m => ({ no: m.no, pose: m.pose })) } : { men: team.map(m => ({ play: m.play, t: m.t })) }) });
 }
 let noReplay = false; const replays = () => set.replay !== 'off' && !noReplay && !drill().rapid, canRecord = () => !noReplay; // noReplay: it went wrong once, so not again until the page is opened anew
 const point = (n, i) => ({ x: n[i], y: n[i + 1], z: n[i + 2] });
@@ -416,17 +427,17 @@ function second() {
 }
 // Every time from somewhere else, and not from where a player stands in the way.
 function otherAngle() {
-  const { c, film } = game.replay, men = [c.shot, (c.shot + c.to) / 2, c.to].flatMap(t => film.tape.at(t).men.map((m, i) => poseOf(m, team[i].man)));
-  replay.turn(camera2(id => !hidden(id, film.from, men)), film.from, film.saved ? 'Your save' : 'The goal', ...labels());
+  const { c, film } = game.replay, men = [c.shot, (c.shot + c.to) / 2, c.to].flatMap(t => film.tape.at(t).men.map((m, i) => poseOf(m, team[i].man))).map(p => (film.far ? { x: -p.x, z: 2 * MID - p.z } : p));
+  replay.turn(camera2(id => !hidden(id, film.from, men)), film.from, film.saved ? 'Your save' : film.far ? 'Your team scores' : 'The goal', ...labels()); if (film.far) { const { eye } = replay; eye.position.set(-eye.position.x, eye.position.y, 2 * MID - eye.position.z); eye.quaternion.premultiply(HALF); eye.updateMatrixWorld(); }
 }
 const labels = () => { const { film } = game.replay, stop = shown ? 'back' : game.shots >= game.total ? 'results' : 'play on'; return [renderer.xr.isPresenting ? 'B or Y: ' + stop : stop[0].toUpperCase() + stop.slice(1), film.stood ? L.angleNote(film.stood) : '', otherButton()]; }, label = () => replay.label(replay.what, ...labels());
 // The last shot can be watched until the next one leaves the blade.
-const canWatch = () => game.mode === 'play' && set.review === 'on' && !noReplay && !!game.film && /^(after|wait|rush)$/.test(game.phase) && !(game.phase === 'after' && !game.film.saved && replays());
+const canWatch = () => game.mode === 'play' && set.review === 'on' && !noReplay && !!game.film && (game.match ? !!game.film.tape && /^(dead|pre|goal|over)$/.test(game.match.phase) && !game.due && game.phase !== 'replay' : /^(after|wait|rush)$/.test(game.phase)) && !(game.phase === 'after' && !game.film.saved && replays()); const HALF = new T.Quaternion(0, 1, 0, 0); // half a turn: the same view of the other net
 // The button (B or Y): stops a replay, or shows the last shot.
-function watch() { if (game.mode === 'show') return closeShow(); if (game.mode !== 'play') return; if (game.phase === 'replay') nextUp(); else if (canWatch()) startReplay(); }
-function offerFilm() { const can = canWatch(); if (can === game.offered) return; game.offered = can; $('again').hidden = !can || renderer.xr.isPresenting; if (renderer.xr.isPresenting) score.hint(can ? 'B or Y: watch it again' : usual(), true); }
+function watch() { if (game.mode === 'show') return closeShow(); if (game.mode !== 'play') return; if (game.phase === 'replay') nextUp(); else if (game.match && game.paused) pause(false); else if (game.match?.phase === 'break') game.match.go(); else if (canWatch()) startReplay(); }
+function offerFilm() { if (game.match) return; const can = canWatch(); if (can === game.offered) return; game.offered = can; $('again').hidden = !can || renderer.xr.isPresenting; if (renderer.xr.isPresenting) score.hint(can ? 'B or Y: watch it again' : usual(), true); }
 function runReplay(dt) {
-  const r = game.replay; if ((r.s += dt) >= r.c.long) { if (shown?.reel) return nextShow(); if (!shown && set.replay === 'once') return nextUp(); r.s = 0; otherAngle(); }
+  const r = game.replay; if ((r.s += dt) >= r.c.long) { if (shown?.reel) return nextShow(); if (!shown && (set.replay === 'once' || r.film.far)) return nextUp(); r.s = 0; otherAngle(); }
   const t = r.c.time(r.s); r.now = r.film.tape.at(t); r.due -= dt; puck.set(point(r.now.n, AT.puck)); replay.along((t - r.c.shot) / (r.c.to - r.c.shot));
 }
 // Your gear where it was, the picture for the screen, and your gear back in your hands (on a flat screen it would cover the picture: there it is gone until the next shot).
@@ -439,10 +450,87 @@ function drawReplay() {
   } finally { const here = renderer.xr.isPresenting; game.standY = tall; gear.hands(set.gloveLeft); gear.bodied = here; gear.show(here && game.mode === 'play'); [a.position, a.quaternion, b.position, b.quaternion].forEach((v, i) => v.copy(wasAt[i])); gear.squeeze(grab.k); follow(headPos(), down.k, game.yaw, game.lean); }
 }
 // The shot is over, and so is its replay: the next one, or the results.
-function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = drill().rapid ? -0.05 : -0.3 - Math.random() * 0.7; } }
+function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); if (game.match) { game.phase = 'match'; game.before = null; return; } puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = drill().rapid ? -0.05 : -0.3 - Math.random() * 0.7; } }
+
+/* ---------- a whole game ---------- */
+const show = buildShow(scene, bodies, { glove: FACE.glove, blocker: FACE.blocker }), WHO = ['Vantaa', 'Your team'], RED = '#ff8a91', GREEN = '#5fd38a', YELLOW = '#ffd447';
+function startMatch(solo) {
+  const { minutes, periods } = set.game, M = makeMatch({ minutes, periods, level: set.level, kmh: set.speed, skate: set.skate, pass: set.pass, gloveLeft: set.gloveLeft, shootout: solo });
+  Object.assign(game, { total: Infinity, shots: 0, saves: 0, posts: 0, knocks: 0, knocker: '', knockAt: 0, miss: null, log: [], result: null, before: null, standY: Math.max(1, headPos().y), best: [], film: null, due: null, touched: null, stood: null, eyes: headPos(), paused: false, end: null, say: ['Get ready', '#fff'], roar: null });
+  tape.clear(); cast = null; mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting); setMode('play'); show.open(set.gear); game.match = M; game.phase = 'match'; bodies.forEach(b => b.show(false));
+  team = M.men.map((m, i) => ({ man: { defend: m.team === 1, front: false, s: m.s, home: { x: 0, z: 60 } }, body: bodies[m.team ? SQUAD + i - 6 : i], play: null, t: 0 })); game.before = null; offerMatch(); try { replay.draw(renderer); } catch (e) { console.warn('replay:', e.message); } replay.close(); // the first picture of a replay takes long: better now than after a goal
+}
+// How everybody stands goes to their bodies. Far away a simpler body is enough, and there every second picture.
+let odd = 0; function moveMatch(dt) {
+  const again = game.phase === 'replay' ? game.replay.now : null, M = game.match, more = again?.more ?? M; let paint = again ? 11 : 1; odd ^= 1; // a new number has to be drawn: one for each picture
+  team.forEach((m, i) => {
+    const now = again ? again.men[i] : M.men[i], p = m.pose = now.pose, on = p.z < 40 && (again ? true : M.men[i].on !== 'bench'), d = Math.hypot(p.x, p.z), jumped = m.on !== on; m.body.show(on); if (!on) { m.on = on; return; }
+    if (m.no !== now.no && paint-- > 0) m.body.wear(m.no = now.no); m.on = on; m.body.near(again ? 0 : d); if (again || jumped || d < 18 || (i & 1) === odd) movePlayer(m.body, p, clock + i * 1.3);
+    const push = Math.floor((p.phase ?? 0) / Math.PI); if (push !== m.push && p.stride > 0.25 && !again && d < 16) sound('skate', p, Math.min(1.4, 0.5 + p.stride)); m.push = push;
+  });
+  show.refs(more.refs, puck.puck.position, clock, true); show.far(more.far, more.far.off); show.benches(dt, game.roar, clock);
+}
+const moreNow = () => { const { far: f, refs } = game.match; return { far: { x: f.x, y: f.y, z: f.z, down: f.down, off: f.off, glove: { ...f.glove }, blocker: { ...f.blocker } }, refs: refs.map(r => ({ x: r.x, z: r.z, yaw: r.yaw, lean: r.lean, pitch: r.pitch, stride: r.stride, phase: r.phase, arm: r.arm, drop: r.drop })) }; };
+function pause(on) { game.paused = on; game.before = null; offerMatch(); }
+function leaveMatch() { const M = game.match; if (game.phase === 'replay') return nextUp(); if (M.phase === 'over') return endMatch(); if (!game.paused) return pause(true); keepRound(true); toMenu(); }
+function endMatch() {
+  const M = game.match, on = M.shots[0], pct = S.percent(M.saves, on) ?? 0; keepRound(false); games = S.cleanGames([...games, [Math.round(Date.now() / 60000), LEVELS[set.level].key, M.minutes, M.so && !M.byPeriod.length ? 0 : M.periods, M.score[1], M.score[0], M.how]]); try { localStorage.setItem(GAMES, JSON.stringify(games)); } catch {}
+  const line = [`${M.score[1]} – ${M.score[0]}`, `You ${M.winner ? 'won' : 'lost'}${M.how ? ' in ' + (M.how === 'overtime' ? M.how : 'the ' + M.how) : ''}, ${pct}% saved`], so = M.so?.list ?? [[], []]; score.hint(''); score.draw(...line);
+  const match = { score: M.score, byPeriod: M.byPeriod, shots: M.shots, goals: M.goals, fouls: M.fouls, how: M.how, winner: M.winner, periods: M.byPeriod.length ? M.periods : 0, so: [1, 0].map(t => so[t].filter(Boolean).length), tries: so.map(l => l.length) };
+  toMenu({ match, line, saves: game.log.filter(e => e.saved && !e.post).length, log: game.log, speed: Math.round(game.log.reduce((s, e) => s + e.kmh, 0) / (game.log.length || 1)), level: LEVELS[set.level].name, gloveLeft: set.gloveLeft, aims: S.aimsOf(game.log), stood: S.stoodOf(game.log), seen: null, best: game.best });
+}
+const say2 = (s, color = '#fff') => { game.say = [s, color]; };
+// What the buttons do now: said on the scoreboard, and on a flat screen on the page.
+function offerMatch() {
+  const M = game.match, xr = renderer.xr.isPresenting, again = $('again'), stop = $('stop'), film = canWatch(), what = game.phase === 'replay' ? '' : game.paused ? 'Play on' : M?.phase === 'break' && M.period ? (M.toSo ? '' : 'Next period') : film ? 'Watch it again' : '';
+  game.hint = !xr ? '' : game.paused ? 'B or Y: play on    A or X: leave the game' : what ? 'B or Y: ' + what.toLowerCase() : M?.t < 8 ? 'A or X: pause    Triggers: go down, close catcher' : ''; again.hidden = !what || xr; if (what && again.textContent !== what) again.textContent = what; const s = game.phase === 'replay' ? 'Play on' : game.paused ? 'Leave the game' : 'Pause'; if (stop.textContent !== s) stop.textContent = s;
+}
+function board() {
+  const M = game.match, so = M.so, [say, color] = game.paused ? ['Paused', YELLOW] : game.say, n = [0, 1].map(t => M.allowed(t)), name = M.phase === 'break' && !M.period ? '' : so ? 'Shootout' : M.extra ? 'Overtime' : M.periods === 1 ? '' : `Period ${M.period}`;
+  const tries = so ? [0, 1].map(t => { const l = so.list[t], from = Math.max(0, l.length - (so.now?.team === t ? 2 : 3)); return [0, 1, 2].map(i => l[from + i] ?? null); }) : null;
+  score.game({ clock: so ? '' : mmss(M.clock), late: !so && M.clock < 60 && M.phase !== 'break', period: name, score: M.score.map((s, t) => (so ? s + (M.phase === 'over' ? 0 : 0) : s)), shots: so ? null : M.shots, box: [0, 1].map(t => M.calls.filter(c => c.team === t && c.left > 0).slice(0, 2).map(c => `#${c.no} ${mmss(c.left)}`)), tries, power: !so && M.period && (n[0] !== n[1] || n[0] < 5) ? `${n[1]} on ${n[0]}` : '', say, color, hint: game.hint });
+}
+// One shot on the goalie's net, for the statistics. point: where the puck is now, place: null for a save.
+function log2(s, saved, part, point) {
+  const from = s?.from ?? { x: 0, z: -6 }, target = s?.target ?? point, eyes = game.eyes, spot = { at: target, from, gloveLeft: set.gloveLeft }, off = !saved && !!part;
+  const e = { aim: L.goalPlace({ ...spot, head: eyes, aim: true }), stood: s ? game.stood : null, kmh: s?.kmh ?? set.speed, x: off ? point.x : target.x, y: off ? point.y : target.y, saved, post: part === 'post' && saved, part, zone: s?.zone, type: s?.type ?? 'shot', place: saved ? null : L.goalPlace({ at: point, from, off: off && part !== 'post', head: headPos(), gloveLeft: set.gloveLeft }) };
+  game.log.push(e); game.shots++; if (e.post) game.posts++; else if (saved) game.saves++; return e;
+}
+function filmOf(s, saved, end, entry, far = false) {
+  const f = L.isFar ?? null, from = far ? { x: -s.from.x, y: s.from.y, z: 2 * MID - s.from.z } : s.from; return { saved, far, released: game.released, end, from, stood: !far && angles() ? game.stood : null, tape: null, men: team.map((m, i) => ({ ...m.man, no: game.match.men[i].no })), left: set.gloveLeft, standY: game.standY, vr: renderer.xr.isPresenting, drill: 'match', level: LEVELS[set.level].key, entry, worth: entry && saved ? worth({ kmh: s.kmh, time: end - game.released, reach: s.target.x - game.eyes.x, caught: entry.part === 'glove' }) : 0 };
+}
+const shotName = s => (s ? `${s.type} ${Math.round(s.kmh)} km/h` : '');
+const HAPPENS = {
+  shot({ shot: s }) { game.released = clock; game.touched = null; if (s.near) letGo(s.from); sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); },
+  touch({ part, at, speed }) { const b = !/^(post)$/.test(part); if (!b && at.z > -3 && game.match.puck.shot) game.touched ??= clock; if (b) game.touched ??= clock; if (speed > 1) { sound(hitSound(part), at, Math.min(1, 0.3 + speed / 20)); if (b) buzz(part, speed); } if (part.endsWith('glove') && game.match.puck.shot) say2(part === 'closed glove' ? L.tooEarly(grab.held) : 'Off the glove', YELLOW); },
+  caught() { game.touched = clock; const s = game.match.puck.shot; sound(s && isNice(s.kmh, puck.puck.position, headPos(), set.speed) ? 'nice' : 'glove'); buzz('glove'); game.gripped = false; },
+  save({ shot: s, part, at }) { const e = log2(s, true, part, at), end = Math.min(clock, game.touched ?? clock); say2(`Save: ${part}, ${shotName(s)}`, GREEN); if (canRecord()) { game.film = filmOf(s, true, end, e); game.cut = end + SHOW.saved + 0.05; } game.roar = null; },
+  post({ shot: s, at }) { log2(s, true, 'post', at); say2(`Off the post, ${shotName(s)}`, GREEN); },
+  unsave() { const i = game.log.findLastIndex(e => e.saved && !e.post); if (i >= 0) { const [e] = game.log.splice(i, 1); game.shots--; game.saves--; game.best = game.best.filter(f => f.entry !== e); } },
+  tip({ at }) { sound('stick', at); }, block({ at }) { sound('pad', at); }, stop({ at }) { sound('pad', at); if (!game.match.so) say2('Their goalie saves'); }, check({ at }) { sound('stick', at, 0.8); }, poke() { say2('Poke check', GREEN); }, pass({ at }) { sound('pass', at); }, boards({ at, speed }) { sound('body', at, Math.min(1.5, speed / 12)); },
+  drop() { sound('stick', game.match.at, 0.8); say2(''); game.roar = null; }, whistle({ why }) { sound('whistle', game.match.refs[0]); if (why) say2(why, YELLOW); }, delayed({ team }) { say2(`Penalty coming: ${WHO[team]}`, YELLOW); },
+  penalty({ team, no, name }) { say2(`${WHO[team]} #${no}: ${name.toLowerCase()}, 2 minutes`, YELLOW); }, back({ team, no }) { say2(`${WHO[team]} #${no} is back`); }, pulled() { say2('Vantaa plays without a goalie: six attackers', YELLOW); },
+  period({ period, extra }) { say2(extra ? 'Three against three. The next goal wins' : period === 1 ? 'Here we go' : `Period ${period}`); }, horn() { sound('goal'); say2(game.match.toSo ? 'Still a tie: shootout' : game.match.period < game.match.periods ? `End of period ${game.match.period}` : 'Time is up'); },
+  shootout() { say2('Shootout'); }, solo({ team, no }) { say2(`${WHO[team]} #${no} ${team ? 'shoots for you' : 'comes at you'}`); game.roar = null; }, tried({ team, in: goal }) { say2(`${WHO[team]}: ${goal ? 'goal' : 'no goal'}`, goal === !!team ? GREEN : RED); if (!goal && !team) sound('cheer', null, 0.5); },
+  goal({ team, at, shot, by, near, solo }) {
+    const M = game.match, g = M.goals.at(-1); say2(`Goal, ${WHO[team]} #${by}${!solo && g?.how ? ', ' + g.how : ''}`, team ? GREEN : RED); game.roar = team; sound(team ? 'goal' : 'groan'); if (team) sound('cheer'); else inHands('both', h => pulse(h, 0.3, 250)); let e = null; if (near) e = log2(shot, false, game.touched && shot?.touched ? shot.touched : '', at);
+    if (shot && canRecord()) { if (clock - (game.released ?? -9) > 4.5) return; game.film = filmOf(shot, false, clock, e, !near); game.cut = null; if (replays()) game.due = clock + 1.7; else game.cut = clock + SHOW.after + 0.05; }
+  },
+  over({ winner, how }) { game.end = clock + 5; game.roar = winner; sound('cheer'); say2(`${winner ? 'You win' : 'Vantaa wins'}${how ? (how === 'overtime' ? ' in overtime' : ' the shootout') : ''}`, winner ? GREEN : RED); },
+};
+function stepMatch(dt) {
+  moveGear(dt); const now = shapes(dt), M = game.match, P = M.puck; if (game.phase === 'replay') { moveTeam(dt); runReplay(dt); offerMatch(); board(); game.before = now; return; }
+  if (!game.paused) {
+    if (P.held && grab.k > 0.9) game.gripped = true; const pocket = inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }), events = M.step(dt, { before: game.before ?? now, now, pocket, open: game.gripped && grab.k < 0.4 }); if (!P.held) game.gripped = false;
+    moveTeam(dt); puck.show(P.show); puck.set(P); if (!P.held && !M.owner) puck.puck.rotation.y += dt * Math.min(25, Math.hypot(P.vx, P.vz)); for (const e of events) HAPPENS[e.k]?.(e);
+    if (canRecord()) record(); const f = game.film; if (game.cut && clock >= game.cut) { game.cut = null; if (f) { f.tape = tape.copy(); if (f.saved) bank(f); else { const c = partOf(f); f.tape = piece(f.tape.moments, c.from, c.to); } } }
+    const near = M.phase === 'live' ? Math.max(0, 1 - Math.hypot(P.x, P.z) / 22) : 0; crowd(0.05 + 0.07 * near + (M.phase === 'goal' && M.hero === 1 ? 0.08 : 0)); if (game.due && clock >= game.due) { game.due = null; startReplay(); } else if (game.end && clock >= game.end) return endMatch();
+  } else crowd(0.02);
+  offerMatch(); board(); game.before = now;
+}
 
 function step(dt) {
-  moveGear(dt); const now = shapes(dt); game.t += dt; const s = game.shot;
+  if (game.match) return stepMatch(dt); moveGear(dt); const now = shapes(dt); game.t += dt; const s = game.shot;
   if (game.phase === 'wait' && game.t > 0) nextShot();
   else if (game.phase === 'rush') {
     const m = game.active;
@@ -518,7 +606,7 @@ function frame(ms, xrFrame) {
     }
     if (game.mode === 'menu') menu.hover(over);
   }
-  if (!paused) { moveTeam(dt); if (game.mode === 'play') step(dt); else if (game.mode === 'show') runReplay(dt); }
+  if (!paused) { if (!game.match) moveTeam(dt); if (game.mode === 'play') step(dt); else if (game.mode === 'show') runReplay(dt); }
   preview.plane.visible = game.mode === 'menu' && app.page === 'gear' && !menu.covered;
   if (preview.plane.visible && app.dirty) { app.dirty = false; try { preview.draw(renderer, set.gloveLeft, app.part); } catch (e) { console.warn('gear picture:', e.message); } } // never at the cost of the picture
   if (game.phase === 'replay' && game.replay.due <= 0) { try { drawReplay(); } catch (e) { console.warn('replay:', e.message); if (shown) { app.say = 'This save cannot be shown.'; closeShow(); } else { noReplay = true; nextUp(); } } }
@@ -545,7 +633,7 @@ $('stop').onclick = () => leave(); $('again').onclick = () => { watch(); $('agai
 async function enterVR() {
   wakeSound();
   const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
-  s.addEventListener('end', () => { if (game.mode === 'show') closeShow(); if (game.mode === 'play') keepRound(game.shots < game.total); area.space = null; edge.visible = false; setMode('start'); $('start').hidden = false; camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); setTimeout(resize); });
+  s.addEventListener('end', () => { if (game.mode === 'show') closeShow(); if (game.mode === 'play') keepRound(game.match ? game.match.phase !== 'over' : game.shots < game.total); area.space = null; edge.visible = false; setMode('start'); $('start').hidden = false; camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); setTimeout(resize); });
   await renderer.xr.setSession(s); $('start').hidden = true; openArea(s); toMenu();
 }
 $('vr').onclick = () => enterVR().catch(e => { $('msg').textContent = 'VR did not start: ' + e.message; });

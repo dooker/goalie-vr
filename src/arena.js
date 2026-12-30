@@ -3,6 +3,7 @@
 // each function below is one draw call, and nothing here is lit, so its light and dark is painted in.
 import * as T from 'three';
 import { RINK } from './logic.js';
+import { BENCH, BOX } from './match.js';
 
 const { x: X, near: N, far: F, r: R } = RINK, Q = R * Math.PI / 2, WIDE = 2 * (X - R), LONG = N - F - 2 * R;
 const LINES = [[X - R, N, -1, 0, 0, 1, WIDE], [-X + R, N - R, 0], [-X, N - R, 0, -1, -1, 0, LONG], [-X + R, F + R, 1], [-X + R, F, 1, 0, 0, -1, WIDE], [X - R, F + R, 2], [X, F + R, 0, 1, 1, 0, LONG], [X - R, N - R, 3]];
@@ -18,14 +19,16 @@ export function around(s, off = 0) {
   return around(0, off);
 }
 const STOPS = []; { let s = 0; for (const l of LINES) { const n = l.length > 3 ? Math.ceil(l[6] / 9) : 10, long = l.length > 3 ? l[6] : Q; for (let i = 0; i < n; i++) STOPS.push(s + long * i / n); s += long; } STOPS.push(AROUND); }
+// The benches are on the goalie's right (match.js says where): there is no glass in front of them. From and to, along the boards.
+const RIGHT = 2 * WIDE + LONG + 3 * Q, OPEN = [BENCH.them, BENCH.us].map(z => [-0.5, 0.5].map(k => RIGHT + z + k * BENCH.long - (F + R))); for (const o of OPEN) STOPS.push(...o); STOPS.sort((a, b) => a - b);
 
 // A band all the way round. bands: [off, y] below, [off, y] above, colour, brightness below and above, and which part of the picture's height. per: metres for one picture.
-function sweep(bands, material, per = 1) {
+function sweep(bands, material, per = 1, skip = []) {
   const pos = [], uv = [], col = [], idx = [], c = new T.Color();
   for (const [lo, hi, color = 0xffffff, dark = 1, light = dark, v0 = 0, v1 = 1, slip = 0] of bands) {
     STOPS.forEach((s, i) => { // the last point is the first again
       const at = pos.length / 3; for (const [[off, y], v, k] of [[lo, v0, dark], [hi, v1, light]]) { const p = around(s === AROUND ? 0 : s, off); pos.push(p.x, y, p.z); uv.push(s / per + slip, v); c.set(color).multiplyScalar(k).toArray(col, col.length); }
-      if (i) idx.push(at - 2, at, at + 1, at - 2, at + 1, at - 1);
+      if (i && !skip.some(([a, b]) => s > a + 0.01 && s < b + 0.01)) idx.push(at - 2, at, at + 1, at - 2, at + 1, at - 1);
     });
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); if (material.vertexColors) g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
@@ -46,7 +49,7 @@ const UP = FRONT + ROWS * STEP, LOW = FLOOR + ROWS * RISE; // where it ends
 export function buildArena(scene) {
   scene.background = new T.Color(0x050b12); scene.fog = new T.Fog(0x050b12, 30, 125);
   const plain = new T.MeshBasicMaterial({ vertexColors: true });
-  scene.add(boards(), kicks(plain), stands(plain), upper(), ribbons(), roof(plain), lamps(), banners(), ...people(), glass());
+  scene.add(boards(), kicks(plain), stands(plain), upper(), ribbons(), roof(plain), lamps(), banners(), ...people(), glass()); benches(scene);
 }
 
 function boards() { // white with ads, some of them on a colour
@@ -59,6 +62,12 @@ function boards() { // white with ads, some of them on a colour
     const shade = g.createLinearGradient(0, 0, 0, h); shade.addColorStop(0, 'rgba(255,255,255,.12)'); shade.addColorStop(0.5, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(11,34,51,.2)'); g.fillStyle = shade; g.fillRect(0, 0, w, h);
   }) }), per);
 }
+// What stands behind the benches: a wall with the name of the team, and the doors.
+export function benches(scene) {
+  const g = new T.BufferGeometry(), pos = [], uv = [], idx = []; [[BENCH.us, 1, BENCH.long], [BENCH.them, 1, BENCH.long], [BOX.us, -1, 4], [BOX.them, -1, 4]].forEach(([z, side, long], i) => { const x = side * (X + 1.62), a = z - side * long / 2, b = z + side * long / 2, at = pos.length / 3; pos.push(x, 0, a, x, 0, b, x, 1.95, b, x, 1.95, a); const wide = long === 4 ? 1 / 3 : 1, v = 1 - (i % 2 + 1) / 2; uv.push(0, v, wide, v, wide, v + 0.5, 0, v + 0.5); idx.push(at, at + 1, at + 2, at, at + 2, at + 3); });
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide, map: picture(1024, 512, (c, w, h) => { [['I GOOLI!', '#1d4f9c', '#fff'], ['VANTAA', '#e9eef2', '#1a2747']].forEach(([s, back, front], i) => { c.fillStyle = back; c.fillRect(0, i * h / 2, w, h / 2); for (const k of [0.17, 0.5, 0.83]) say(c, s, w * k, (i + 0.24) * h / 2, 60, front, 900, 'italic'); }); }) })); scene.add(m); return m;
+}
 function kicks(m) { // the yellow plate at the ice, the blue rail on top
   return sweep([[[-0.02, 0], [-0.02, 0.2], 0xffd447, 0.8, 1], [[-0.02, 0.2], [0, 0.2], 0xffd447, 1], [[-0.03, 1.08], [-0.03, 1.16], 0x1d5fb8, 0.9, 1], [[-0.03, 1.16], [0.14, 1.16], 0x1d5fb8, 1.25]], m);
 }
@@ -67,7 +76,7 @@ function glass() { // hardly there: a little white, a post every 2.4 metres and 
   const m = sweep([[[0.05, 1.16], [0.05, 2.95]]], new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: picture(256, 256, (g, w, h) => {
     const veil = g.createLinearGradient(0, 0, w, h); veil.addColorStop(0, 'rgba(205,228,242,.05)'); veil.addColorStop(0.45, 'rgba(225,240,250,.13)'); veil.addColorStop(0.55, 'rgba(205,228,242,.05)'); veil.addColorStop(1, 'rgba(205,228,242,.07)'); g.fillStyle = veil; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(190,208,220,.75)'; g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h); g.fillStyle = 'rgba(230,242,250,.6)'; g.fillRect(0, 0, w, 4);
-  }) }), per); m.renderOrder = -1; return m; // before the puck's shadow and the signs, which are nearer
+  }) }), per, OPEN); m.renderOrder = -1; return m; // before the puck's shadow and the signs, which are nearer
 }
 function stands(m) { // concrete steps with blue seats, the wall behind them, and dark all the way up
   const bands = [[[0.14, 1.12], [0.14, 0], 0x101c27, 1], [[0, 0], [FRONT, 0], 0x16232f, 1], [[FRONT, 0], [FRONT, FLOOR], 0x22333f, 1]];

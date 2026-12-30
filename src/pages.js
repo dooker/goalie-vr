@@ -3,6 +3,7 @@
 import { DRILLS, FOLDERS, inFolder } from './logic.js';
 import { LEVELS, STYLES } from './play.js';
 import { OWN_MAX, roomFor } from './team.js';
+import { LENGTHS, mmss } from './match.js';
 import { wrap } from './notes.js';
 import { MOST, titleOf, touchOf } from './keeps.js';
 import { PAINTS, PARTS, AREAS, MAKES, SETS, FIXED, css, hex, makeOf, setOf, shared, tints } from './paint.js';
@@ -25,10 +26,11 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
   function stats(g, s) {
     const every = s.tally(null, s.seen); text(g, 'Stats', 50, 56, 52); if (s.tally(null, null).since) text(g, `since ${day(s.tally(null, null).since)}`, 974, 58, 28, SOFT, 'right', 400);
     levels(g, s, 94); [['Rounds', 508], ['Shots', 624], ['Saved', 742], ['Best', 844]].forEach(([t, x]) => text(g, t, x, 174, 26, SOFT, 'right', 400)); text(g, 'Lately', 960, 174, 26, SOFT, 'right', 400);
-    // the folders, and under the open one its drills
+    // the folders, and under the open one its drills; thinner when the longest is open
+    const high = s.shown ? 52 : 56;
     const rows = [['stat:all', 'All drills', every, 0]]; for (const f of FOLDERS) { const list = inFolder(f.id), open = s.shown === f.id; rows.push(['shown:' + f.id, (open ? '▾  ' : '▸  ') + f.name, s.tally(list.map(d => d.id), s.seen), 1]); if (open) for (const d of list) rows.push(['stat:' + d.id, d.name, s.tally(d.id, s.seen), 2]); }
-    rows.forEach(([id, name, o, deep], i) => {
-      const y = 194 + i * 56, m = y + 27, x = 66 + (deep > 1 ? 44 : 0); button(id, deep > 1 ? 82 : 50, y, deep > 1 ? 892 : 924, 51, false, deep > 1 ? undefined : '#24506e');
+    rows.push(['stat:match', 'Games', s.tally('match', s.seen), 1]); rows.forEach(([id, name, o, deep], i) => {
+      const y = 194 + i * high, m = y + high / 2 - 1, x = 66 + (deep > 1 ? 44 : 0); button(id, deep > 1 ? 82 : 50, y, deep > 1 ? 892 : 924, high - 5, false, deep > 1 ? undefined : '#24506e');
       text(g, name, x, m, 30, '#fff', 'left', deep ? 600 : 800); if (!o.rounds && o.best == null) return text(g, '–', 742, m, 30, SOFT, 'right');
       text(g, o.rounds, 508, m, 29, '#fff', 'right', 400); text(g, o.shots, 624, m, 29, '#fff', 'right', 400); text(g, show(o.percent), 742, m, 32, YEL, 'right'); text(g, show(o.best), 844, m, 29, '#fff', 'right', 400);
       line(g, o.last.slice(-12), 868, y + 11, 92, 30);
@@ -36,7 +38,7 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
     back(g);
   }
   function stat(g, s) {
-    const id = s.about === 'all' ? null : s.about, o = s.tally(id, s.seen), name = id ? DRILLS.find(d => d.id === id).name : 'All drills', tab = s.tab;
+    const id = s.about === 'all' ? null : s.about, o = s.tally(id, s.seen), name = id === 'match' ? 'Games' : id ? DRILLS.find(d => d.id === id).name : 'Everything', tab = s.tab;
     text(g, name, 50, 56, 52); text(g, show(o.percent), 974, 62, 76, YEL, 'right');
     fit2(g, o.rounds ? `${o.saves} saves of ${o.shots} shots, ${o.rounds} ${o.rounds === 1 ? 'round' : 'rounds'}, best ${show(o.best)}${o.posts ? `, ${o.posts} off the post` : ''}` : 'No rounds yet. Play one and it shows up here.', 50, 122, 30, 924);
     levels(g, s, 150); [['progress', 'Progress'], ['saves', 'Save %'], ['goals', 'Goals'], ['where', 'Position']].forEach(([b, t], i) => { button('tab:' + b, 50 + i * 234, 218, 222, 58, tab === b); text(g, t, 161 + i * 234, 249, 30, '#fff', 'center'); });
@@ -117,7 +119,7 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
     button('key:done', 50, 846, 600, 140, false, RED); text(g, 'Done', 350, 918, 48, '#fff', 'center'); button('key:cancel', 662, 846, 312, 140); text(g, 'Cancel', 818, 918, 40, '#fff', 'center');
   }
   /* ---------- saves to watch again ---------- */
-  const ROWS = 7, told = o => [touchOf(o.part), DRILLS.find(d => d.id === o.drill)?.name, LEVELS.find(l => l.key === o.level)?.name].filter(Boolean).join(', ');
+  const ROWS = 7, told = o => [touchOf(o.part), o.drill === 'match' ? 'Game' : DRILLS.find(d => d.id === o.drill)?.name, LEVELS.find(l => l.key === o.level)?.name].filter(Boolean).join(', ');
   const saveRow = (g, y, id, title, sub, right, h = 86) => { button(id, 50, y, 724, h, false); fit3(g, '▶  ' + title, 74, y + h * 0.36, 34, 676, '#fff', 600); fit3(g, sub, 74, y + h * 0.76, 26, 676, SOFT, 400); right(786, y); };
   function fit3(g, s, x, y, size, w, color, weight) { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); }
   function keeps(g, s) {
@@ -134,5 +136,22 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
     const all = s.result.best; if (!all.length) return fit(g, 'No saves to show from this round.', 512, 520, 36, 924); fit(g, s.say || 'The best of this round. Press one to watch it. Kept ones are under Saves in the menu.', 512, 304, 28, 924, s.say ? YEL : SOFT);
     all.forEach((f, i) => saveRow(g, 334 + i * 84, 'watch:r' + i, titleOf({ ...f.entry, place: f.entry.aim }), touchOf(f.entry.part), (x, y) => { if (f.kept) return text(g, '✓ Kept', x + 94, y + 40, 32, '#5fd38a', 'center'); button('keep:' + i, x, y, 188, 78, false, BLUE); text(g, 'Keep', x + 94, y + 41, 34, '#fff', 'center'); }, 78));
   }
-  return { stats, stat, keeps, bests, team: setup, gear, keys, notes: feedback, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
+  /* ---------- a game ---------- */
+  function game(g, s) {
+    const { minutes, periods } = s.game, w = s.record, long = Math.round(minutes * periods * 1.35 / 5) * 5; text(g, 'Play a game', 50, 62, 56); if (w.won + w.lost) text(g, `${w.won} won, ${w.lost} lost`, 974, 64, 32, YEL, 'right');
+    row(g, 'Period', 118, LENGTHS.map(m => ['len:' + m, m + ' min', m === minutes]), 84); row(g, 'Periods', 216, [[1, 'One'], [3, 'Three']].map(([n, t]) => ['per:' + n, t, n === periods]), 84);
+    LEVELS.forEach((l, i) => { button('level:' + i, 50 + i * 155.6, 318, 146, 72, s.level === i); fit(g, l.name, 123 + i * 155.6, 355, 30, 130, '#fff', 600); });
+    button('page:speeds', 50, 404, 924, 66); fit(g, `Shots ${s.speed}, skating ${s.skate}, passes ${s.pass} km/h`, 512, 438, 32, 880, '#fff', 600);
+    [`Five against five, a goalie at each end. You are the goalie of the blue team.`, 'Offside, icing and penalties: the referee blows, somebody sits for 2 minutes.', 'Hold the puck in your catcher for a whistle. Open it, and play goes on.', 'A tie: 5 minutes of three against three, then a shootout.', `With the stops it takes about ${Math.max(5, long)} minutes. A or X: pause.`].forEach((t, i) => fit(g, t, 512, 512 + i * 42, 29, 924));
+    button('play', 50, 716, 600, 140, false, RED); text(g, 'Start the game', 350, 788, 52, '#fff', 'center'); button('solo', 664, 716, 310, 140, false, BLUE); fit(g, 'Only a shootout', 819, 788, 38, 280, '#fff', 600); back(g);
+  }
+  // How the game went: goals for each period, shots, and who scored.
+  function sheet(g, s) {
+    const r = s.result.match, cols = r.byPeriod.map((p, i) => [i < r.periods ? String(i + 1) : 'OT', p[1], p[0]]); if (r.how === 'shootout') cols.push(['SO', ...r.so]); cols.push(['Goals', r.score[1], r.score[0]], ['Shots', r.shots[1], r.shots[0]], ['Penalties', r.fouls[1], r.fouls[0]]);
+    const x0 = 270, w = (974 - x0) / cols.length; g.fillStyle = '#17384f'; g.beginPath(); g.roundRect(50, 292, 924, 176, 14); g.fill(); ['Your team', 'Vantaa'].forEach((t, i) => text(g, t, 74, 374 + i * 58, 36, i ? '#ff9a5c' : '#8ec9ff')); cols.forEach(([t, a, b], i) => { const big = t === 'Goals'; fit(g, t, x0 + w * (i + 0.5), 320, 27, w - 10); text(g, a, x0 + w * (i + 0.5), 376, big ? 50 : 38, big ? YEL : '#fff', 'center'); text(g, b, x0 + w * (i + 0.5), 434, big ? 50 : 38, big ? YEL : '#fff', 'center'); });
+    const list = r.goals, most = 12, tall = Math.ceil(Math.min(most, list.length) / 2); if (!list.length) fit(g, r.periods ? 'No goals in regular time.' : `Shootout: ${r.so[1]} of their ${r.tries[0]} shots went in, and ${r.so[0]} of ours ${r.tries[1]}.`.replace('ours', 'our'), 512, 560, 34, 924);
+    list.slice(-most).forEach((o, i) => { const x = 62 + Math.floor(i / tall) * 468, y = 508 + i % tall * 52; g.fillStyle = o.team ? '#1d5fb8' : '#f26a21'; g.beginPath(); g.arc(x + 8, y, 11, 0, 7); g.fill(); fit3(g, `${o.period > r.periods ? 'OT' : o.period + '.'} ${mmss(o.clock)}  ${o.team ? 'Your team' : 'Vantaa'} #${o.no}${o.how ? ', ' + o.how : ''}`, x + 32, y + 2, 29, 418, '#fff', 400); });
+    if (list.length > most) fit(g, `The last ${most} of ${list.length} goals.`, 512, 826, 26, 924);
+  }
+  return { stats, stat, keeps, bests, game, sheet, team: setup, gear, keys, notes: feedback, spot: (x, y) => ({ x: (x - rink.X) / rink.kx, z: (y - rink.Y) / rink.kz }) };
 }

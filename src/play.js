@@ -80,7 +80,7 @@ export function dribble(k, t0, t1, rnd, q = 1) { // q: how much slower than plan
   k.add(t1, { a: 0.3, b: 0.98, y: 0, c: 0.045 });
 }
 
-const MOVES = {
+export const MOVES = {
   dangle: { dur: 0.82, jink: -0.5, run(k, t) {
     hop(k, t + 0.17, { a: 0.5, b: 0.9, tw: 0.2, w: 0, cr: 0.5 }, 0.045);
     hop(k, t + 0.47, { a: -0.4, b: 0.86, tw: -0.2 }, -0.045);
@@ -184,7 +184,7 @@ export function skate(play, until = play.end) { // heading, lean and stride for 
   }
   return T;
 }
-function readSkate(T, t) {
+export function readSkate(T, t) {
   const f = clamp(t * FPS, 0, T.yaw.length - 1.001), i = Math.floor(f), k = f - i, o = {};
   for (const n in T) o[n] = lerp(T[n][i], T[n][i + 1], k);
   return o;
@@ -249,6 +249,22 @@ export function makePlay({ player, drill, level, kmh, gloveLeft, style = 'mixed'
   return play;
 }
 
+// A shot out of a game that is going on (match.js): from how he stands and skates right now, always at the goalie's net. at: { x, z, vx, vz } and the
+// skate state, h: his hands. tR: when it must leave (a one-timer), or null. solo: { x, z } he starts from there and comes in all alone (a shootout).
+export function planShot({ at, h, s, level, kmh, gloveLeft, type, zones, moves = [], tR = null, off = 0, iron = 0.07, solo = null, rnd = Math.random }) {
+  const pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))], lv = LEVELS[level], zone = pick(zones), good = pickTarget(zone, gloveLeft, rnd); let target = good;
+  if (rnd() < off) target = rnd() < 0.5 ? { ...good, x: (good.x < 0 ? -1 : 1) * (1.08 + rnd() * 0.5) } : { ...good, y: 1.4 + rnd() * 0.4 }; else if (rnd() < iron) target = atPost(good, rnd); // off: how often he misses the net
+  const load = SHOTS_BY[type].load * lv.load, tell = Math.min(lv.tell, load * 0.92), wrong = { x: target.x > 0 ? -0.6 : 0.6, y: rnd() < 0.5 ? 0.9 : 0.1 }, dekes = moves.reduce((t, m) => t + MOVES[m].dur, 0);
+  const net = Math.atan2(-at.x, GOAL_Z - at.z), round = Math.abs(Math.atan2(Math.sin(at.yaw - net), Math.cos(at.yaw - net))); tR = solo ? Math.max(4.2, 2.6 + dekes + load) + rnd() * 0.5 : tR ?? load + 0.12 + dekes + 0.22 * Math.max(0, round - 0.5);
+  const busy = tR - load - dekes - 0.05, jinks = []; let t = busy, sum = 0; for (const m of moves) { const dx = MOVES[m].jink * -s * (0.7 + rnd() * 0.5); jinks.push({ t: t + 0.12, dx }); sum += dx; t += MOVES[m].dur; }
+  let path; if (solo) { const side = rnd() < 0.5 ? -1 : 1, R = { x: (rnd() - 0.5) * 1.2 - sum, z: -3.7 + rnd() * 0.5 }, m = tR * 0.45; path = [{ t: 0, x: at.x, z: at.z, vx: 0, vz: 0.5 }, { t: m, x: side * (2 + rnd() * 2.5), z: solo.z + (R.z - solo.z) * 0.5, vx: 0, vz: (R.z - solo.z) / tR * 1.35 }, { t: tR, ...R, vx: 0, vz: 1.6 }, { t: tR + 1, x: R.x + side * 1.2, z: R.z + 0.6, vx: side * 1.6, vz: 0 }]; }
+  else { const go = Math.min(tR, 1.1) * 0.62, R = { x: at.x + at.vx * go - sum * 0, z: at.z + at.vz * go }, k = 0.4; if (R.z > -2.3 && Math.abs(R.x) < 2.4) R.z = Math.max(Math.min(at.z, -1.7), -2.3); path = [{ t: 0, x: at.x, z: at.z, vx: at.vx, vz: at.vz }, { t: tR, ...R, vx: at.vx * k, vz: R.z > -3 ? 0 : at.vz * k }, { t: tR + 1, x: R.x + at.vx * k * 0.6, z: R.z + (R.z > -3 ? 0 : at.vz * k * 0.6), vx: at.vx * 0.2, vz: 0 }]; }
+  const k = makeKeys(); Object.assign(k.list[0], h, { t: 0 }); if (solo) dribble(k, 0.5, busy, rnd); else if (busy > 0.15) k.add(Math.min(busy, 0.2), { ...CARRY }); t = busy; for (const m of moves) { MOVES[m].run(k, t, wrong); t += MOVES[m].dur; }
+  shotKeys(k, type, tR, load, tell, target, rnd() < lv.lie ? wrong.x : target.x);
+  const play = { s, type, zone, target, jinks: jinks.map(j => ({ ...j, dx: solo ? j.dx : j.dx * 0.7 })), tR, busy: solo ? busy : 0, rate: 1, tell, path, keys: k.list, end: tR + 0.95, quick: 9, steady: solo ? undefined : true, start: at }; play.skate = skate(play);
+  const speed = Math.max(25, kmh), from = samplePlay(play, tR).puck; play.shot = { zone, type, kmh: speed, from, target, ...launch(from, target, speed) }; return play;
+}
+
 /* ---------- everything the body needs to know at time t ---------- */
 export function samplePlay(play, t) {
   const h = readKeys(play.keys, t), p = readPath(play, t), k = readSkate(play.skate, t);
@@ -260,7 +276,7 @@ export function idlePose(P) {
   const yaw = idleYaw(P);
   return build(P.s, P.home, { yaw, lean: 0, pitch: 0, stride: 0, phase: 0 }, { ...CARRY });
 }
-function build(s, p, k, h) {
+export function build(s, p, k, h) { // also for the players of a game (match.js), who are not planned up front
   const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), ex = -fz * s, ez = fx * s; // forwards, forehand side
   const puck = { x: p.x + ex * h.a + fx * h.b, y: PUCK_R, z: p.z + ez * h.a + fz * h.b };
   // blade angle: 0 = toe points out to the forehand side, 90 deg = toe forwards

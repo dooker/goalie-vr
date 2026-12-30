@@ -2,6 +2,20 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.19.0 (preview), 2026-12-30
+
+- **Play a game:** the new button beside Start. Five against five from the first faceoff to the last horn, with you in the net of the blue team.
+  - Periods of 5, 10, 15 or 20 minutes, and one or three of them. The league sets how fast and how well they play.
+  - A goalie at the other end, two benches with players and coaches, line changes, a referee and two linesmen, a penalty box, and a crowd you can hear.
+  - Offside and icing. The puck in your catcher gives a whistle, or play goes on when you open it. Penalties are two
+    minutes, with the referee's arm up first. A goal ends them early. Late in the game Vantaa plays with six and an empty net when it is behind.
+  - A tie: five minutes of three against three, the next goal wins. Then a shootout, three shots each, and on until there is a winner.
+  - **Only a shootout** is a button of its own.
+  - The scoreboard has the clock, the score, the shots and who sits in the box. Goals are shown again, also your own team's.
+  - The results show the goals of each period and who scored. The menu counts the games you won and lost, and Stats has a line for games.
+- A or X pauses a game; press it again to leave. B or Y plays on, starts the next period, or shows your last save after a whistle.
+- Fixed: "Drills" in the results did nothing while the Saves page was open.
+
 ## 0.18.0 (preview), 2026-12-30
 
 - **Keep your best saves** and watch them again whenever you like, also after closing the app.

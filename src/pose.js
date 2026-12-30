@@ -73,11 +73,11 @@ export function solve(r, S, clock = 0) {
 function pose(r, S, clock) {
   const { pos, rot, rest } = r, s = S.s, sx = (v) => -s * v; // forehand side -> x
   const st = S.stride, ph = S.phase * Math.PI * 2, breathe = Math.sin(clock * 1.7) * 0.004;
-  const deep = 0.1 + HOLD.sink + 0.1 * S.cr + 0.03 * st, lean = S.lean, rock = Math.sin(ph) * st;
+  const tall = 1 - 0.75 * (S.tall ?? 0), deep = (0.1 + HOLD.sink + 0.1 * S.cr + 0.03 * st) * tall, lean = S.lean, rock = Math.sin(ph) * st;
 
   // hips: low and behind the feet, swaying over the gliding leg
   pos.hips.set(rock * 0.07 + lean * -0.12, rest.hips.y - deep + Math.abs(Math.cos(ph)) * 0.02 * st + breathe, -0.1 - 0.06 * S.cr - 0.04 * st);
-  const tw = S.tw, bend = HOLD.bend + 0.3 * S.cr + 0.2 * st + S.pitch * 0.5, yaw = -s * tw;
+  const tw = S.tw, bend = (HOLD.bend + 0.3 * S.cr + 0.2 * st) * tall + S.pitch * 0.5, yaw = -s * tw;
   euler(rot.hips, 0.22 + 0.1 * S.cr, yaw * 0.3 + rock * 0.1, lean * 0.35 - rock * 0.05);
   r.now.t = clock; r.now.push.copy(r.was.push).lerp(push, ease); pos.hips.add(r.now.push);
   const dip = HOLD.dip * s * clamp(S.blade.a / 0.4, -1, 1) * (1 - 0.8 * clamp(S.blade.y, 0, 1)); // the shoulder over the stick drops
@@ -100,6 +100,9 @@ function pose(r, S, clock) {
     euler(rot[foot], lift * 0.45 * st, sg * out, -lean * 0.5 + sg * -0.22 * push * st);
   }
 
+  if (S.arms) { // an official: no stick. arms: where the wrists are, in his own space
+    r.miss = 0; for (const n of ['L', 'R']) { const sg = n === 'L' ? 1 : -1, p = S.arms[n]; child(r, 'clav' + n, 'spine3'); rot['clav' + n].copy(rot.spine3); child(r, 'arm' + n, 'clav' + n); wrist.set(p.x, p.y, p.z); reach(r, 'arm' + n, 'fore' + n, 'hand' + n, wrist, pole.set(sg * 0.7, -0.2, -0.7), BACK, 'elbow' + n); rot['hand' + n].copy(rot['fore' + n]); } return;
+  }
   /* stick: heel of the blade on the ice, hands somewhere up the shaft */
   const B = S.blade, K = r.stick; T1.set(sx(Math.cos(B.th)), 0, Math.sin(B.th)); // toe direction
   K.toe.copy(T1); K.loft = B.loft * s; K.heel.set(sx(B.a), 0.012 + B.y, B.b).addScaledVector(T1, -BLADE);

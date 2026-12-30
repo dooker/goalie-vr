@@ -48,6 +48,10 @@ export function trend(list, drill = null, level = null) {
   const p = b => percent(b.reduce((s, r) => s + r[5], 0), b.reduce((s, r) => s + r[4], 0)), now = p(a.slice(-n)), was = p(a.slice(0, -n)); return now == null || was == null ? null : { n, now, was };
 }
 
+// Games: [minutes since 1970, level key, minutes in a period, periods (0: only a shootout), our goals, theirs, how it ended ('', 'overtime' or 'shootout')].
+export const cleanGames = list => (Array.isArray(list) ? list.filter(g => Array.isArray(g) && g.slice(0, 6).every(Number.isFinite) && g[4] !== g[5] && typeof g[6] === 'string').slice(-1000) : []);
+export const record = list => ({ won: list.filter(g => g[4] > g[5]).length, lost: list.filter(g => g[4] < g[5]).length });
+
 // The drill that shoots where goals go in. Its corners come from the last goals of the other drills: a drill that only shoots at one side says
 // nothing about the other, and this one would only prove itself right. Goals off the goalie or past one out of position have no corner.
 const ONE_SIDED = ['glove', 'blocker', 'low', 'top', 'weak'], CORNER = { HG: ['GH'], HB: ['BH'], TC: ['TC'], LG: ['GL'], FG: ['GL'], LB: ['BL'], FB: ['BL'], '5H': ['5H'] };
