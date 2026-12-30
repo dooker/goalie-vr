@@ -52,9 +52,9 @@ export function buildReplay(scene) {
     along(k) { trail.count = Math.round(dots * Math.min(1, Math.max(0, k))); }, // how much of the trail is there: 0..1
     close() { wall.visible = trail.visible = band.visible = false; },
     // The frame loop calls this before the rink is drawn, with the gear where it was. The screen itself is not in the picture: it cannot show itself.
-    draw(renderer) {
+    draw(renderer, headless = false) { // headless: the goalie was on the bench
       const was = renderer.getRenderTarget(), xr = renderer.xr.enabled;
-      try { wall.visible = false; head.show(true); renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eye); } finally { wall.visible = true; head.show(false); renderer.xr.enabled = xr; renderer.setRenderTarget(was); }
+      try { wall.visible = false; head.show(!headless); renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eye); } finally { wall.visible = true; head.show(false); renderer.xr.enabled = xr; renderer.setRenderTarget(was); }
     },
   };
 }

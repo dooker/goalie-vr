@@ -1,10 +1,13 @@
 // The building around the rink: boards, glass, stands full of people, light ribbons, roof and lamps.
-// Made after photos of real Finnish arenas, but every name on the boards is made up. Everything still and in few pieces:
-// each function below is one draw call, and nothing here is lit, so its light and dark is painted in.
+// Made after photos of real Finnish arenas, but every name on the boards is made up. In few pieces: each function below is one draw call,
+// and nothing here is lit, so its light and dark is painted in. Every team has its own hall (halls.js says which): `dress` builds it.
+// The people move in the shader, all of them at once: `crowdMoves` only says how much (fans.js).
 import * as T from 'three';
 import { RINK } from './logic.js';
 import { BENCH, BOX } from './match.js';
-import { CLUBS, ink } from './clubs.js';
+import { CLUBS, ink, selfOf, coloursOf, lookOf } from './clubs.js';
+import { crest } from './crests.js';
+import { hallOf } from './halls.js';
 import { hex, css } from './paint.js';
 
 const { x: X, near: N, far: F, r: R } = RINK, Q = R * Math.PI / 2, WIDE = 2 * (X - R), LONG = N - F - 2 * R;
@@ -42,23 +45,33 @@ export function picture(w, h, draw, o = {}) {
 }
 const FONT = 'system-ui, sans-serif', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8';
 const say = (g, s, x, y, size, color, weight = 900, more = '') => { g.font = `${more} ${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(s, x, y); };
-// Made-up brands, the same as on the gear.
-const ADS = [['I GOOLI!', '#fff', RED], ['ROUTA', '#fff', NAVY], ['HALLA', '#f6fafc', BLUE], ['TUISKU', '#e8f3fa', '#1f7a4a'], ['I GOOLI!', NAVY, YEL], ['ROUTA', '#f6fafc', RED], ['HALLA', BLUE, '#fff'], ['TUISKU', '#fff', NAVY]];
+// The kinds of hall. rows: of the lower stand; upper: a painted stand above it; top: how high the roof is; deep: how far behind the stand the wall is; air: the colour far away.
+const KINDS = {
+  big: { rows: 11, upper: true, top: 15.5, air: 0x050b12, step: 0x3a4d5b, lamp: [235, 245, 255] },
+  barn: { rows: 6, top: 13.2, wall: 7.6, air: 0x140d07, step: 0x6b4a2c, lamp: [255, 226, 170] },
+  small: { rows: 4, top: 11.4, wall: 6.6, air: 0x0d141a, step: 0x66747e, lamp: [240, 248, 255] },
+  glass: { rows: 7, top: 15.5, wall: 11.5, air: 0x071018, step: 0x4a5a66, lamp: [225, 238, 255] },
+};
+const RISE = 0.42, STEP = 0.85, FLOOR = 0.7, FRONT = 1.7; // the lower stand
+let K = KINDS.big, UP = 0, LOW = 0, TOP = 15.5, H = null; // the hall that is being built, where its lower stand ends, and whose it is
+const mixed = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k).getHex();
 
-const RISE = 0.42, STEP = 0.85, ROWS = 11, FLOOR = 0.7, FRONT = 1.7; // the lower stand
-const UP = FRONT + ROWS * STEP, LOW = FLOOR + ROWS * RISE; // where it ends
-
-export function buildArena(scene) {
-  scene.background = new T.Color(0x050b12); scene.fog = new T.Fog(0x050b12, 30, 125);
-  const plain = new T.MeshBasicMaterial({ vertexColors: true });
-  scene.add(boards(), kicks(plain), stands(plain), upper(), ribbons(), roof(plain), lamps(), banners(), ...people(), glass()); benches(scene);
+let place = null; const moves = { t: { value: 0 }, lift: { value: new T.Vector3(0, 0.06, 0) }, hop: { value: new T.Vector3() }, eager: { value: new T.Vector3(0.04, 1, 0.3) }, scarf: { value: new T.Vector3() } };
+export function buildArena(scene) { place = new T.Group(); scene.add(place); scene.background = new T.Color(0x050b12); scene.fog = new T.Fog(0x050b12, 30, 125); place.userData.scene = scene; }
+// The hall of a team. guest: the colours of those who came with the other team.
+export function dress(club, guest) {
+  for (const o of [...place.children]) { place.remove(o); o.geometry.dispose(); for (const m of new Set([o.material].flat())) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }
+  H = hallOf(club); K = KINDS[H.kind]; UP = FRONT + K.rows * STEP; LOW = FLOOR + K.rows * RISE; TOP = K.top; const { scene } = place.userData; scene.background.set(K.air); scene.fog.color.set(K.air);
+  const plain = new T.MeshBasicMaterial({ vertexColors: true }); place.add(boards(), kicks(plain), stands(plain), ...(K.upper ? [upper(), ribbons()] : [wall()]), roof(plain), lamps(), banners(), ...people(lookOf(guest)), ...fanGear(lookOf(guest)), glass()); benches(place); return H;
 }
+// F: from fans.js; t: seconds, for everything that sways.
+export function crowdMoves(F, t) { moves.t.value = t % 1000; for (const k of ['lift', 'hop', 'eager', 'scarf']) moves[k].value.fromArray(F[k]); }
 
-function boards() { // white with ads, some of them on a colour
-  const per = AROUND / 4;
+function boards() { // white with ads, some of them on a colour: the sponsors of the team, and its own name between them
+  const own = [H.club, css(H.main), H.ink, 1], a = H.ads, list = [own, a[0], a[1], a[2] ?? a[0], own, a.at(-1), a[0], a[1]], per = AROUND / 4;
   return sweep([[[0, 0.2], [0, 1.08]]], new T.MeshBasicMaterial({ map: picture(4096, 128, (g, w, h) => {
-    const one = w / ADS.length; ADS.forEach(([name, back, front], i) => {
-      const x = i * one; g.fillStyle = back === '#fff' || back[1] === 'f' || back[1] === 'e' ? '#f4f8fa' : back; g.fillRect(x, 0, one, h); say(g, name, x + one / 2, h * 0.54, 84, front, 900, 'italic');
+    const one = w / list.length; list.forEach(([name, back, front, mine], i) => {
+      const x = i * one; g.fillStyle = back === '#ffffff' ? '#f4f8fa' : back; g.fillRect(x, 0, one, h); if (mine) { say(g, name, x + one / 2 + 44, h * 0.54, 80, front, 900, 'italic'); g.font = `italic 900 80px ${FONT}`; crest(g, H.logo, x + one / 2 - g.measureText(name).width / 2 - 24, h * 0.5, 96, H, H.club); } else { g.font = `italic 900 84px ${FONT}`; say(g, name, x + one / 2, h * 0.54, Math.min(84, 84 * (one - 50) / g.measureText(name).width), front, 900, 'italic'); }
       g.fillStyle = 'rgba(11,34,51,.35)'; g.fillRect(x, 0, 2, h); g.fillRect(x + one / 2, 0, 1, h * 0.12);
     });
     const shade = g.createLinearGradient(0, 0, 0, h); shade.addColorStop(0, 'rgba(255,255,255,.12)'); shade.addColorStop(0.5, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(11,34,51,.2)'); g.fillStyle = shade; g.fillRect(0, 0, w, h);
@@ -66,15 +79,15 @@ function boards() { // white with ads, some of them on a colour
 }
 // What stands behind the benches: a wall with the name of the team, and the doors.
 // What the walls behind the benches say: [the others, you].
-export const walls = { paint: () => {} };
+export const walls = { worn: [CLUBS[1], CLUBS[0]], paint: () => {} };
 export function benches(scene) {
   const g = new T.BufferGeometry(), pos = [], uv = [], idx = []; [[BENCH.us, 1, BENCH.long], [BENCH.them, 1, BENCH.long], [BOX.us, -1, 4], [BOX.them, -1, 4]].forEach(([z, side, long], i) => { const x = side * (X + 1.62), a = z - side * long / 2, b = z + side * long / 2, at = pos.length / 3; pos.push(x, 0, a, x, 0, b, x, 1.95, b, x, 1.95, a); const wide = long === 4 ? 1 / 3 : 1, v = 1 - (i % 2 + 1) / 2; uv.push(0, v, wide, v, wide, v + 0.5, 0, v + 0.5); idx.push(at, at + 1, at + 2, at, at + 2, at + 3); });
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const draw = (c, w, h, clubs = [CLUBS[1], CLUBS[0]]) => { [clubs[1], clubs[0]].forEach(({ name, paint }, i) => { const ink2 = ink(paint); c.fillStyle = css(hex(paint[0])); c.fillRect(0, i * h / 2, w, h / 2); c.fillStyle = css(hex(paint[1])); c.fillRect(0, (i + 0.44) * h / 2, w, h * 0.03); for (const k of [0.17, 0.5, 0.83]) say(c, name, w * k, (i + 0.24) * h / 2, name.length > 7 ? 46 : 60, ink2.fill, 900, 'italic'); }); };
-  const map = picture(1024, 512, draw), m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide, map })); scene.add(m); walls.paint = clubs => { draw(map.image.getContext('2d'), 1024, 512, clubs); map.needsUpdate = true; }; return m;
+  const draw = (c, w, h, clubs = walls.worn) => { [clubs[1], clubs[0]].forEach((club, i) => { const { name, paint } = club, ink2 = ink(paint); c.fillStyle = css(hex(paint[0])); c.fillRect(0, i * h / 2, w, h / 2); c.fillStyle = css(hex(paint[1])); c.fillRect(0, (i + 0.44) * h / 2, w, h * 0.03); for (const k of [0.17, 0.5, 0.83]) { say(c, name, w * k + 30, (i + 0.24) * h / 2, name.length > 7 ? 38 : 52, ink2.fill, 900, 'italic'); crest(c, selfOf(club).logo, w * k - 118, (i + 0.23) * h / 2, 84, coloursOf(club), name); } }); };
+  const map = picture(1024, 512, draw), m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide, map })); scene.add(m); walls.paint = clubs => { walls.worn = clubs; draw(map.image.getContext('2d'), 1024, 512, clubs); map.needsUpdate = true; }; return m;
 }
-function kicks(m) { // the yellow plate at the ice, the blue rail on top
-  return sweep([[[-0.02, 0], [-0.02, 0.2], 0xffd447, 0.8, 1], [[-0.02, 0.2], [0, 0.2], 0xffd447, 1], [[-0.03, 1.08], [-0.03, 1.16], 0x1d5fb8, 0.9, 1], [[-0.03, 1.16], [0.14, 1.16], 0x1d5fb8, 1.25]], m);
+function kicks(m) { // the yellow plate at the ice, the rail in the team's colour on top
+  return sweep([[[-0.02, 0], [-0.02, 0.2], 0xffd447, 0.8, 1], [[-0.02, 0.2], [0, 0.2], 0xffd447, 1], [[-0.03, 1.08], [-0.03, 1.16], H.main, 0.9, 1], [[-0.03, 1.16], [0.14, 1.16], H.main, 1.25]], m);
 }
 function glass() { // hardly there: a little white, a post every 2.4 metres and the light along the top
   const per = AROUND / 60;
@@ -83,40 +96,80 @@ function glass() { // hardly there: a little white, a post every 2.4 metres and 
     g.fillStyle = 'rgba(190,208,220,.75)'; g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h); g.fillStyle = 'rgba(230,242,250,.6)'; g.fillRect(0, 0, w, 4);
   }) }), per, OPEN); m.renderOrder = -1; return m; // before the puck's shadow and the signs, which are nearer
 }
-function stands(m) { // concrete steps with blue seats, the wall behind them, and dark all the way up
-  const bands = [[[0.14, 1.12], [0.14, 0], 0x101c27, 1], [[0, 0], [FRONT, 0], 0x16232f, 1], [[FRONT, 0], [FRONT, FLOOR], 0x22333f, 1]];
-  for (let r = 0; r < ROWS; r++) { const a = FRONT + r * STEP, y = FLOOR + r * RISE, k = 1 - 0.55 * r / ROWS; bands.push([[a, y], [a + STEP, y], 0x3a4d5b, k], [[a + STEP, y], [a + STEP, y + RISE], 0x1b3f66, k * 0.75, k]); }
-  bands.push([[UP, LOW], [UP, LOW + 1.2], 0x0d1822, 1], [[UP, LOW + 1.9], [UP + 0.6, LOW + 1.9], 0x0a141d, 1], [[UP + 0.6, LOW + 1.9], [UP + 0.6, LOW + 3.5], 0x0c1620, 1], [[UP + 0.6, LOW + 3.5], [UP - 0.2, LOW + 3.5], 0x060d14, 1], [[UP + 4.2, LOW + 10.5], [UP + 4.2, 18.5], 0x070e15, 1], [[UP + 4.2, 18.5], [UP - 9, 19.5], 0x070e15, 1]);
+function stands(m) { // steps with seats in the team's colour, and what is behind them, all the way up
+  const bands = [[[0.14, 1.12], [0.14, 0], 0x101c27, 1], [[0, 0], [FRONT, 0], 0x16232f, 1], [[FRONT, 0], [FRONT, FLOOR], mixed(0x22333f, K.step, 0.3), 1]], seats = mixed(H.main, 0x10202c, 0.45);
+  for (let r = 0; r < K.rows; r++) { const a = FRONT + r * STEP, y = FLOOR + r * RISE, k = 1 - 0.55 * r / K.rows; bands.push([[a, y], [a + STEP, y], K.step, k], [[a + STEP, y], [a + STEP, y + RISE], seats, k * 0.75, k]); }
+  if (K.upper) bands.push([[UP, LOW], [UP, LOW + 1.2], 0x0d1822, 1], [[UP, LOW + 1.9], [UP + 0.6, LOW + 1.9], 0x0a141d, 1], [[UP + 0.6, LOW + 1.9], [UP + 0.6, LOW + 3.5], 0x0c1620, 1], [[UP + 0.6, LOW + 3.5], [UP - 0.2, LOW + 3.5], 0x060d14, 1], [[UP + 4.2, LOW + 10.5], [UP + 4.2, 18.5], 0x070e15, 1], [[UP + 4.2, 18.5], [UP - 9, 19.5], 0x070e15, 1]);
+  else { const c = { barn: 0x3a2716, small: 0x9aa7af, glass: 0x18242e }[H.kind], out = UP + 2.2; bands.push([[UP, LOW], [out, LOW], mixed(c, 0x101820, 0.5), 0.7], [[out + 0.05, K.wall], [out + 0.05, TOP + 0.4], c, 0.55, 0.3]); }
   return sweep(bands, m);
 }
-const LEDS = [[LOW + 1.2, LOW + 1.9, UP - 0.05], [LOW + 3.5, LOW + 4.2, UP - 0.25]];
+// What closes a hall without an upper stand: planks with old boards, a white wall with windows, or glass with the night behind it.
+function wall() {
+  const out = UP + 2.2, per = AROUND / (H.kind === 'glass' ? 2 : 6), W = H.kind === 'glass' ? 4096 : 2048;
+  return sweep([[[out, LOW], [out, K.wall]]], new T.MeshBasicMaterial({ fog: H.kind !== 'glass', map: picture(W, 512, (g, w, h) => {
+    if (H.kind === 'glass') {
+      const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#050d24'); sky.addColorStop(0.65, '#12305a'); sky.addColorStop(1, '#2d5a7e'); g.fillStyle = sky; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; for (let i = 0; i < 260; i++) { g.globalAlpha = 0.2 + Math.random() * 0.7; g.fillRect(Math.random() * w, Math.random() * h * 0.6, 2, 2); }
+      for (let x = 0; x < w; x += 5) { const a = x / w * Math.PI * 2, y = h * (0.36 + 0.13 * Math.sin(a * 3) + 0.05 * Math.sin(a * 8 + 1)), l = h * (0.24 + 0.09 * Math.sin(a * 5 + 2)), k = 0.32 + 0.24 * Math.sin(a * 7) * Math.sin(a * 2), n = g.createLinearGradient(0, y - l, 0, y); n.addColorStop(0, 'rgba(150,90,220,0)'); n.addColorStop(0.45, `rgba(90,150,210,${k * 0.5})`); n.addColorStop(0.9, `rgba(70,240,160,${k})`); n.addColorStop(1, 'rgba(70,240,160,0)'); g.globalAlpha = 1; g.fillStyle = n; g.fillRect(x, y - l, 5, l); } // northern lights
+      g.globalAlpha = 1; g.fillStyle = '#060d14'; let x = 0; while (x < w) { const town = Math.sin(x / w * Math.PI * 4) > 0; if (town) { const b = 40 + Math.random() * 90, t = 40 + Math.random() * 120; g.fillStyle = '#0a141e'; g.fillRect(x, h - t, b, t); g.fillStyle = '#ffd98a'; for (let i = 0; i < b * t / 700; i++) g.fillRect(x + 6 + Math.floor(Math.random() * (b - 12) / 10) * 10, h - t + 8 + Math.floor(Math.random() * (t - 14) / 12) * 12, 4, 6); x += b + 4; } else { const t = 36 + Math.random() * 60; g.fillStyle = '#060e12'; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 13, h - t); g.lineTo(x + 26, h); g.fill(); x += 15; } } // town and forest
+      g.fillStyle = '#c9d5dc'; for (let i = 0; i < 40; i++) g.fillRect(i * w / 40, 0, 6, h); for (const y of [0, h * 0.42, h * 0.78]) g.fillRect(0, y, w, 5); return;
+    }
+    const barn = H.kind === 'barn', back = g.createLinearGradient(0, 0, 0, h); back.addColorStop(0, barn ? '#4a3018' : '#8d9aa3'); back.addColorStop(1, barn ? '#85592f' : '#c3cdd3'); g.fillStyle = back; g.fillRect(0, 0, w, h);
+    if (barn) for (let x = 0; x < w; x += 32) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '20,10,0' : '255,210,150'},${Math.random() * 0.13})`; g.fillRect(x, 0, 32, h); g.fillStyle = 'rgba(20,10,0,.45)'; g.fillRect(x, 0, 2, h); }
+    else for (let i = 0; i < 8; i++) { g.fillStyle = '#0c1f33'; g.fillRect(i * w / 8 + 20, 40, w / 8 - 40, 120); g.fillStyle = 'rgba(150,190,220,.35)'; g.fillRect(i * w / 8 + 26, 46, (w / 8 - 60) / 2, 108); g.fillStyle = 'rgba(40,55,66,.35)'; g.fillRect(i * w / 8, 0, 2, h); }
+    const y0 = barn ? 150 : 210, tall = barn ? 220 : 190, signs = [H.name, ...H.ads]; signs.slice(0, 4).forEach(([...sign], i) => { const mine = !i, [name, bg, fg] = mine ? [H.name, css(H.main), H.ink] : H.ads[i - 1], x = i * w / 4 + 34, b = w / 4 - 68; g.fillStyle = bg; g.fillRect(x, y0, b, tall); g.lineWidth = 7; g.strokeStyle = barn ? '#2c1b0c' : '#e8eef1'; g.strokeRect(x, y0, b, tall); if (mine) crest(g, H.logo, x + b / 2, y0 + tall * 0.36, tall * 0.56, H, H.club); const size = mine ? 54 : 76; g.font = `900 ${size}px ${FONT}`; say(g, name, x + b / 2, y0 + tall * (mine ? 0.82 : 0.53), Math.min(size, size * (b - 40) / g.measureText(name).width), fg); });
+  }) }), per);
+}
 function ribbons() { // two bands of light
-  const m = sweep(LEDS.map(([a, b, off]) => [[off, a], [off, b]]), new T.MeshBasicMaterial({ fog: false, map: picture(2048, 64, (g, w, h) => {
-    const back = g.createLinearGradient(0, 0, w, 0); for (const [at, c] of [[0, '#0f3f8f'], [0.25, '#1d5fb8'], [0.3, '#a8141f'], [0.55, '#d8212f'], [0.6, '#0f3f8f'], [1, '#0f3f8f']]) back.addColorStop(at, c); g.fillStyle = back; g.fillRect(0, 0, w, h);
-    [['I GOOLI!', '#fff'], ['ROUTA', '#cfe4ff'], ['I GOOLI!', '#fff'], ['TUISKU', '#ffe1e3'], ['HALLA', '#cfe4ff'], ['I GOOLI!', YEL]].forEach(([s, c], i) => { const x = (i + 0.5) * w / 6; say(g, s, x, h * 0.54, 44, c); g.fillStyle = 'rgba(255,255,255,.55)'; for (const d of [-128, 128]) g.fillRect(x + d - 14, h / 2 - 3, 28, 6); });
+  const m = sweep([[LOW + 1.2, LOW + 1.9, UP - 0.05], [LOW + 3.5, LOW + 4.2, UP - 0.25]].map(([a, b, off]) => [[off, a], [off, b]]), new T.MeshBasicMaterial({ fog: false, map: picture(2048, 64, (g, w, h) => {
+    const one = css(H.main), two = css(mixed(H.main, 0x000000, 0.55)), back = g.createLinearGradient(0, 0, w, 0); for (const [at, c] of [[0, two], [0.25, one], [0.5, two], [0.75, one], [1, two]]) back.addColorStop(at, c); g.fillStyle = back; g.fillRect(0, 0, w, h);
+    [H.club, H.ads[0][0], H.name, H.ads[1][0], 'I GOOLI!', H.ads.at(-1)[0]].forEach((s, i) => { const x = (i + 0.5) * w / 6; g.font = `900 44px ${FONT}`; say(g, s, x, h * 0.54, Math.min(44, 44 * 260 / g.measureText(s).width), i % 2 ? '#dfeaf2' : '#fff'); g.fillStyle = 'rgba(255,255,255,.55)'; for (const d of [-152, 152]) g.fillRect(x + d - 7, h / 2 - 3, 14, 6); });
     g.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1); // the lamps it is made of
   }) }), AROUND / 4); m.name = 'ribbons'; return m; // the show before a game lets them beat with the music
 }
 
 const COATS = [0x1b2b3a, 0x22384b, 0x141d27, 0x2b3742, 0x3b2a26, 0x1d5fb8, 0xb61d2a, 0xd9e2e8, 0xc9a93a, 0x4a5966, 0x173a63, 0x7b2430], SKIN = [0xe2b391, 0xd6a27e, 0xc08a66, 0x8a5a3c, 0xeac3a5];
 const some = a => a[Math.floor(Math.random() * a.length)];
+// Which part of the stand belongs to whom, along the boards: 1 the ultras, straight behind the other net, 2 those who came with the visitors, 0 everybody else.
+const ZONES = { ultras: [WIDE * 1.5 + 2 * Q + LONG, 7.5], guests: [WIDE + Q + LONG * 0.78, 5.5] };
+const zoneOf = (s, r) => (Math.abs(s - ZONES.ultras[0]) < ZONES.ultras[1] ? 1 : Math.abs(s - ZONES.guests[0]) < ZONES.guests[1] && r > 0 ? 2 : 0);
 // The lower stand: a body and a head for everyone, two draw calls. Darker towards the back.
-function people() {
-  const list = [];
-  for (let r = 0; r < ROWS; r++) { const off = FRONT + (r + 0.42) * STEP; for (let s = 0.3; s < AROUND;) { const p = around(s, off); s += 0.62 / p.k; if (s % 11.5 < 1.3 || Math.random() < 0.13) continue; list.push({ p, r, y: FLOOR + r * RISE, up: Math.random() < 0.06 ? 0.3 : Math.random() * 0.06, k: (1 - 0.6 * r / ROWS) * (0.8 + Math.random() * 0.3) }); } }
+function people(guest) {
+  const list = [], home = [H.main, H.main, H.other], theirs = [guest.main, guest.main, guest.other];
+  for (let r = 0; r < K.rows; r++) { const off = FRONT + (r + 0.42) * STEP; for (let s = 0.3; s < AROUND;) { const p = around(s, off), who = zoneOf(s, r); s += (who === 1 ? 0.52 : 0.62) / p.k; if (s % 11.5 < 1.3 || Math.random() < (who ? 0.02 : 0.13)) continue; const k = (1 - 0.6 * r / 11) * (0.8 + Math.random() * 0.3); list.push({ p, r, who, y: FLOOR + r * RISE, up: who === 1 ? 0.3 : Math.random() < 0.06 ? 0.3 : Math.random() * 0.06, k, coat: who === 1 ? some([H.main, H.main, H.main, H.other]) : who === 2 ? some(theirs) : Math.random() < 0.3 ? some(home) : some(COATS) }); } }
   const body = shape([[0.25, 0, 0.17], [0.27, 0.62, 0.13], [0.13, 0.76, 0.08]], [0.35, 0.95, 1.15]), head = shape([[0.06, -0.14, 0.09], [0.11, 0.02, 0.12], [0.115, 0.03, 0.13], [0.04, 0.15, 0.04]], [0.8, 1.1, 0.24, 0.2]);
   const plainBody = shape([[0.25, 0, 0.17], [0.24, 0.74, 0.1]], [0.45, 1.05]), plainHead = shape([[0.09, -0.14, 0.09], [0.115, 0.04, 0.13], [0.05, 0.15, 0.04]], [1, 0.75, 0.2]), part = (a, b) => list.filter(({ p }) => p.z > a && p.z <= b);
   return [seat(part(0, 99), body, head), seat(part(-20, 0), body, head), seat(part(-99, -20), plainBody, plainHead)].flat(); // behind the goalie, near and far: what nobody looks at costs nothing, and the far ones are simpler
 }
+// Everybody moves by himself, worked out by the graphics chip. who: x the group, y his own rhythm, z how easily he gets up.
+const LIVELY = `attribute vec3 who; uniform float t; uniform vec3 lift, hop, eager;
+float pickOf(vec3 v) { return who.x < 0.5 ? v.x : who.x < 1.5 ? v.y : v.z; }
+float rise() { float up = smoothstep(who.z - 0.02, who.z + 0.02, pickOf(eager)); return up * (pickOf(lift) + pickOf(hop) * abs(sin(t * 6.545 + (who.x > 0.5 && who.x < 1.5 ? who.y * 0.7 : who.y * 6.28)))); }`; // 6.545: one jump for each beat of the drum
+function lively(m, more = 'transformed.y += rise();', head = '') { m.onBeforeCompile = s => { Object.assign(s.uniforms, moves); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + LIVELY + head).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + more); }; m.customProgramCacheKey = () => more; return m; }
+const whoOf = list => new T.InstancedBufferAttribute(new Float32Array(list.flatMap(o => [o.who, Math.random(), Math.random() * 0.96 + 0.02])), 3);
 function seat(list, body, head) {
-  const m = new T.MeshBasicMaterial({ vertexColors: true }), A = new T.InstancedMesh(body, m, list.length), B = new T.InstancedMesh(head, m, list.length), M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), one = new T.Vector3(), c = new T.Color();
-  list.forEach(({ p, y, up: stands, k }, i) => {
+  body = body.clone(); head = head.clone(); const w = whoOf(list); body.setAttribute('who', w); head.setAttribute('who', w); const m = lively(new T.MeshBasicMaterial({ vertexColors: true })), A = new T.InstancedMesh(body, m, list.length), B = new T.InstancedMesh(head, m, list.length), M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), one = new T.Vector3(), c = new T.Color();
+  list.forEach(({ p, y, up: stands, k, coat }, i) => {
     const big = 0.92 + Math.random() * 0.16; q.setFromAxisAngle(up, Math.atan2(-p.nx, -p.nz) + (Math.random() - 0.5) * 0.5);
-    A.setMatrixAt(i, M.compose(v.set(p.x, y + 0.32 + stands, p.z), q, one.set(big, big, big))); A.setColorAt(i, c.set(some(COATS)).multiplyScalar(k));
+    A.setMatrixAt(i, M.compose(v.set(p.x, y + 0.32 + stands, p.z), q, one.set(big, big, big))); A.setColorAt(i, c.set(coat).multiplyScalar(k));
     B.setMatrixAt(i, M.compose(v.set(p.x - p.nx * 0.04, y + 0.32 + stands + 0.9 * big, p.z - p.nz * 0.04), q, one.set(big * 0.9, big * 1.12, big))); B.setColorAt(i, c.set(some(SKIN)).multiplyScalar(k * 0.9));
   });
   return [A, B];
 }
+// What the ultras and the visitors bring: scarves held up while they sing, flags on poles, and a banner. Three draw calls.
+function fanGear(guest) {
+  const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), c = new T.Color(), put = (mesh, i, p, y, off, big = 1) => mesh.setMatrixAt(i, M.compose(v.set(p.x - p.nx * off, y, p.z - p.nz * off), q.setFromAxisAngle(up, Math.atan2(-p.nx, -p.nz)), one.set(big, big, big)));
+  const spots = [[1, ZONES.ultras], [2, ZONES.guests]].flatMap(([who, [mid, wide]]) => Array.from({ length: K.rows }, (_, r) => r).filter(r => who === 1 || r > 0).flatMap(r => Array.from({ length: Math.floor(wide * 2 / 1.25) }, (_, i) => ({ who, r, p: around(mid - wide + 0.7 + i * 1.25 + (r % 2) * 0.6, FRONT + (r + 0.42) * STEP) }))));
+  const strip = new T.PlaneGeometry(1.05, 0.2, 6, 1), scarf = new T.InstancedMesh(strip, lively(new T.MeshBasicMaterial({ side: T.DoubleSide }), 'float up2 = pickOf(vec3(0.0, scarf.yz)); transformed *= up2; transformed.y += rise() + 1.12 * up2 + 0.05 * sin(t * 6.545 + position.x * 4.0 + who.y * 6.28); transformed.x += 0.12 * sin(t * 3.27 + who.y);', '\nuniform vec3 scarf;'), spots.length); strip.setAttribute('who', whoOf(spots)); strip.attributes.who.array.forEach((_, i, a) => { if (i % 3 === 2) a[i] = 0; });
+  spots.forEach(({ who, r, p }, i) => { put(scarf, i, p, FLOOR + r * RISE + 0.62, 0.12); const l = who === 1 ? H : guest; scarf.setColorAt(i, c.set((i + r) % 2 ? l.main : l.other).multiplyScalar(1 - 0.4 * r / 11)); });
+  // flags: four patterns in one picture, three of the ultras' and one of the visitors'
+  const cloth = new T.PlaneGeometry(2.7, 1.8, 10, 3).translate(1.38, 2.5, 0), pole = new T.PlaneGeometry(0.05, 3.5).translate(0, 1.7, 0.01); pole.attributes.uv.array.fill(0.001); const flagGeo = joined([cloth, pole]), marks = [1, 1, 1, 1, 1, 1, 1, 2, 2], F = new T.InstancedMesh(flagGeo, lively(new T.MeshBasicMaterial({ side: T.DoubleSide, map: picture(1024, 172, (g, w, h) => {
+    [H, H, H, guest].forEach((l, i) => { const x = i * 256, a = css(l.main), b = css(l.other); g.save(); g.beginPath(); g.rect(x, 0, 256, h); g.clip(); g.fillStyle = i === 1 ? b : a; g.fillRect(x, 0, 256, h); g.fillStyle = b; if (i === 1) { g.fillStyle = a; for (const y of [0, 2]) g.fillRect(x, y * h / 3, 256, h / 3); } else if (i === 2) { g.fillRect(x + 80, 0, 34, h); g.fillRect(x, h / 2 - 17, 256, 34); } else { g.fillRect(x, 0, 256, 12); g.fillRect(x, h - 12, 256, 12); } if (i !== 2) crest(g, i < 3 ? H.logo : guest.logo, x + 128, h / 2, 116, l, i < 3 ? H.club : guest.name); g.restore(); }); g.fillStyle = '#3a2c1e'; g.fillRect(0, h - 3, 3, 3);
+  }) }), `float a = pickOf(vec3(0.0, 0.35 + 0.65 * scarf.y, 0.2 + 0.8 * scarf.z)), w = position.x / 2.7, s = (0.32 * sin(t * 1.9 + who.y * 6.28) + 0.18 * sin(t * 3.1 + who.y * 9.0)) * a + who.y * 0.3 - 0.35; transformed.z += w * (0.22 * sin(t * 6.0 - position.x * 2.6 + who.y * 6.28)); transformed.y -= w * w * 0.25 * (1.0 - a); transformed.xy = mat2(cos(s), sin(s), -sin(s), cos(s)) * transformed.xy; transformed.y += -1.2 * (1.0 - a) + rise() * 0.5; if (uv.x > 0.002) vMapUv.x += floor(who.x > 1.5 ? 3.0 : who.y * 2.99) * 0.25;`, '\nuniform vec3 scarf;'), marks.length); { const U = flagGeo.attributes.uv; for (let i = 0; i < U.count; i++) if (U.getX(i) > 0.002 || U.getY(i) > 0.002) U.setX(i, 0.004 + U.getX(i) * 0.242); }
+  flagGeo.setAttribute('who', whoOf(marks.map(who => ({ who })))); let n = [0, 0, 0]; marks.forEach((who, i) => { const [mid, wide] = who === 1 ? ZONES.ultras : ZONES.guests, many = marks.filter(x => x === who).length, r = 1 + (n[who] * 2) % (K.rows - 1), p = around(mid - wide + (n[who]++ + 0.3) * 2 * wide / many, FRONT + (r + 0.42) * STEP); put(F, i, p, FLOOR + r * RISE + 0.7, 0.2); });
+  const [mid, wide] = ZONES.ultras, back = around(mid, UP - 0.35), sheet = new T.Mesh(new T.PlaneGeometry(wide * 1.7, 1.15), new T.MeshBasicMaterial({ map: picture(1536, 122, (g, w, h) => { g.fillStyle = css(H.main); g.fillRect(0, 0, w, h); g.fillStyle = css(H.other); g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8); say(g, `${H.club} ULTRAS`, w / 2, h * 0.54, 84, H.ink); for (const x of [90, w - 90]) crest(g, H.logo, x, h / 2, 98, H, H.club); }) })); sheet.position.set(back.x, LOW + 1.75, back.z); sheet.rotation.y = Math.atan2(-back.nx, -back.nz);
+  for (const m of [scarf, F]) m.frustumCulled = false; return [scarf, F, sheet];
+}
+function joined(list) { const pos = [], uv = [], idx = []; for (const g of list) { const at = pos.length / 3; pos.push(...g.attributes.position.array); uv.push(...g.attributes.uv.array); idx.push(...[...g.index.array].map(i => i + at)); } const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); o.setIndex(idx); return o; }
 // An upper body as seen from the ice: front, sides and shoulders. rings: half width, height, half depth. The back is never seen.
 function shape(rings, light) {
   const pos = [], col = [], idx = []; rings.forEach(([w, y, d], i) => { for (const [x, z, k] of [[-w, -d, 0.6], [-w * 0.8, d, 0.9], [w * 0.8, d, 1], [w, -d, 0.6]]) { pos.push(x, y, z); col.push(k * light[i], k * light[i], k * light[i]); } });
@@ -135,7 +188,6 @@ function upper() {
   }) }), AROUND / 8);
 }
 
-const TOP = 15.5;
 function sticks(list, color = 0x1c2831) { // thin beams from a to b in one mesh. list: [a, b, thickness, brightness, colour]
   const pos = [], col = [], idx = [], c = new T.Color(), u = new T.Vector3(), v = new T.Vector3(), d = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(1, 0, 0);
   for (const [a, b, w = 0.1, k = 1, own = color] of list) {
@@ -145,33 +197,34 @@ function sticks(list, color = 0x1c2831) { // thin beams from a to b in one mesh.
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
-function roof(m) { // steel under the roof, and the net at the other end
-  const list = [], H = 1.7, W = 23;
-  for (let z = N + 11; z > F - 4; z -= 7.5) { list.push([[-W, TOP, z], [W, TOP, z], 0.22], [[-W, TOP + H, z], [W, TOP + H, z], 0.22, 0.7]); for (let i = 0; i < 14; i++) { const x = -W + i * W / 7, y = i % 2 ? TOP + H : TOP; list.push([[x, y, z], [x + W / 7, i % 2 ? TOP : TOP + H, z], 0.11, 0.9]); } }
-  for (const x of [-13, -6.5, 6.5, 13]) list.push([[x, TOP - 0.1, N + 12], [x, TOP - 0.1, F - 5], 0.26, 1.2]);
-  const z = F + 4, d = z - 0.9, RED = 0xd8212f, NET = 0xb9c6cf; for (const x of [-0.94, 0.94]) list.push([[x, 0, z], [x, 1.25, z], 0.07, 1, RED], [[x, 0, z], [x, 0, d], 0.06, 1, RED], [[x, 1.25, z], [x, 0.9, d], 0.04, 1, NET]); list.push([[-0.97, 1.25, z], [0.97, 1.25, z], 0.07, 1.5, RED], [[-0.94, 0, d], [0.94, 0, d], 0.06, 1, RED]);
+function roof(m) { // steel under the roof, arches of wood, or a low ceiling; and the net at the other end
+  const list = [], D = 1.7, W = 23, side = X + UP + 2.4, [z0, z1] = [N + UP + 2.4, F - UP - 2.4];
+  if (H.kind === 'barn') { const WOOD = 0xa06a36; for (let z = N + 11; z > F - 9; z -= 6.4) { let was = null; for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12, p = [-Math.cos(a) * side, K.wall - 1.5 + Math.sin(a) * (TOP - K.wall + 1.1), z]; if (was) list.push([was, p, 0.5, 0.95, WOOD]); was = p; } } for (const x of [-15, -8, 0, 8, 15]) { const y = K.wall - 1.3 + Math.sqrt(1 - (x / side) ** 2) * (TOP - K.wall + 1.1); list.push([[x, y, z0], [x, y, z1], 0.24, 0.8, WOOD]); } list.push([[0, TOP + 1.2 + side, z0], [0, TOP + 1.2 + side, z1], 2 * side, 0.6, 0x3d2814]); }
+  else if (H.kind === 'small') { list.push([[0, TOP + side, z0], [0, TOP + side, z1], 2 * side, 0.5, 0xaab6bd]); for (let z = N + 9; z > F - 7; z -= 5.2) list.push([[-side, TOP - 0.25, z], [side, TOP - 0.25, z], 0.3, 1, 0x8b99a2]); for (const x of [-9.7, 9.7]) list.push([[x, TOP - 0.8, z0], [x, TOP - 0.8, z1], 0.7, 1, 0xc7d0d5]); } // beams, and the pipes of the air
+  else { const c = H.kind === 'glass' ? 0x9fb0bb : undefined; for (let z = N + 11; z > F - 4; z -= 7.5) { list.push([[-W, TOP, z], [W, TOP, z], 0.22, 1, c], [[-W, TOP + D, z], [W, TOP + D, z], 0.22, 0.7, c]); for (let i = 0; i < 14; i++) { const x = -W + i * W / 7, y = i % 2 ? TOP + D : TOP; list.push([[x, y, z], [x + W / 7, i % 2 ? TOP : TOP + D, z], 0.11, 0.9, c]); } } for (const x of [-13, -6.5, 6.5, 13]) list.push([[x, TOP - 0.1, N + 12], [x, TOP - 0.1, F - 5], 0.26, 1.2, c]); }
+  const z = F + 4, d = z - 0.9, NET = 0xb9c6cf, RED = 0xd8212f; for (const x of [-0.94, 0.94]) list.push([[x, 0, z], [x, 1.25, z], 0.07, 1, RED], [[x, 0, z], [x, 0, d], 0.06, 1, RED], [[x, 1.25, z], [x, 0.9, d], 0.04, 1, NET]); list.push([[-0.97, 1.25, z], [0.97, 1.25, z], 0.07, 1.5, RED], [[-0.94, 0, d], [0.94, 0, d], 0.06, 1, RED]);
   for (let i = -4; i <= 4; i++) list.push([[i * 0.2, 0, d], [i * 0.2, 0.9, d], 0.02, 1, NET], [[i * 0.2, 0.9, d], [i * 0.2, 1.22, z], 0.02, 1, NET]); for (let y = 0.2; y < 1; y += 0.2) list.push([[-0.94, y, d], [0.94, y, d], 0.02, 1, NET]);
   const o = new T.Mesh(sticks(list), Object.assign(m.clone(), { side: T.DoubleSide })); o.frustumCulled = false; return o;
 }
 // Lamps in long rows, each with its glow; turned to whoever stands in the goal.
-export const LAMPS = []; for (const x of [-13, -6.5, 6.5, 13]) for (let z = N + 6.4; z > F + 2; z -= 5.2) LAMPS.push([x, TOP - 0.45, z]);
 function lamps() {
+  const LAMPS = [], [xs, gap, big] = { barn: [[-8, 0, 8], 6.4, 1.9], small: [[-10.5, -3.5, 3.5, 10.5], 5.2, 1.7] }[H.kind] ?? [[-13, -6.5, 6.5, 13], 5.2, 1.5], tint = K.lamp.join(); for (const x of xs) for (let z = N + 6.4; z > F + 2; z -= gap) LAMPS.push([x, TOP - (H.kind === 'barn' ? 1.6 : 0.5), z]);
   const pos = [], uv = [], idx = [], u = new T.Vector3(), v = new T.Vector3(), d = new T.Vector3();
-  for (const p of LAMPS) { const s = 1.5; d.set(-p[0], 1.6 - p[1], 6 - p[2]).normalize(); u.set(0, 1, 0).cross(d).normalize().multiplyScalar(s); v.crossVectors(d, u).normalize().multiplyScalar(s); const at = pos.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(p[0] + u.x * i + v.x * j, p[1] + u.y * i + v.y * j, p[2] + u.z * i + v.z * j); uv.push((i + 1) / 2, (j + 1) / 2); } idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
+  for (const p of LAMPS) { const s = big; d.set(-p[0], 1.6 - p[1], 6 - p[2]).normalize(); u.set(0, 1, 0).cross(d).normalize().multiplyScalar(s); v.crossVectors(d, u).normalize().multiplyScalar(s); const at = pos.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(p[0] + u.x * i + v.x * j, p[1] + u.y * i + v.y * j, p[2] + u.z * i + v.z * j); uv.push((i + 1) / 2, (j + 1) / 2); } idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   const o = new T.Mesh(g, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide, map: picture(128, 128, (g, w) => {
-    const c = w / 2, r = g.createRadialGradient(c, c, 2, c, c, c); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.16, 'rgba(235,245,255,.9)'); r.addColorStop(0.26, 'rgba(190,220,255,.28)'); r.addColorStop(0.55, 'rgba(150,195,255,.07)'); r.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w);
+    const c = w / 2, r = g.createRadialGradient(c, c, 2, c, c, c); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.16, `rgba(${tint},.9)`); r.addColorStop(0.26, `rgba(${tint},.26)`); r.addColorStop(0.55, `rgba(${tint},.06)`); r.addColorStop(1, `rgba(${tint},0)`); g.fillStyle = r; g.fillRect(0, 0, w, w);
   }) })); o.frustumCulled = false; o.renderOrder = -2; return o;
 }
 function banners() { // under the roof at the other end
-  const pos = [], uv = [], idx = [], n = 6; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 3 + (i < n / 2 ? -9 : 9), at = i * 4, z = F + 6; pos.push(x - 1.1, 11.2, z, x + 1.1, 11.2, z, x + 1.1, 14.9, z, x - 1.1, 14.9, z); uv.push(i / n, 0, (i + 1) / n, 0, (i + 1) / n, 1, i / n, 1); idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
+  const pos = [], uv = [], idx = [], n = 6, b = TOP - (H.kind === 'barn' ? 6 : 4.3); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 3 + (i < n / 2 ? -9 : 9), at = i * 4, z = F + 6; pos.push(x - 1.1, b, z, x + 1.1, b, z, x + 1.1, b + 3.7, z, x - 1.1, b + 3.7, z); uv.push(i / n, 0, (i + 1) / n, 0, (i + 1) / n, 1, i / n, 1); idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  return new T.Mesh(g, new T.MeshBasicMaterial({ fog: false, map: picture(1536, 432, (g, w, h) => { for (let i = 0; i < n; i++) { const o = w / n, x = i * o, back = i % 2 ? '#6d1119' : '#123a70'; g.fillStyle = back; g.fillRect(x, 0, o, h); g.strokeStyle = '#a8904a'; g.lineWidth = 8; g.strokeRect(x + 10, 10, o - 20, h - 20); say(g, 'I GOOLI!', x + o / 2, 92, 44, '#d5dee4', 900, 'italic'); say(g, '★', x + o / 2, 205, 110, '#c9a93a'); say(g, '1 2 3 4 5 6'.split(' ')[i], x + o / 2, 340, 110, '#d5dee4'); } }) }));
+  return new T.Mesh(g, new T.MeshBasicMaterial({ fog: false, map: picture(1536, 432, (g, w, h) => { for (let i = 0; i < n; i++) { const o = w / n, x = i * o, back = css(i % 2 ? mixed(H.other, 0x101820, 0.25) : mixed(H.main, 0x101820, 0.25)); g.fillStyle = back; g.fillRect(x, 0, o, h); g.strokeStyle = '#a8904a'; g.lineWidth = 8; g.strokeRect(x + 10, 10, o - 20, h - 20); const dark = new T.Color(i % 2 ? H.other : H.main).getHSL({}).l > 0.55, fg = dark ? '#14202b' : '#e6edf1'; g.font = `italic 900 46px ${FONT}`; say(g, H.club, x + o / 2, 76, Math.min(46, 46 * 210 / g.measureText(H.club).width), fg, 900, 'italic'); crest(g, H.logo, x + o / 2, 208, 158, H, H.club); say(g, ['CHAMPIONS', 'CUP', 'CHAMPIONS', 'FINAL', 'CUP', 'CHAMPIONS'][i], x + o / 2, 330, 32, fg); say(g, String(1971 + (H.club.length * 7 + i * 9) % 50), x + o / 2, 376, 48, dark ? '#7a5a10' : '#e2bd55'); } }) }));
 }
 
 // The cube the scoreboard is the front of, hanging from the roof. One mesh; w, h: the size of the board.
 export function hangCube(w, h, y) {
-  const deep = 4, a = w / 2 + 0.16, b = h / 2 + 0.16, z = -0.03, list = []; for (const x of [-a + 0.4, a - 0.4]) for (const d of [-0.5, -deep + 0.5]) list.push([[x, b, d], [x * 1.25, TOP - y, d], 0.05, 1.6]);
+  const TOP = 15.5, deep = 4, a = w / 2 + 0.16, b = h / 2 + 0.16, z = -0.03, list = []; for (const x of [-a + 0.4, a - 0.4]) for (const d of [-0.5, -deep + 0.5]) list.push([[x, b, d], [x * 1.25, TOP - y, d], 0.05, 1.6]);
   const g = sticks(list), pos = [...g.attributes.position.array], col = [...g.attributes.color.array], idx = [...g.index.array], c = new T.Color();
   const face = (p, color, k = 1) => { const at = pos.length / 3; p.forEach(q => { pos.push(...q); c.set(color).multiplyScalar(k).toArray(col, col.length); }); idx.push(at, at + 1, at + 2, at, at + 2, at + 3); };
   const D = z - deep, e = b - 0.3; face([[-a, -b, z], [a, -b, z], [a, b, z], [-a, b, z]], 0x1a242d); face([[a, -b, z], [a, -b, D], [a, b, D], [a, b, z]], 0x0d1720); face([[-a, -b, D], [-a, -b, z], [-a, b, z], [-a, b, D]], 0x0d1720); face([[a, -b, D], [-a, -b, D], [-a, b, D], [a, b, D]], 0x0d1720); face([[-a, -b, D], [a, -b, D], [a, -b, z], [-a, -b, z]], 0x060c12);

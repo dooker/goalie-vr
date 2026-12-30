@@ -1,8 +1,8 @@
 {
  "about": "Head and neck: Universal Base Characters by Quaternius, CC0 1.0. Gear: tools/bake-player.mjs.",
- "vertices": 18632,
- "triangles": 26043,
- "marks": 1200,
+ "vertices": 18827,
+ "triangles": 26379,
+ "marks": 1536,
  "face": [
   0,
   1583
@@ -10,31 +10,31 @@
  "parts": {
   "position": [
    0,
-   55896
+   56481
   ],
   "normal": [
-   223584,
-   74528
+   225924,
+   75308
   ],
   "color": [
-   298112,
-   74528
+   301232,
+   75308
   ],
   "skinIndex": [
-   372640,
-   74528
+   376540,
+   75308
   ],
   "skinWeight": [
-   447168,
-   74528
+   451848,
+   75308
   ],
   "uv": [
-   521696,
-   37264
+   527156,
+   37654
   ],
   "index": [
-   596224,
-   78129
+   602464,
+   79137
   ]
  },
  "joints": {

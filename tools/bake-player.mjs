@@ -209,6 +209,7 @@ function patch(part, at, d, uv, nx, ny) {
 const NUM = [0, 0, 0.5, 1], NAME = [0.5, 0.375, 1, 0.625];
 patch('torso', (i, j) => [0.15 - i * 0.3, 1.03 + j * 0.3, -1], [0, 0, 1], NUM, 20, 16);
 patch('torso', (i, j) => [-0.15 + i * 0.3, 1.36 + j * 0.075, 1], [0, 0, -1], NAME, 20, 6);
+patch('torso', (i, j) => [-0.12 + i * 0.24, 1.1 + j * 0.24, 1], [0, 0, -1], [0.5, 0, 0.6875, 0.375], 14, 12); // the logo of the team
 const turn = 0.1, dn = [0, -Math.cos(turn), -Math.sin(turn)]; // the side of the arm the goalie sees with both hands on the stick
 mirror((s, n) => patch('sleeve' + n, (i, j) => { const k = s * (0.0575 - i * 0.115); return [s * (0.435 - j * 0.115), 1.452 - dn[1] + k * dn[2], -0.064 - dn[2] - k * dn[1]]; }, dn, NUM, 10, 8));
 

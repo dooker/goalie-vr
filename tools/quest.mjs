@@ -68,15 +68,17 @@ async function ask(expression) {
   const q = find(); if (!q) return { why: 'not connected' };
   const port = run('adb', '-s', q.id, 'forward', 'tcp:0', 'localabstract:chrome_devtools_remote');
   try {
-    const tab = (await (await get(`http://localhost:${port}/json`)).json()).find(t => t.type === 'page' && /^http:\/\/localhost:8137\/|\.github\.io\/goalie-vr\//.test(t.url));
-    if (!tab) return { why: 'connected, the app is not open' };
-    const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
-    const answer = new Promise(r => { ws.onmessage = e => r(JSON.parse(e.data).result?.result?.value); });
-    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression } }));
-    const v = await Promise.race([answer.then(a => ({ answer: a })), wait(4000).then(() => ({ why: 'open, but asleep' }))]); ws.close(); return v;
+    const tabs = (await (await get(`http://localhost:${port}/json`)).json()).filter(t => t.type === 'page' && /^http:\/\/localhost:8137\/|\.github\.io\/goalie-vr\//.test(t.url));
+    if (!tabs.length) return { why: 'connected, the app is not open' };
+    const say = async (tab, code) => {
+      const ws = new WebSocket(tab.webSocketDebuggerUrl); try { return await Promise.race([new Promise((r, no) => { ws.onerror = no; ws.onmessage = e => r({ answer: JSON.parse(e.data).result?.result?.value }); ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: code } })); }), wait(4000).then(() => ({ why: 'open, but asleep' }))]); } catch { return { why: 'open, but it does not answer' }; } finally { ws.close(); }
+    };
+    // Old tabs stay open in the headset: the one in VR counts, else one you can see, else the newest.
+    const seen = await Promise.all(tabs.map(async tab => ({ tab, rank: (await say(tab, "(window.goalie?.renderer?.xr?.isPresenting ? 2 : 0) + (document.visibilityState === 'visible' ? 1 : 0)")).answer ?? -1 }))), best = seen.sort((a, b) => b.rank - a.rank || b.tab.id - a.tab.id)[0];
+    const v = await say(best.tab, expression); return { ...v, others: tabs.length - 1 };
   } catch { return { why: 'connected, the browser is not open' }; } finally { quiet('adb', '-s', q.id, 'forward', '--remove', `tcp:${port}`); }
 }
-const headset = async () => { const r = await ask('window.goalie?.app?.version || "older than v0.2.0"'); return r.answer ?? r.why; };
+const headset = async () => { const r = await ask('window.goalie?.app?.version || "older than v0.2.0"'); return (r.answer ?? r.why) + (r.others ? `  (${r.others} older ${r.others > 1 ? 'tabs' : 'tab'} of the game open there too: close ${r.others > 1 ? 'them' : 'it'})` : ''); };
 // What was written in the game under Settings > Feedback: copied into the .git folder, where all worktrees find it and nobody can commit it, and shown. The headset then marks it as copied.
 const kept = () => resolve(root, run('git', 'rev-parse', '--git-common-dir'), 'feedback.json');
 async function feedback() {

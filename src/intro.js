@@ -8,7 +8,8 @@ import { RINK } from './logic.js';
 import { SQUAD, REFS, movePlayer } from './player.js';
 import { officialPose } from './show.js';
 import { around, AROUND, picture } from './arena.js';
-import { bright, ink } from './clubs.js';
+import { bright, ink, lookOf } from './clubs.js';
+import { crest } from './crests.js';
 import { hex, css } from './paint.js';
 
 const FONT = 'system-ui, sans-serif', CELL = 512, CELLS = ['logo', 'us', 'them', 'vs', 'n0', 'n1', 'n2', 'n3', 'n4', 'you'], { long: LONG, wide: WIDE, high: HIGH, z: FAR } = O.TUNNEL;
@@ -67,15 +68,16 @@ export function buildIntro({ scene, hall, bodies, rig, camera, renderer, score }
     s.logo = new Image(); s.logo.src = './assets/logo.webp'; renderer.compile(stage, camera, scene); renderer.initTexture(s.atlas); return s; // now, not in the middle of the show
   }
   // The pictures for tonight: names, numbers and colours of these two teams.
-  function draw({ clubs: [them, us], men }) {
+  function draw({ clubs: [them, us], men, away }) {
+    const badge = (c, x, y, s, to = g) => { const l = lookOf(c); crest(to, l.logo, x, y, s, l, c.name); };
     const g = set.atlas.image.getContext('2d'), Cu = bright(us.paint), Ct = bright(them.paint), at = (id, f) => { const i = CELLS.indexOf(id); g.save(); g.translate(i % 4 * CELL, Math.floor(i / 4) * CELL); g.beginPath(); g.rect(0, 0, CELL, CELL); g.clip(); f(); g.restore(); }; g.clearRect(0, 0, CELL * 4, CELL * 4);
     const ring = color => { g.lineWidth = 14; g.strokeStyle = color; g.beginPath(); g.arc(256, 256, 236, 0, 7); g.stroke(); g.fillStyle = 'rgba(4,12,20,.82)'; g.beginPath(); g.arc(256, 256, 228, 0, 7); g.fill(); };
     at('logo', () => { if (set.logo.complete && set.logo.naturalWidth) g.drawImage(set.logo, 10, 10, CELL - 20, CELL - 20); else say(g, 'I GOOLI!', 256, 256, 110, '#fff'); });
-    at('us', () => { ring(Cu); say(g, us.name, 256, 262, 120, '#fff', 410); say(g, 'TONIGHT', 256, 150, 50, Cu, 260); say(g, '★ ★ ★', 256, 372, 50, Cu, 260); }); at('them', () => { ring(Ct); say(g, 'AGAINST', 256, 150, 50, Ct, 260); say(g, them.name, 256, 262, 120, '#fff', 410); });
+    at('us', () => { ring(Cu); say(g, us.name, 256, 262, 120, '#fff', 410); badge(us, 256, 124, 150); say(g, '★ ★ ★', 256, 372, 50, Cu, 260); }); at('them', () => { ring(Ct); badge(them, 256, 124, 150); say(g, them.name, 256, 262, 120, '#fff', 410); });
     at('vs', () => { for (const [y, name, color] of [[92, them.name, Ct], [420, us.name, Cu]]) { g.fillStyle = 'rgba(4,12,20,.8)'; g.fillRect(16, y - 62, 480, 124); g.fillStyle = color; g.fillRect(16, y + (y < 256 ? 54 : -62), 480, 8); say(g, name, 256, y + 4, 104, '#fff', 440); } say(g, 'VS', 256, 260, 170, '#ffd447'); });
     men.forEach(([no, slot], i) => at('n' + i, () => { ring(Cu); say(g, no, 246, 240, 270, '#fff', 380); g.fillStyle = Cu; g.fillRect(96, 362, 320, 6); say(g, O.JOB[slot].toUpperCase(), 256, 402, 46, Cu, 270); })); at('you', () => { ring('#ffd447'); say(g, 'IN GOAL', 256, 140, 64, '#ffd447', 300); say(g, 'YOU', 252, 270, 210, '#fff', 400); say(g, us.name, 256, 398, 50, Cu, 260); }); set.atlas.needsUpdate = true;
     const w = set.wall.image.getContext('2d'), P = us.paint.map(p => css(hex(p))), W = 2048, H = 512, no = ink(us.paint); w.fillStyle = '#2b3640'; w.fillRect(0, 0, W, H); w.fillStyle = P[0]; w.fillRect(0, 150, W, 230); w.fillStyle = P[1]; w.fillRect(0, 138, W, 14); w.fillRect(0, 378, W, 14); w.strokeStyle = 'rgba(0,0,0,.25)'; w.lineWidth = 3; for (let y = 0; y < 138; y += 46) for (let x = y / 46 % 2 * 64; x < W; x += 128) { w.strokeRect(x, y, 128, 46); w.strokeRect(x, y + 392, 128, 46); }
-    [us.name, 'THIS IS OUR ICE', us.name, 'I GOOLI!'].forEach((s, i) => say(w, s, 256 + i * 512, 268, 104, no.fill, 440)); set.wall.needsUpdate = true; set.ca = new T.Color(Cu); set.cb = new T.Color(Ct); set.led.color.copy(set.ca);
+    [us.name, away ? 'THEIR ICE, OUR GAME' : 'THIS IS OUR ICE', us.name, ''].forEach((s, i) => say(w, s, 256 + i * 512, 268, 104, no.fill, 440)); badge(us, 1792, 264, 200, w); set.wall.needsUpdate = true; set.ca = new T.Color(Cu); set.cb = new T.Color(Ct); set.led.color.copy(set.ca);
   }
   /* ---------- turning the hall down, and up again ---------- */
   function keep() { const list = new Map(), lights = []; for (const top of hall) top.traverse(o => { if (o.isLight) lights.push([o, o.intensity]); else if (o.material?.color && !list.has(o.material)) list.set(o.material, { m: o.material, color: o.material.color.clone(), mirror: o.material.reflectivity, name: o.name }); }); return { list: [...list.values()], lights, seen: hall.filter(o => !o.isLight).map(o => [o, o.visible]) }; }
@@ -105,6 +107,8 @@ export function buildIntro({ scene, hall, bodies, rig, camera, renderer, score }
       }
       const w = O.words(t, info); if (w.join() !== told) { told = w.join(); out.push({ words: w }); } return { heard: out, done: t >= O.END };
     },
+    // The same veil for other jumps of the view. k: how much of it, black.
+    veil(k) { cover.visible = k > 0.003; cover.material.opacity = k; cover.material.color.setScalar(0); },
     // Everything as it was: the light, the eyes and the players.
     close() { if (!on) return; on = false; back(); stage.visible = cover.visible = hint.visible = false; score.visible = true; score.position.y = high; rig.position.set(0, 0, 0); rig.quaternion.identity(); if (!xr) { camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); } rig.updateMatrixWorld(true); bodies.forEach(b => b.show(false)); },
   };

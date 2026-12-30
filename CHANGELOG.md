@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.21.0 (preview), 2026-12-30
+
+- **Leave your net for a sixth attacker:** one to three goals behind in the last two and a half minutes, B or Y takes you to the bench. You see the end of
+  the game from there, and the same button takes you back. A goal in the empty net does not count against your saves. The other teams do it too when they are behind.
+- **A logo, an arena and sponsors for every team:** twelve logos, on the jersey, the ice, the flags and the menu, and four kinds of hall: a big arena, an old barn
+  with wooden arches, a small hall and a glass hall. All sponsors are made up. "Where" on the page "Play a game" chooses your ice or theirs; in a season half of the games are away.
+- **A crowd that follows the game:** it cheers and boos, groans at a goal against, claps for a big save and gets louder near the end. The home team's
+  ultras stand behind the far net with drums, songs, scarves and flags. A few visitors sing too.
+- **A playstyle for every team:** all-round, shoot first, puck control, heavy, counter or crash the net. It sets how often they shoot and pass, how hard they
+  hit, how they defend and which of five power plays they use. You can change it.
+- **Statistics of the season:** points, goals, assists, penalty minutes and save percentage of the whole league, for the season and the playoffs, with a
+  page for each. A season you have already started gets them too, worked out from its results.
+- Goals show who gave the passes.
+- `npm run versions` asks the right tab when the game is open more than once in the headset.
+
 ## 0.20.0 (preview), 2026-12-30
 
 - **Season:** a new button in the menu. Your team plays a league of 4, 6, 8 or 10 teams.

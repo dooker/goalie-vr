@@ -34,7 +34,7 @@ test('nobody jumps, leaves the ice or stands in the goalie', () => {
 test('a penalty: one man less, back after two minutes, or after a goal', () => {
   let seen = 0, early = 0; for (const seed of [3, 5]) { let foul = false; play({ seed, each(M, ev) {
     if (!foul && M.phase === 'live' && M.time > 5) { M.foul(1); foul = true; } const sit = M.calls.filter(c => c.left > 0); if (M.phase === 'live' && !M.extra) { const n = [0, 1].map(t => M.men.filter(m => m.team === t && m.on === 'ice' && !m.leave).length); for (const t of [0, 1]) assert.equal(n[t], M.allowed(t)); if (sit.length === 1) { seen++; assert.equal(M.allowed(sit[0].team), 4); assert.equal(sit[0].man.on, 'box'); } }
-    for (const c of M.calls) assert.ok(c.left <= MINOR); if (ev.some(e => e.k === 'goal') && M.goals.at(-1).how === 'power play') early++;
+    for (const c of M.calls) assert.ok(c.left <= MINOR); if (ev.some(e => e.k === 'goal') && M.goals.at(-1)?.how === 'power play') early++;
   } }); } assert.ok(seen > 1000);
 });
 test('a tie: three against three, then a shootout', () => {

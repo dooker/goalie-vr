@@ -15,6 +15,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![The show before a game: both teams in the dark arena, their names on the ice](docs/show.jpg)
 
+![The four kinds of hall: a big arena, an old barn, a small hall and a glass hall](docs/halls.jpg)
+
 > **Preview.** Runs at 90 frames per second on a real Quest 2. Still being tuned.
 
 > Unofficial, hobby project. Not made, endorsed or supported by Meta. "Meta Quest" is a trademark of Meta
@@ -167,12 +169,17 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 
 - **Teams:** eight ready sets of colours, or one each for jersey, stripes, pants and helmet. They count in the drills too. When both look alike, the
   others wear a second jersey. Each team has its own level: the better one has the puck more and shoots more.
+- **Logo, arena and playstyle** (a button on the team's page): twelve logos, four kinds of hall with their own made-up sponsors, and six ways to play. The playstyle sets
+  how much they shoot, pass and hit, how they defend and how their power play stands: the picture on the page shows it.
+- **Where:** your ice or theirs. The crowd is for the home team: it cheers, boos and sings, and the ultras stand behind the far net.
 - **Show first:** the tunnel, the dark arena and the line-ups with music (45 seconds), only the end of it (10), or none. B or Y skips it, on screen the button or Enter.
 - **Length:** periods of 5, 10, 15 or 20 minutes, one or three of them. The clock stops at every whistle, so three times 5 minutes takes about 20.
 - **Rules:** offside, icing, and two minutes for a penalty: the referee's arm goes up, and he blows once the other team loses the puck. A goal
   against the smaller team ends its penalty. Never fewer than three players.
 - **Your part:** close the catcher on the puck and hold it for a second for a whistle, or open it and play goes on. Cover a puck that lies still
   in front of you. Your stick can poke it away from an attacker who comes too close.
+- **An empty net:** one to three goals behind in the last two and a half minutes, B or Y takes you to the bench and a sixth attacker comes on. Press it again
+  to go back. Goals in the empty net do not count in your save percentage. The others do the same when they are behind.
 - **A tie:** 5 minutes of three against three, the next goal wins, then a shootout: three shots each, and on until one scores and the other does not.
   "Only a shootout" goes straight there.
 - The level sets how fast they skate, pass and shoot and how well they do it; Speeds changes the first three. Drill formations play no part.
@@ -183,7 +190,8 @@ Shots, saves and places count in Stats, under Games.
 
 "Season" in the menu. Choose 4 to 10 teams, 5 to 44 games, the periods, the level and the playoffs, and change any team you like. Then play the games
 one by one, or skip those you have no time for: the game works out a result from both levels. A win gives 3 points, after overtime or a shootout 2, and losing there 1.
-The first four play semifinals and a final. The season stays in this browser; a game you leave halfway waits for you.
+The first four play semifinals and a final. "Leaders" shows the best of the league in points, goals, save percentage and penalty minutes; press a list to see all of it. Games you
+did not play are worked out, scorers too, and those you skip do not count for your own save percentage. The season stays in this browser; a game you leave halfway waits for you.
 
 ## Drills
 
@@ -271,7 +279,8 @@ No real brands are included. What you type stays in the headset.
 - `src/play.js`: how shooters skate, deke, fake and shoot, the levels (`LEVELS`) and shooting early or late (`STYLES`)
 - `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
 - `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies and the benches
-- `src/clubs.js`: the teams: names, colours, ready sets, the second jersey; `src/season.js`: fixtures, table, playoffs, results of skipped games
+- `src/clubs.js`: the teams: names, colours, ready sets, the second jersey; `src/season.js`: fixtures, table, playoffs, results of skipped games; `src/leaders.js`: who scored, helped, sat and saved
+- `src/tactics.js`: the playstyles (`TACTICS`) and the power plays (`POWER`); `src/halls.js`: halls and sponsors; `src/crests.js`: the logos; `src/fans.js`: what the crowd does and sings
 - `src/opening.js`: the show before a game: who, what and where at each beat; `src/intro.js` draws it; `src/anthem.js`: its music
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
@@ -285,7 +294,7 @@ No real brands are included. What you type stays in the headset.
 - `src/keeps.js`: the saves you keep, and which ones of a round are the best (`worth`)
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
-- `src/world.js`: the ice and the nets; `src/arena.js`: boards, glass, stands, lights and roof
+- `src/world.js`: the ice and the nets; `src/arena.js`: boards, glass, stands, lights and roof of the four halls (`KINDS`)
 - `src/board.js`: menu, results, scoreboard; `src/pages.js`: stats, formations, gear and keyboard; `src/leaguepages.js`: games, teams and seasons; `src/preview.js`: the picture of the gear
 - `src/area.js`: size and edge of the play area
 - `src/version.js`: which version is running, and getting a newer one

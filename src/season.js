@@ -3,8 +3,10 @@
 // Points as in Finland: 3 for a win, 2 for a win after regular time, 1 for losing there.
 import { LEVELS } from './play.js';
 import { CLUBS, cleanClub } from './clubs.js';
+import { rng, some } from './dice.js';
+import { count, newStats, fineStats } from './leaders.js';
+export { rng };
 export const TEAMS = [4, 6, 8, 10], GAMES = [5, 10, 20, 30, 44], SERIES = [0, 1, 3, 5], MIX = ['even', 'mixed']; // teams, games for each team, best of how many in the playoffs (0: none), all as good or not
-export const rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 export const cleanSetup = (o, level = 0) => ({ teams: TEAMS.includes(o?.teams) ? o.teams : 6, games: GAMES.includes(o?.games) ? o.games : 10, minutes: [5, 10, 15, 20].includes(o?.minutes) ? o.minutes : 5, periods: o?.periods === 1 ? 1 : 3, series: SERIES.includes(o?.series) ? o.series : 3, level: LEVELS[o?.level] ? o.level : level, mix: MIX.includes(o?.mix) ? o.mix : 'mixed' });
 // How good each team of the league is: all alike, or some a level above or below. Yours is as good as the league.
 const STEP = [0, 1, -1, 0, 1, -1, 0, 1, -1, 0];
@@ -16,10 +18,9 @@ export function fixtures(teams, games) {
   for (let r = 0; r < games; r++) { const lap = Math.floor(r / (teams - 1)), round = []; for (let i = 0; i < teams / 2; i++) { const a = ring[i], b = ring[teams - 1 - i], swap = (r + (i ? i : 0) + lap) % 2; round.push(swap ? [b, a] : [a, b]); } out.push(round); ring.splice(1, 0, ring.pop()); }
   return out;
 }
-export function newSeason(setup, clubs, seed = 1, now = Date.now()) { return { v: 1, at: now, seed: seed >>> 0, setup: { ...setup }, clubs: clubs.slice(0, setup.teams).map(c => ({ ...c, paint: [...c.paint] })), rounds: fixtures(setup.teams, setup.games).map(r => r.map(([a, b]) => ({ a, b }))), day: 0, playoff: null, champion: null, me: { shots: 0, saves: 0, games: 0, scorers: {} } }; }
+export function newSeason(setup, clubs, seed = 1, now = Date.now()) { return { v: 1, at: now, seed: seed >>> 0, setup: { ...setup }, clubs: clubs.slice(0, setup.teams).map(c => ({ ...c, paint: [...c.paint] })), rounds: fixtures(setup.teams, setup.games).map(r => r.map(([a, b]) => ({ a, b }))), day: 0, playoff: null, champion: null, me: { shots: 0, saves: 0, games: 0, scorers: {} }, stats: newStats(setup.teams) }; }
 /* ---------- games nobody plays ---------- */
 const RATE = 0.16; // goals a minute for each team, as in the games you do play
-function some(mean, rnd) { let n = 0, p = Math.exp(-mean), s = p, u = rnd(); while (u > s && n < 15) { n++; p *= mean / n; s += p; } return n; }
 export function guess(A, B, setup, rnd) {
   const long = setup.minutes * setup.periods, base = RATE * long ** 0.75 * 1.9, edge = 0.19 * ((A.level ?? 0) - (B.level ?? 0)), g = [some(base * Math.exp(edge), rnd), some(base * Math.exp(-edge), rnd)]; if (g[0] !== g[1]) return { score: g, how: '' };
   g[rnd() < 1 / (1 + Math.exp(-2 * edge)) ? 0 : 1]++; return { score: g, how: rnd() < 0.55 ? 'overtime' : 'shootout' };
@@ -34,14 +35,16 @@ export function table(S) {
 /* ---------- playoffs: the first four ---------- */
 const need = S => Math.ceil(S.setup.series / 2), over = (S, s) => Math.max(...s.won) >= need(S), winner = s => (s.won[0] > s.won[1] ? s.a : s.b), pair = (a, b) => ({ a, b, won: [0, 0], games: [] });
 const live = S => (S.playoff.final ? [S.playoff.final] : S.playoff.semis).filter(s => !over(S, s)), mine = s => s.a === 0 || s.b === 0;
-function add(s, score, how) { s.games.push({ score, how }); s.won[score[0] > score[1] ? 0 : 1]++; }
+function add(S, s, score, how, more) { count(S, { pair: [s.a, s.b], score, how, playoff: true, id: playoffId(S, s), ...more }); s.games.push({ score, how, ...(more?.skipped ? { skipped: true } : {}) }); s.won[score[0] > score[1] ? 0 : 1]++; }
+// A number of its own for every game, so that working it out again gives the same.
+const gameId = (r, k) => 1 + r * 8 + k, playoffId = (S, s) => 100000 + (s === S.playoff.final ? 200 : S.playoff.semis.indexOf(s) * 100) + s.games.length;
 // Plays on by itself until it is your turn, or somebody has won it all.
 function settle(S) {
   for (let i = 0; i < 99 && S.champion == null; i++) {
     if (S.day < S.rounds.length) return S; if (!S.setup.series) { S.champion = table(S)[0].i; break; }
     if (!S.playoff) { const t = table(S).map(o => o.i); S.playoff = { semis: [pair(t[0], t[3]), pair(t[1], t[2])], final: null, day: 0 }; }
     const P = S.playoff; if (P.final && over(S, P.final)) { S.champion = winner(P.final); break; } if (!P.final && !live(S).length) { const [a, b] = P.semis.map(winner), t = table(S).findIndex.bind(table(S)), first = t(o => o.i === a) < t(o => o.i === b); P.final = pair(first ? a : b, first ? b : a); }
-    if (live(S).some(mine)) return S; const rnd = dice(S); for (const s of live(S)) { const g = guess(S.clubs[s.a], S.clubs[s.b], S.setup, rnd); add(s, g.score, g.how); } P.day++;
+    if (live(S).some(mine)) return S; const rnd = dice(S); for (const s of live(S)) { const g = guess(S.clubs[s.a], S.clubs[s.b], S.setup, rnd); add(S, s, g.score, g.how); } P.day++;
   }
   return S;
 }
@@ -53,12 +56,21 @@ export function next(S) {
 // Your game is over: us, them: goals. more: shots on you, saves, and who scored for you. Without a result it is worked out like the others.
 export function report(was, result = null) {
   const S = structuredClone(was), N = next(S); if (!N) return S; const rnd = dice(S); if (!result) { const g = guess(S.clubs[0], S.clubs[N.them], S.setup, rnd); result = { us: g.score[0], them: g.score[1], how: g.how, skipped: true }; }
-  const put = (a) => (a === 0 ? [result.us, result.them] : [result.them, result.us]);
-  if (S.day < S.rounds.length) { for (const m of S.rounds[S.day]) { if (m.a === 0 || m.b === 0) { m.score = put(m.a); m.how = result.how || ''; if (result.skipped) m.skipped = true; } else { const g = guess(S.clubs[m.a], S.clubs[m.b], S.setup, rnd); m.score = g.score; m.how = g.how; } } S.day++; }
-  else { for (const s of live(S)) { if (mine(s)) add(s, put(s.a), result.how || ''); else { const g = guess(S.clubs[s.a], S.clubs[s.b], S.setup, rnd); add(s, g.score, g.how); } } S.playoff.day++; }
+  const more = a => (result.skipped ? { skipped: true } : { played: sheet(result, a) }), put = (a) => (a === 0 ? [result.us, result.them] : [result.them, result.us]);
+  if (S.day < S.rounds.length) { for (const [k, m] of S.rounds[S.day].entries()) { if (m.a === 0 || m.b === 0) { m.score = put(m.a); m.how = result.how || ''; if (result.skipped) m.skipped = true; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k), ...more(m.a) }); } else { const g = guess(S.clubs[m.a], S.clubs[m.b], S.setup, rnd); m.score = g.score; m.how = g.how; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k) }); } } S.day++; }
+  else { for (const s of live(S)) { if (mine(s)) add(S, s, put(s.a), result.how || '', more(s.a)); else { const g = guess(S.clubs[s.a], S.clubs[s.b], S.setup, rnd); add(S, s, g.score, g.how); } } S.playoff.day++; }
   if (!result.skipped) { const me = S.me; me.games++; me.shots += result.shots ?? 0; me.saves += result.saves ?? 0; for (const no of result.scorers ?? []) me.scorers[no] = (me.scorers[no] ?? 0) + 1; }
   return settle(S);
 }
+// What main.js wrote down of your game (sides: 1 you, 0 the others), seen from team a. Nothing written down: it is worked out like the others.
+function sheet({ sheet: o }, a) { if (!o) return null; const k = side => (a === 0 ? 1 - side : side); return { goals: o.goals.map(g => ({ ...g, side: k(g.side) })), fouls: o.fouls.map(f => ({ ...f, side: k(f.side) })), shots: a === 0 ? [o.shots[1], o.shots[0]] : o.shots, against: a === 0 ? [o.against[1], o.against[0]] : o.against }; }
+// A season from before 0.21 has no statistics: they are worked out from its results. Your own goals and saves are the real ones.
+export function recount(S) {
+  S.stats = newStats(S.clubs.length); S.rounds.slice(0, S.day).forEach((r, i) => r.forEach((m, k) => count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(i, k), skipped: m.skipped }))); if (S.playoff) for (const s of [...S.playoff.semis, ...(S.playoff.final ? [S.playoff.final] : [])]) { const all = s.games; s.games = []; for (const g of all) { count(S, { pair: [s.a, s.b], score: g.score, how: g.how, playoff: true, id: playoffId(S, s), skipped: g.skipped }); s.games.push(g); } }
+  const g = S.stats[0].goalies[0]; if (S.me.games) { g[0] = S.me.games; g[1] = S.me.shots; g[2] = Math.max(0, S.me.shots - S.me.saves); } return S;
+}
+// How many games each team has played, in the season or in the playoffs.
+export const gamesOf = (S, playoff) => S.clubs.map((_, t) => (playoff ? [...(S.playoff?.semis ?? []), S.playoff?.final].filter(s => s && (s.a === t || s.b === t)).reduce((n, s) => n + s.games.length, 0) : Math.min(S.day, S.rounds.length)));
 // How it went for you, in a few words.
 export function ending(S) {
   const place = table(S).findIndex(o => o.i === 0) + 1; if (S.champion == null) return null; const P = S.playoff, out = s => s && mine(s) && winner(s) !== 0;
@@ -70,7 +82,7 @@ export function cleanSeason(o) {
   try {
     if (o?.v !== 1 || !TEAMS.includes(o.clubs?.length) || !Array.isArray(o.rounds) || !int(o.day) || o.day < 0 || o.day > o.rounds.length) return null; const setup = cleanSetup(o.setup), ok = i => int(i) && i >= 0 && i < o.clubs.length; if (setup.teams !== o.clubs.length) return null;
     if (!o.rounds.every((r, i) => Array.isArray(r) && r.length === setup.teams / 2 && r.some(m => m.a === 0 || m.b === 0) && r.every(m => ok(m.a) && ok(m.b) && (i >= o.day || m.score?.every(int))))) return null; const pairs = o.playoff ? [...o.playoff.semis, ...(o.playoff.final ? [o.playoff.final] : [])] : []; if (!pairs.every(s => ok(s.a) && ok(s.b) && s.won.every(int) && s.games.every(g => g.score.every(int)))) return null; if (o.champion != null && !ok(o.champion)) return null;
-    const S = { ...structuredClone(o), setup, clubs: o.clubs.map((c, i) => ({ ...cleanClub(c, CLUBS[i]), level: LEVELS[c.level] ? c.level : setup.level })), me: { shots: +o.me?.shots || 0, saves: +o.me?.saves || 0, games: +o.me?.games || 0, scorers: { ...o.me?.scorers } } }; table(S); next(S); return S;
+    const S = { ...structuredClone(o), setup, clubs: o.clubs.map((c, i) => ({ ...cleanClub(c, CLUBS[i]), level: LEVELS[c.level] ? c.level : setup.level })), me: { shots: +o.me?.shots || 0, saves: +o.me?.saves || 0, games: +o.me?.games || 0, scorers: { ...o.me?.scorers } } }; if (!fineStats(S.stats, S.clubs.length)) recount(S); table(S); next(S); return S;
   } catch { return null; }
 }
 // Seasons played before: [minutes since 1970, level, place, teams, 1 if you won it all, games]

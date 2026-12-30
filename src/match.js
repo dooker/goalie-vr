@@ -3,15 +3,19 @@
 // they are planned like in the drills (planShot in play.js), so the blade still shows where a shot is going.
 // Team 0 are the others: they attack the net of the goalie (+z). Team 1 are the goalie's own men.
 // u: metres up the ice for a team, 0 in the middle, 26 at the net they attack. l: to their left.
-import { GOAL_Z, NET_W, NET_H, PUCK_R, RINK, G, firstTouch, puckAt, touches, launch } from './logic.js';
+import { GOAL_Z, NET_W, NET_H, PUCK_R, RINK, G, POSTS, firstTouch, puckAt, touches, launch } from './logic.js';
+import { tacticOf, POWER } from './tactics.js';
 import { LEVELS, CARRY, SHOTS_BY, clamp, smooth, build, readKeys, readPath, readSkate, planShot, idlePose } from './play.js';
 
 export const LENGTHS = [5, 10, 15, 20], MINOR = 120, EXTRA = 300; // minutes in a period; seconds of a penalty and of overtime
 export const MID = (RINK.near + RINK.far) / 2, NET_U = GOAL_Z - MID, BLUE_U = NET_U - 17.5, DOTS = { x: 6.7, end: NET_U - 6.1, blue: NET_U - 19 };
 export const BENCH = { x: RINK.x, us: MID + 7, them: MID - 7, long: 9 }, BOX = { x: -RINK.x - 1.1, us: MID + 3, them: MID - 3 }; // benches on the goalie's right, the penalty box across from them
 export const ROSTER = [[['28', '29', '23', '14', '91'], ['10', '17', '71', '4', '25'], ['19', '86', '13', '7', '33']], [['62', '19', '77', '44', '55'], ['21', '9', '38', '5', '6'], ['16', '27', '93', '3', '24']]];
+const BARE = { before: POSTS, now: POSTS, pocket: null, open: false }; // your net without you
 const SIXTH = '88', ROLES = { 6: ['C', 'LW', 'RW', 'LD', 'RD', 'X'], 5: ['C', 'LW', 'RW', 'LD', 'RD'], 4: ['C', 'LW', 'LD', 'RD'], 3: ['C', 'LD', 'RD'] };
 const FOULS = ['Tripping', 'Hooking', 'Slashing', 'Holding', 'Interference', 'High-sticking', 'Cross-checking', 'Roughing'];
+// Pulling the goalie: from how many seconds before the end, for each goal behind. On the way to the bench and back the net is empty and nobody comes for you.
+export const PULL = { late: 150, most: 3, walk: 3, them: [0, 90, 120, 150], from: -8, try: 0.09, off: 0.62, crowd: 1.6, rush: 1.5 }; // from, try, off: shots at an empty net; crowd: how much better chances are with six, and rush: how much sooner they shoot
 export const FREEZE = 0.9, ROUNDS = 3; // how long the puck has to be held for a whistle; shots for each team in a shootout, before sudden death
 
 const way = team => (team ? -1 : 1), up = (team, p) => way(team) * (p.z - MID), left = (team, p) => way(team) * p.x, spot = (team, u, l) => ({ x: way(team) * l, z: MID + way(team) * u });
@@ -43,19 +47,19 @@ export const mmss = s => { s = Math.max(0, Math.ceil(s - 1e-6)); return `${Math.
 const chance = (d, a, how, tier) => (d < 3 ? 0.2 : d < 6.5 ? 0.15 : d < 10 ? 0.095 : d < 14 ? 0.05 : 0.028) * (0.35 + 0.65 * Math.cos(a)) * (how === 'solo' ? 2 : how === 'once' ? 1.6 : 1) * [1.12, 1, 0.92][tier];
 
 // minutes: a period. periods: 1 or 3. shootout: nothing but that. level: one for both teams, or [them, yours]; so are kmh, skate and pass, the
-// speeds that are set, all averages. rosters: the numbers of both teams, three lines of five.
+// speeds that are set, all averages. tactics: how they play (tactics.js), one or both. rosters: the numbers of both teams, three lines of five.
 const both = v => (Array.isArray(v) ? v : [v, v]);
-export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pass, gloveLeft = true, shootout = false, rosters = ROSTER, rnd = Math.random }) {
-  const levels = both(level), lvs = levels.map(i => LEVELS[i]), kmhs = both(kmh ?? lvs.map(l => l.kmh)), passes = both(pass ?? lvs.map(l => l.pass)), tops = both(skate ?? lvs.map(l => l.skate)).map(v => Math.max(5, v / 3.6 * 1.32)), better = t => clamp(levels[t] - levels[1 - t], -4, 4); // better: how many leagues above the others
+export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pass, gloveLeft = true, shootout = false, rosters = ROSTER, tactics = 'round', rnd = Math.random }) {
+  const levels = both(level), lvs = levels.map(i => LEVELS[i]), kmhs = both(kmh ?? lvs.map(l => l.kmh)), passes = both(pass ?? lvs.map(l => l.pass)), tops = both(skate ?? lvs.map(l => l.skate)).map(v => Math.max(5, v / 3.6 * 1.32)), tac = both(tactics).map(tacticOf), better = t => clamp(levels[t] - levels[1 - t], -4, 4); // better: how many leagues above the others
   const between = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
-  let events = []; const tell = (k, o = {}) => events.push({ k, ...o });
+  let events = [], later = []; /* later: what a button did, between two steps */ const tell = (k, o = {}) => events.push({ k, ...o });
   const M = {
-    minutes, periods, level: levels[0], levels, phase: 'break', period: 0, clock: minutes * 60, t: 0, wait: 3, score: [0, 0], shots: [0, 0], saves: 0, byPeriod: [], goals: [], calls: [], fouls: [0, 0], line: [0, 0], shift: [0, 0], faces: [0, 0], delayed: null, pulled: false,
+    minutes, periods, level: levels[0], levels, phase: 'break', period: 0, clock: minutes * 60, t: 0, wait: 3, score: [0, 0], shots: [0, 0], saves: 0, byPeriod: [], goals: [], calls: [], fouls: [0, 0], line: [0, 0], shift: [0, 0], faces: [0, 0], delayed: null, out: [false, false], six: [false, false], swap: null, nets: 0, theirNets: 0, chain: { team: null, list: [] }, pims: [], side1: [1, 1], // out: that net is empty; six: a sixth man plays; nets: goals in yours while you were on the bench, theirNets: in theirs; chain: who had the puck since one team has it (assists); pims: every penalty; side1: which side a power play leans to
     puck: { x: 0, y: PUCK_R, z: MID, vx: 0, vy: 0, vz: 0, by: null, to: null, shot: null, show: true }, owner: null, last: null, side: null, zone: 0, at: { x: 0, z: MID }, so: null, winner: null, extra: false, time: 0, why: '',
     far: { x: 0, z: 0, y: 1.6, glove: { x: -0.45, y: 0.9, z: -0.35 }, blocker: { x: 0.45, y: 0.75, z: -0.35 }, down: 0, off: false, save: null }, refs: [],
   };
   const man = (team, slot) => ({ team, slot, no: rosters[team][0][slot] ?? SIXTH, role: ROLES[6][slot], s: [1, -1, 1, -1, 1, 1][slot] * (team ? -1 : 1), on: slot > 4 ? 'bench' : 'ice', x: 0, z: 0, vx: 0, vz: 0, ax: 0, az: 0, yaw: team ? Math.PI : 0, lean: 0, pitch: 0, stride: 0, phase: rnd(), h: { ...CARRY }, act: null, keys: null, go: null, think: 0, beat: rnd() * 9, touchedAt: -9, mark: null, off: false, tired: 0, ease: null });
-  const men = M.men = [...Array.from({ length: 6 }, (_, i) => man(0, i)), ...Array.from({ length: 5 }, (_, i) => man(1, i))], P = M.puck;
+  const men = M.men = [...Array.from({ length: 6 }, (_, i) => man(0, i)), ...Array.from({ length: 6 }, (_, i) => man(1, i))], P = M.puck;
   const mates = team => men.filter(m => m.team === team && m.on === 'ice' && !m.leave), foes = team => mates(1 - team), pu = team => up(team, P);
   for (const m of men) { const p = spot(m.team, -4 - m.slot * 2.2, (m.slot % 2 ? 1 : -1) * (2 + m.slot)); m.x = p.x; m.z = p.z; if (m.slot > 4) toBench(m); }
   M.refs = [0, 1, 2].map(i => ({ i, x: [6, -13, 13][i], z: MID + [6, 5, -5][i], vx: 0, vz: 0, yaw: 0, lean: 0, pitch: 0, stride: 0, phase: rnd(), arm: 0, drop: 0, x0: 0, s: 1 }));
@@ -66,14 +70,20 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   const exit = m => ({ x: m.leave === 'box' ? -RINK.x + 0.5 : RINK.x - 0.5, z: m.leave === 'box' ? (m.team ? BOX.us : BOX.them) : (m.team ? BENCH.us : BENCH.them) });
   function out(m) { if (m.leave !== 'box') return toBench(m); m.leave = null; m.on = 'box'; m.x = BOX.x; m.z = (m.team ? BOX.us : BOX.them) + (boxed(m.team).findIndex(c => c.man === m) > 0 ? 1.1 : 0); m.vx = m.vz = 0; m.yaw = Math.PI / 2; m.shown = m.th = null; }
   const boxed = team => M.calls.filter(c => c.team === team && c.left > 0).sort((a, b) => a.at - b.at).slice(0, 2);
-  const allowed = team => { const a = boxed(team).length, b = boxed(1 - team).length; return M.extra ? Math.min(5, 3 + Math.max(0, b - a)) : 5 - a + (team === 0 && M.pulled ? 1 : 0); };
+  const allowed = team => { const a = boxed(team).length, b = boxed(1 - team).length; return M.extra ? Math.min(5, 3 + Math.max(0, b - a)) : 5 - a + (M.six[team] ? 1 : 0); };
   M.allowed = allowed;
   function fill(team) { // the right number of men, each with something to do
     const n = allowed(team), inBox = new Set(boxed(team).map(c => c.man)); for (const m of men) if (m.team === team && m.on === 'box' && !inBox.has(m)) { m.on = 'ice'; m.x = -RINK.x + 0.6; m.vx = 1; tell('back', { team, no: m.no }); }
-    let on = mates(team); while (on.length > n) { const m = on.filter(m => m !== M.owner).sort((a, b) => (b.slot > 4) - (a.slot > 4) || dist(b, P) - dist(a, P))[0]; m.leave = 'bench'; m.act = m.keys = m.go = null; on = mates(team); }
-    while (on.length < n) { const back = men.find(m => m.team === team && m.leave === 'bench' && (m.slot < 5 || n > 5)); if (back) { back.leave = null; on = mates(team); continue; } const m = men.find(m => m.team === team && m.on === 'bench' && (m.slot < 5 || n > 5)); if (!m) break; m.on = 'ice'; m.x = RINK.x - 0.6; m.z = team ? BENCH.us : BENCH.them; m.vx = -1; on = mates(team); }
+    let on = mates(team); while (on.length > n) { const m = on.filter(m => m !== M.owner).sort((a, b) => (M.six[team] ? 0 : (b.slot > 4) - (a.slot > 4)) || dist(b, P) - dist(a, P))[0]; m.leave = 'bench'; m.act = m.keys = m.go = null; on = mates(team); }
+    while (on.length < n) { const back = men.find(m => m.team === team && m.leave === 'bench' && (m.slot < 5 || M.six[team])); if (back) { back.leave = null; on = mates(team); continue; } const m = men.find(m => m.team === team && m.on === 'bench' && (m.slot < 5 || M.six[team])) ?? men.find(m => m.team === team && m.on === 'bench'); /* three in the box: the sixth man helps out */ if (!m) break; m.on = 'ice'; m.x = RINK.x - 0.6; m.z = team ? BENCH.us : BENCH.them; m.vx = -1; on = mates(team); }
     const roles = [...(ROLES[on.length] ?? ROLES[5])]; for (const m of on) { const i = roles.indexOf(ROLES[6][m.slot]); if (i >= 0) { m.role = roles[i]; roles.splice(i, 1); } else m.role = null; } for (const m of on) m.role ??= roles.shift() ?? 'C';
   }
+  // Your own net: you may leave it when your team is behind and time runs out. Nobody else decides that.
+  M.canLeave = () => !M.out[1] && !shootout && !M.extra && M.period === periods && /^(live|dead|pre|face)$/.test(M.phase) && !P.held && !P.shot?.near && M.clock <= Math.min(PULL.late, minutes * 30) && M.score[0] > M.score[1] && M.score[0] - M.score[1] <= PULL.most;
+  M.bench = on => { if (on ? !M.canLeave() : !M.out[1] || M.swap?.on === false) return false; if (on) M.out[1] = true; M.six[1] = false; fill(1); M.swap = { on, t: PULL.walk }; later.push({ k: 'bench', on }); return true; };
+  function walk(dt) { const w = M.swap; if (!w || (w.t -= dt) > 0) return; M.swap = null; if (w.on) { M.six[1] = true; fill(1); tell('sixth', { team: 1 }); } else home(); }
+  function home() { if (!M.out[1]) return; M.out[1] = M.six[1] = false; M.swap = null; tell('home'); } // back in the net
+  const theirs = on => { M.out[0] = M.six[0] = on; };
   // Fresh legs: he goes to the bench, and somebody else comes from there.
   const fresh = m => { const line = m.team ? M.line[1] : M.line[0]; m.no = rosters[m.team][line][m.slot] ?? SIXTH; m.off = false; m.tired = 0; };
   function change(team) { M.line[team] = (M.line[team] + 1) % 3; for (const m of mates(team)) if (m.slot < 5) m.off = true; }
@@ -85,7 +95,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
     M.at = to; free(); for (const t of [0, 1]) { fill(t); if (mates(t).some(m => m.tired > 28)) change(t); }
   }
   function call(d) {
-    const { man: m, name, team } = d; M.delayed = null; M.fouls[team]++; const c = { team, man: m, no: m.no, name, left: MINOR, at: M.t, period: M.period, clock: M.clock }; M.calls.push(c); tell('penalty', { team, no: m.no, name }); m.off = false; m.act = m.keys = null; if (M.owner === m) free();
+    const { man: m, name, team } = d; M.delayed = null; M.fouls[team]++; const c = { team, man: m, no: m.no, name, left: MINOR, at: M.t, period: M.period, clock: M.clock }; M.calls.push(c); M.pims.push({ team, no: m.no }); tell('penalty', { team, no: m.no, name }); m.off = false; m.act = m.keys = null; if (M.owner === m) free();
     m.leave = 'box'; for (const t of [0, 1]) fill(t); return c;
   }
   const dotAt = (team, u, l) => spot(team, u, Math.sign(l || rnd() - 0.5) * DOTS.x), here = () => { const u = up(0, P), s = Math.sign(P.x) || 1; return Math.abs(u) > BLUE_U ? { x: s * DOTS.x, z: MID + Math.sign(u) * DOTS.end } : Math.abs(u) > 3.5 ? { x: s * DOTS.x, z: MID + Math.sign(u) * DOTS.blue } : { x: 0, z: MID }; };
@@ -103,7 +113,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   function free() { if (M.owner) M.owner.think = 0.3; M.owner = null; P.by = null; P.to = null; }
   function take(m, quick) {
     if (P.shot) settle(false); if (M.delayed?.team === m.team) { M.owner = m; return whistle('Penalty', here()); }
-    const was = M.side; M.owner = m; P.by = m; P.to = null; P.iced = null; M.side = m.team; M.last = m; m.think = quick ? 0.05 : between(0.15, 0.5) * lvs[m.team].hold / 0.7; const at = puckOf(m); m.ease = { x: P.x - at.x, y: P.y - at.y, z: P.z - at.z, k: 1 }; P.vx = P.vy = P.vz = 0; if (was !== m.team) { M.zone = 0; for (const o of men) o.mark = null; }
+    const was = M.side, C = M.chain; if (C.team !== m.team) M.chain = { team: m.team, list: [m.no] }; else if (C.list.at(-1) !== m.no) C.list = [...C.list.filter(n => n !== m.no), m.no].slice(-4); M.owner = m; P.by = m; P.to = null; P.iced = null; M.side = m.team; M.last = m; m.think = quick ? 0.05 : between(0.15, 0.5) * lvs[m.team].hold / 0.7; const at = puckOf(m); m.ease = { x: P.x - at.x, y: P.y - at.y, z: P.z - at.z, k: 1 }; P.vx = P.vy = P.vz = 0; if (was !== m.team) { M.zone = 0; for (const o of men) o.mark = null; }
   }
   const puckOf = m => (m.pose ?? poseOf(m)).puck;
   // A pass, so that it meets him where he will be. He is told; the others may get a stick on it.
@@ -149,7 +159,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
     const { play, flip: f, how } = m.act, o = play.shot, v = f ? { x: -o.v.x, y: o.v.y, z: -o.v.z } : o.v, from = f ? flip(o.from) : o.from, target = f ? flip(o.target) : o.target; m.act.gone = true; if (M.owner !== m && !(P.to === m && how === 'once' && dist(P, from) < 1.2)) return;
     M.owner = null; Object.assign(P, { ...from, vx: v.x, vy: o.slide ? 0 : v.y, vz: v.z, by: m, to: null, iced: null }); M.last = m; const near = m.team === 0, d = Math.hypot(o.from.x, GOAL_Z - o.from.z), a = Math.atan2(Math.abs(o.from.x), GOAL_Z - o.from.z), mouth = Math.abs(target.x) < NET_W / 2 && target.y < NET_H;
     P.shot = { team: m.team, no: m.no, near, type: o.type, kmh: o.kmh, zone: o.zone, from, target, on: mouth, t: 0, how, touched: null, slide: o.slide, tried: new Set([m]) }; tell('shot', { shot: P.shot });
-    if (!near) { const s = P.shot, F = M.far, empty = M.pulled || F.off; s.in = mouth && (empty ? true : rnd() < chance(d, a, how, lvs[m.team].tier) * (1 + 0.09 * better(m.team))); if (!s.in && !empty && mouth) { s.stop = Math.max(0.05, (GOAL_Z - 0.85 - o.from.z) / o.v.z); F.save = { t: 0, at: s.stop, p: { x: o.from.x + o.v.x * s.stop, y: Math.max(0.1, o.slide ? PUCK_R : o.from.y + o.v.y * s.stop - 0.5 * G * s.stop ** 2) } }; } else if (!empty) F.save = { t: 0, at: o.time + 0.12, p: { x: o.target.x * 0.6, y: o.target.y } }; }
+    if (!near) { const s = P.shot, F = M.far, empty = M.out[0] || F.off; s.in = mouth && (empty ? true : rnd() < chance(d, a, how, lvs[m.team].tier) * (1 + 0.09 * better(m.team)) * (M.six[m.team] ? PULL.crowd : 1)); if (!s.in && !empty && mouth) { s.stop = Math.max(0.05, (GOAL_Z - 0.85 - o.from.z) / o.v.z); F.save = { t: 0, at: s.stop, p: { x: o.from.x + o.v.x * s.stop, y: Math.max(0.1, o.slide ? PUCK_R : o.from.y + o.v.y * s.stop - 0.5 * G * s.stop ** 2) } }; } else if (!empty) F.save = { t: 0, at: o.time + 0.12, p: { x: o.target.x * 0.6, y: o.target.y } }; }
   }
   // While a shot is on its way: a man in the lane, the other goalie, or nothing.
   function flight(s, a, goalie) {
@@ -171,7 +181,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
     const s = P.shot; P.shot = null; if (M.phase !== 'live' && M.phase !== 'solo') return; let shot = s; if (team === 0 && !s && M.lastSave && M.t - M.lastSave.t < 2.5) { M.saves--; M.shots[0]--; shot = M.lastSave.s; tell('unsave'); } M.lastSave = null; M.shots[team]++;
     P.vx *= 0.15; P.vz *= 0.1; P.vy = 0; P.inside = true; const by = shot?.team === team ? shot.no : M.last?.team === team ? M.last.no : mates(team)[0]?.no;
     if (M.phase === 'solo') { M.so.now.in = true; tell('goal', { team, at, shot, by, near: team === 0, solo: true }); return; }
-    M.score[team]++; M.byPeriod[M.period - 1][team]++; const less = boxed(1 - team), adv = allowed(team) > allowed(1 - team); M.goals.push({ team, no: by, period: M.period, clock: M.clock, how: M.pulled && team === 1 ? 'empty net' : adv && less.length ? 'power play' : allowed(team) < allowed(1 - team) ? 'short-handed' : '' });
+    const bare = M.out[1 - team]; if (bare) M[team ? 'theirNets' : 'nets']++; const helped = M.chain.team === team ? M.chain.list.filter(n => n !== by).slice(-2).reverse() : []; M.score[team]++; M.byPeriod[M.period - 1][team]++; const less = boxed(1 - team), adv = allowed(team) > allowed(1 - team); M.goals.push({ team, no: by, assists: helped, period: M.period, clock: M.clock, how: bare ? 'empty net' : adv && less.length ? 'power play' : allowed(team) < allowed(1 - team) ? 'short-handed' : '' });
     if (less.length && allowed(1 - team) < allowed(team)) less[0].left = 0; if (M.delayed?.team === 1 - team) M.delayed = null; tell('goal', { team, at, shot, by, near: team === 0 }); M.phase = 'goal'; M.wait = 5; M.owner = null; M.hero = team; M.at = { x: 0, z: MID }; for (const t of [0, 1]) { fill(t); if (mates(t).some(m => m.tired > 15)) change(t); }
     if (M.extra) over(team);
   }
@@ -187,19 +197,19 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   }
   const ZONES = ['GH', 'BH', 'GL', 'BL', 'GH', 'BH', 'GL', 'BL', '5H', '5H', 'TC'];
   function decide(m) { // the one with the puck
-    const t = m.team, lv = lvs[t], pass = passes[t], u = up(t, m), l = left(t, m), net = netOf(t), d = dist(m, net), a = Math.abs(Math.atan2(l, Math.max(0.1, NET_U - u))), foe = nearest(foes(t), m), tight = foe ? dist(foe, m) : 9, ahead = foes(t).filter(o => up(t, o) > u - 0.3), alone = u > 4 && foes(t).every(o => dist(o, net) > d - 0.4), more = mates(t).length - foes(t).length;
-    if (t === 1 && M.pulled && u > -12 && open(P, net, t, 0.5) && rnd() < 0.4) return plan(m, 'wrist', 'far', { off: 0.35, moves: [] });
+    const t = m.team, lv = lvs[t], pass = passes[t], u = up(t, m), l = left(t, m), net = netOf(t), d = dist(m, net), a = Math.abs(Math.atan2(l, Math.max(0.1, NET_U - u))), W = tac[t], again = M.lastSave && M.t - M.lastSave.t < 2 && t === 0, foe = nearest(foes(t), m), tight = foe ? dist(foe, m) : 9, ahead = foes(t).filter(o => up(t, o) > u - 0.3), alone = u > 4 && foes(t).every(o => dist(o, net) > d - 0.4), more = mates(t).length - foes(t).length;
+    if (M.out[1 - t] && u > PULL.from && u < BLUE_U + 1 && open(P, net, t, 0.7) && rnd() < (u > 0 ? PULL.try : PULL.try / 4)) return plan(m, 'wrist', 'far', { off: PULL.off * (1 + (NET_U - u) / 20), moves: [] }); // at the empty net, from far away: it often goes wide
     if (u > BLUE_U + 1 && u < NET_U - 1.2) { // shoot?
-      const free = open(P, net, t, 0.42), hurry = Math.min(0.3, M.zone / 40), p = !free ? 0.03 : alone && d < 9 ? 0.85 : d < 4 ? 0.7 : d < 8.5 && a < 0.9 ? 0.46 + hurry : d < 12 && a < 0.8 ? 0.22 + hurry : a < 0.6 ? 0.12 + hurry * 0.8 : a < 1 ? 0.03 : 0.008;
-      if (rnd() < p && d > 2.2) { const many = lv.moves[0] + Math.floor(rnd() * (lv.moves[1] - lv.moves[0] + 1)), dekes = alone && d > 5 && tight > 1.6 ? Math.max(1, Math.min(2, many)) : tight > 2.2 && d > 6 && rnd() < 0.3 ? Math.min(1, many) : 0, moves = Array.from({ length: dekes }, (_, i) => (rnd() < lv.fake ? pick(['fakeshot', 'lookoff']) : ['dangle', 'toedrag'][(i + (rnd() < 0.5 ? 1 : 0)) % 2])); return plan(m, d > 13 ? pick(['slap', 'wrist', 'slap']) : tight < 1.4 ? 'snap' : d < 4.5 ? pick(['snap', 'snap', 'backhand']) : pick(['wrist', 'snap', 'snap']), alone ? 'solo' : '', { moves: moves.filter((x, i) => x !== moves[i - 1]) }); }
+      const free = open(P, net, t, 0.42), hurry = Math.min(0.3, M.zone / 40), p = !free ? 0.03 * W.shoot : again && d < 6 ? 0.9 : alone && d < 9 ? 0.85 : d < 4 ? 0.7 : d < 8.5 && a < 0.9 ? 0.46 + hurry : d < 12 && a < 0.8 ? 0.22 + hurry : a < 0.6 ? 0.12 + hurry * 0.8 : a < 1 ? 0.03 : 0.008;
+      if (rnd() < (alone || d < 4 ? p : p * W.shoot * (d > 12 ? W.far : 1)) * (M.six[t] ? PULL.rush : 1) && d > 2.2) { const many = lv.moves[0] + Math.floor(rnd() * (lv.moves[1] - lv.moves[0] + 1)), dekes = alone && d > 5 && tight > 1.6 ? Math.max(1, Math.min(2, many)) : tight > 2.2 && d > 6 && rnd() < 0.3 ? Math.min(1, many) : 0, moves = Array.from({ length: dekes }, (_, i) => (rnd() < lv.fake ? pick(['fakeshot', 'lookoff']) : ['dangle', 'toedrag'][(i + (rnd() < 0.5 ? 1 : 0)) % 2])); return plan(m, d > 13 ? pick(['slap', 'wrist', 'slap']) : tight < 1.4 ? 'snap' : d < 4.5 ? pick(['snap', 'snap', 'backhand']) : pick(['wrist', 'snap', 'snap']), alone ? 'solo' : '', { moves: moves.filter((x, i) => x !== moves[i - 1]) }); }
     }
     // to whom? Forward is good, free is better; nobody may be offside.
-    let best = null, most = alone ? 9 : (tight < 1.8 ? 0.15 : tight < 3 ? 0.75 : 1.15) + (u > BLUE_U ? -0.25 : 0) + (u < -BLUE_U && u > -23 ? 0.1 : 0); for (const o of mates(t)) {
-      if (o === m || o.off || o.act) continue; const far = dist(o, m), v = up(t, o), way = { x: o.x + o.vx * 0.5, z: o.z + o.vz * 0.5 }; if (far < 3.2 || far > 24 || pu(t) < BLUE_U && v > BLUE_U - 0.2 || u > BLUE_U + 0.2 && v < BLUE_U + 0.4 || !open(P, way, t, 0.95)) continue; const gap = dist(nearest(foes(t), o) ?? { x: 99, z: 99 }, o);
+    let best = null, most = alone ? 9 : (tight < 1.8 ? 0.15 : tight < 3 ? 0.75 : 1.15) + (u > BLUE_U ? -0.25 : 0) + (u < -BLUE_U && u > -23 ? 0.1 : 0) - (W.pass - 1) * 0.4; for (const o of mates(t)) {
+      if (o === m || o.off || o.act) continue; const far = dist(o, m), v = up(t, o), way = { x: o.x + o.vx * 0.5, z: o.z + o.vz * 0.5 }; if (far < 3.2 || far > (W.long ? 30 : 24) || pu(t) < BLUE_U && v > BLUE_U - 0.2 || u > BLUE_U + 0.2 && v < BLUE_U + 0.4 || !open(P, way, t, 0.95)) continue; const gap = dist(nearest(foes(t), o) ?? { x: 99, z: 99 }, o);
       const w = 0.35 + 0.045 * clamp(v - u, -12, 14) + 0.2 * Math.min(4, gap) + (u > BLUE_U && dist(o, net) < 9 ? 0.45 : 0) + (more > 0 && u > BLUE_U ? 0.35 : 0) - 0.012 * far + (rnd() - 0.5) * 0.7 - (v < -17 && Math.abs(left(t, o)) < 4 && foe && up(t, foe) < -10 ? 0.6 : 0) - (o === m.from && M.t - m.got < 2 ? 0.35 : 0); if (w > most) { most = w; best = o; }
     }
-    if (best) { const n = dist(best, net), once = u > BLUE_U && n < 13 && n > 3 && Math.abs(left(t, best) - l) > 2.5 && rnd() < lv.once && open(best, net, t, 0.45) && !m.act; if (once) { const flight = Math.max(0.3, dist(m, best) / (pass / 3.6 * 1.1)), type = n > 10 ? 'slap' : 'snap', load = SHOTS_BY[type].load * lv.load + 0.12, act = plan(best, type, 'once', { tR: Math.max(load, 0.22 + flight) }); return passTo(m, best, act); } return passTo(m, best); }
-    if (tight < 1.5 && (u < BLUE_U - 2 ? rnd() < 0.35 : false) || u > 0.5 && u < BLUE_U && ahead.filter(o => Math.abs(left(t, o) - l) < 5).length > 1 && rnd() < 0.4) clearIt(m);
+    if (best) { const n = dist(best, net), once = u > BLUE_U && n < 13 && n > 3 && Math.abs(left(t, best) - l) > 2.5 && rnd() < lv.once * W.once && open(best, net, t, 0.45) && !m.act; if (once) { const flight = Math.max(0.3, dist(m, best) / (pass / 3.6 * 1.1)), type = n > 10 ? 'slap' : 'snap', load = SHOTS_BY[type].load * lv.load + 0.12, act = plan(best, type, 'once', { tR: Math.max(load, 0.22 + flight) }); return passTo(m, best, act); } return passTo(m, best); }
+    if (tight < 1.5 && (u < BLUE_U - 2 ? rnd() < 0.35 * W.dump : false) || u > 0.5 && u < BLUE_U && ahead.filter(o => Math.abs(left(t, o) - l) < 5).length > 1 && rnd() < 0.4 * W.dump) clearIt(m);
   }
   // Where the one with the puck skates: to the net, away from whoever is in front of him.
   function carryTo(m) {
@@ -209,11 +219,12 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
     const wait = u < BLUE_U && u > BLUE_U - 5 && mates(t).some(o => o !== m && up(t, o) > BLUE_U - 0.1); return spot(t, wait ? u + 0.5 : u + 5, clamp(l * 0.93 + side, -12.5, 12.5));
   }
   function attack(m) { // without the puck, his team has it
-    const t = m.team, u = pu(t), l = left(t, P), side = Math.sign(l) || 1, mine = m.role === 'LW' ? 1 : m.role === 'RW' ? -1 : 0, strong = mine === side, w = Math.sin(M.t * 0.5 + m.beat), v = Math.cos(M.t * 0.37 + m.beat * 2), more = mates(t).length > foes(t).length; let a;
+    const t = m.team, u = pu(t), l = left(t, P), side = Math.sign(l) || 1, mine = m.role === 'LW' ? 1 : m.role === 'RW' ? -1 : 0, strong = mine === side, w = Math.sin(M.t * 0.5 + m.beat), v = Math.cos(M.t * 0.37 + m.beat * 2), more = mates(t).length > foes(t).length, W = tac[t]; let a; if (Math.abs(l) > 4) M.side1[t] = side;
     if (u < -BLUE_U) a = { C: [-17 + w, side * 3 + 2 * v], LW: strong ? [-15 + 1.5 * w, 12] : [-9.5 + w, 6], RW: strong ? [-15 + 1.5 * w, -12] : [-9.5 + w, -6], LD: [Math.min(u + 1, -20), l > 3 ? 1.5 : 5], RD: [Math.min(u + 1, -20), l < -3 ? -1.5 : -5], X: [-8, 0] }[m.role];
     else if (u < BLUE_U) a = { C: [u + 2.5, clamp(-l * 0.4, -4, 4) + v], LW: [u + 6 + w, 9 + v], RW: [u + 6 + w, -9 + v], LD: [u - 6, 5 + v], RD: [u - 6, -5 + v], X: [u + 3, -side * 6] }[m.role];
-    else if (more) a = { C: [18.3 + w, 1.4 * v], LW: [18.5 + 1.5 * w, 7.5 + v], RW: [18.5 + 1.5 * w, -7.5 + v], LD: [u > 14 ? 23.1 : 23.3, side * -0.9 + 0.5 * v], RD: [10.8 + w * 0.5, 2.5 * v], X: [21, -side * 3] }[m.role]; // power play: one on top, one in front, one between
+    else if (more) a = POWER[W.pp][m.role]?.(M.side1[t], w, v) ?? [21, -side * 3]; // power play: each team has its own
     else a = { C: [17.5 + 2 * w, side * -1.2 + 2.4 * v], LW: strong ? [u > 20 ? 19.5 : 21.5 + w, 8 + 1.5 * v] : [23.1 - 0.8 * Math.abs(w), 0.7 + 1.2 * v], RW: strong ? [u > 20 ? 19.5 : 21.5 + w, -8 + 1.5 * v] : [23.1 - 0.8 * Math.abs(w), -0.7 + 1.2 * v], LD: [10.6 + w + (l > 6 ? 1.5 : 0), 5 + 1.4 * v], RD: [10.6 + w + (l < -6 ? 1.5 : 0), -5 + 1.4 * v], X: [20, -side * 5] }[m.role];
+    if (!more && u > BLUE_U && W.crash && m.role === 'C') a = [22.7, side * 1.6 + 0.5 * v]; if (W.long && u < BLUE_U && !strong && mine) a = [Math.min(BLUE_U - 1.5, Math.max(a[0], u + 13)), a[1]]; // a second man in front; the long pass
     if (mates(t).length < 4 && u > BLUE_U) a = { C: [20 + 2 * w, -side * 4], LD: [14 + 2 * w, 5 * v], RD: [18 + 3 * v, side * 7] }[m.role] ?? a;
     if (u < BLUE_U + 0.4) a = [Math.min(a[0], BLUE_U - 0.9), a[1]]; return spot(t, a[0], a[1]);
   }
@@ -223,7 +234,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   }
   function defend(m) {
     const t = m.team, u = pu(t), l = left(t, P), who = M.owner ?? P.to, net = netOf(1 - t); if (u > 3) { // up the ice: one chases, the others wait
-      const one = nearest(mates(t).filter(o => !/D/.test(o.role) && !o.off), P); if (m === one && who) return { x: P.x + P.vx * 0.2, z: P.z + P.vz * 0.2, hot: true }; const short = mates(t).length < foes(t).length ? -7 : 0;
+      const W = tac[t], late = M.period === periods && M.clock < 150 && M.score[t] < M.score[1 - t], go = late ? 2 : u > 14 ? W.chase : Math.max(1, W.chase), hunt = mates(t).filter(o => !/D/.test(o.role) && !o.off).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, go); if (hunt.includes(m) && who) return m !== hunt[0] ? { x: P.x + P.vx * 0.5, z: P.z + (t ? -1 : 1) * -2.2, hot: true } : { x: P.x + P.vx * 0.2, z: P.z + P.vz * 0.2, hot: true }; const short = (mates(t).length < foes(t).length ? -7 : 0) - (late ? 0 : W.sit);
       const a = { C: [u - 8, l * 0.5], LW: [u - 9, l > 0 ? l * 0.8 : 4], RW: [u - 9, l < 0 ? l * 0.8 : -4], LD: [Math.min(BLUE_U - 1, u - 15), 4 + l * 0.25], RD: [Math.min(BLUE_U - 1, u - 15), -4 + l * 0.25], X: [u - 4, 0] }[m.role]; return spot(t, a[0] + short, a[1]); }
     const o = m.mark; if (!o) return spot(t, Math.max(-22, u - 5), l * 0.25); const has = o === who, d = dist(o, net), v = up(t, o), k = has ? clamp(1.5 / (d || 1), 0, 0.5) : clamp(0.12 + 1.1 / (d || 1), 0, 0.45), s = Math.sign(P.x - o.x) || 1;
     let p = { x: o.x + o.vx * 0.25 + (net.x - o.x) * k, z: o.z + o.vz * 0.25 + (net.z - o.z) * k }; if (has) { const n = { x: -(net.z - o.z) / d, z: (net.x - o.x) / d }, w = m.beat % 2 > 1 ? 0.75 : -0.75; p.x += n.x * w; p.z += n.z * w; p.hot = true; } else if (v < -14) p.x += s * 0.6; // beside the line to the net: he turns him away, the goalie sees the shot
@@ -291,10 +302,10 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
       const past = (P.goal.x - P.x) * P.vx + (P.goal.z - P.z) * P.vz < 0; if (!act && (d < 0.75 || d < 1.55 && past)) { m.from = P.by; m.got = M.t; tell('pass', { at: { x: P.x, y: 0, z: P.z }, get: true }); return take(m); } if (past && (!act || dist(P, P.goal) > 1.5)) P.to = null; return; }
     if (s && !s.touched) return; let best = null, least = 1e9; for (const m of men) { if (m.on !== 'ice' || m.off || m.act || M.t - m.touchedAt < 0.5) continue; const d = dist(m, P), f = P.by === m && v > 4 && d < 2 ? 9 : 0; if (d + f < least) { least = d + f; best = m; } }
     if (best && least < (v > 12 ? 0.6 : v > 7 ? 0.85 : 1.15) && P.y < 0.6) { best.touchedAt = v > 9 && rnd() < 0.5 ? M.t : best.touchedAt; if (best.touchedAt !== M.t) { const quick = up(best.team, best) > NET_U - 6; take(best, quick); } else { P.vx *= 0.4; P.vz *= 0.4; } return; }
-    if (P.z > -1.1 && P.z < GOAL_Z && Math.abs(P.x) < 1.3 && v < 0.6) { P.still = (P.still ?? 0) + 1 / 60; if (P.still > 1.6) { P.still = 0; whistle('The goalie has it', here()); } } else P.still = 0;
+    if (!M.out[1] && P.z > -1.1 && P.z < GOAL_Z && Math.abs(P.x) < 1.3 && v < 0.6) { P.still = (P.still ?? 0) + 1 / 60; if (P.still > 1.6) { P.still = 0; whistle('The goalie has it', here()); } } else P.still = 0;
   }
   function duel(dt) { // somebody is on him: the puck gets knocked away, or it is a foul
-    const m = M.owner; if (m.act && m.act.t > m.act.play.tR - 0.2) return; for (const o of foes(m.team)) { if (o.off || dist(o, m) > 1.35) continue; const hard = m.act ? 0.5 : 1, r = rnd(), k = better(o.team); if (r < 0.62 * (1 + 0.12 * k) * dt * hard) { m.act = m.keys = m.go = null; m.touchedAt = M.t; free(); const b = rnd() * 6.28, v = between(2, 5); Object.assign(P, { by: null, vx: Math.sin(b) * v + m.vx * 0.4, vz: Math.cos(b) * v + m.vz * 0.4, vy: 0, y: PUCK_R }); M.last = o; tell('check', { at: { x: m.x, y: 0, z: m.z } }); return; } if (r > 1 - 0.034 * (1 - 0.1 * k) * dt && !M.delayed) return foul(o); }
+    const m = M.owner; if (m.act && m.act.t > m.act.play.tR - 0.2) return; for (const o of foes(m.team)) { if (o.off || dist(o, m) > 1.35) continue; const hard = m.act ? 0.5 : 1, r = rnd(), k = better(o.team); if (r < 0.62 * tac[o.team].hit * (1 + 0.12 * k) * dt * hard) { m.act = m.keys = m.go = null; m.touchedAt = M.t; free(); const b = rnd() * 6.28, v = between(2, 5); Object.assign(P, { by: null, vx: Math.sin(b) * v + m.vx * 0.4, vz: Math.cos(b) * v + m.vz * 0.4, vy: 0, y: PUCK_R }); M.last = o; tell('check', { at: { x: m.x, y: 0, z: m.z } }); return; } if (r > 1 - 0.034 * tac[o.team].foul * (1 - 0.1 * k) * dt && !M.delayed) return foul(o); }
   }
   function foul(o) { M.delayed = { team: o.team, man: o, name: pick(FOULS), t: 0 }; tell('delayed', { team: o.team, no: o.no }); }
   M.foul = team => { const m = mates(team)[1]; if (m && M.phase === 'live' && !M.delayed) foul(m); };
@@ -314,7 +325,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   }
   // The other goalie, in the coordinates of our own net: always on the line to the puck, and there in time for what is a save.
   function farGoalie(dt) {
-    const F = M.far, p = flip(P), d = Math.hypot(p.x, GOAL_Z - p.z) || 1, out = d < 3 ? 0.55 : 1.05, want = M.pulled ? { x: 10, z: -10 } : { x: clamp(p.x / d * out, -0.75, 0.75), z: Math.min(0.55, GOAL_Z - Math.max(0.35, (GOAL_Z - p.z) / d * out)) }, e = 1 - Math.exp(-dt * 5), ex = want.x - F.x, ez = want.z - F.z, l = Math.hypot(ex, ez), v = Math.min(l * 5, M.pulled ? 6 : 2.6) * dt; if (l > 1e-4) { F.x += ex / l * v; F.z += ez / l * v; } F.off = M.pulled && l < 1;
+    const F = M.far, p = flip(P), d = Math.hypot(p.x, GOAL_Z - p.z) || 1, out = d < 3 ? 0.55 : 1.05, want = M.out[0] ? { x: 10, z: -10 } : { x: clamp(p.x / d * out, -0.75, 0.75), z: Math.min(0.55, GOAL_Z - Math.max(0.35, (GOAL_Z - p.z) / d * out)) }, e = 1 - Math.exp(-dt * 5), ex = want.x - F.x, ez = want.z - F.z, l = Math.hypot(ex, ez), v = Math.min(l * 5, M.out[0] ? 6 : 2.6) * dt; if (l > 1e-4) { F.x += ex / l * v; F.z += ez / l * v; } F.off = M.out[0] && l < 1;
     const s = F.save; if (s && (s.t += dt) > s.at + 0.6) F.save = null; const low = s ? (s.p.y < 0.5 ? 1 : 0.35) : P.hold ? 1 : 0, q = 1 - Math.exp(-dt * (s ? 11 : 4)); F.down += (low - F.down) * q; F.y += (1.62 - 0.45 * F.down - 0.1 - F.y) * q;
     const at = { glove: { x: F.x - 0.45, y: 0.85 - 0.45 * F.down, z: F.z - 0.38 }, blocker: { x: F.x + 0.45, y: 0.75 - 0.25 * F.down, z: F.z - 0.36 } }; if (s) { const k = s.p.x < F.x ? 'glove' : 'blocker', g = at[k]; g.x = clamp(s.p.x, F.x - 0.85, F.x + 0.85); g.y = clamp(s.p.y, 0.25, 1.25); }
     for (const k of ['glove', 'blocker']) for (const c of ['x', 'y', 'z']) F[k][c] += (at[k][c] - F[k][c]) * (c === 'z' ? e : q);
@@ -335,11 +346,11 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   }
 
   /* ---------- the shootout ---------- */
-  function startShootout() { M.phase = 'solo'; M.so = { list: [[], []], turn: 0, now: null }; for (const m of men) toBench(m); M.delayed = null; M.calls = []; M.pulled = false; M.period = shootout ? 1 : M.period; tell('shootout'); nextSolo(); }
+  function startShootout() { M.phase = 'solo'; M.so = { list: [[], []], turn: 0, now: null }; for (const m of men) toBench(m); M.delayed = null; M.calls = []; theirs(false); home(); M.period = shootout ? 1 : M.period; tell('shootout'); nextSolo(); }
   function nextSolo() {
     const so = M.so, [a, b] = so.list, n = [a, b].map(x => x.filter(Boolean).length), left = t => Math.max(0, ROUNDS - so.list[t].length), done = a.length < ROUNDS || b.length < ROUNDS ? n[0] > n[1] + left(1) || n[1] > n[0] + left(0) : a.length === b.length && n[0] !== n[1];
     if (done) { const w = n[0] > n[1] ? 0 : 1; M.score[w]++; so.now = null; return over(w, true); } const team = a.length <= b.length ? 0 : 1, round = so.list[team].length; so.now = { team, t: 0, in: false, wait: 2.4, done: 0 };
-    for (const m of men) if (m.on === 'ice') toBench(m); const m = men.find(m => m.team === team && m.slot === round % 5); so.now.man = m; m.no = ROSTER[team][Math.floor(round / 5) % 3][m.slot]; const p = spot(team, -3.4, 0); Object.assign(m, { on: 'ice', x: p.x, z: p.z, vx: 0, vz: 0, yaw: team ? Math.PI : 0, lean: 0, pitch: 0, stride: 0, h: { ...CARRY }, act: null, keys: null }); free(); Object.assign(P, { ...spot(team, -2.42, 0), y: PUCK_R, vx: 0, vy: 0, vz: 0, shot: null, held: 0, hold: 0, inside: false }); { const q = puckOf(Object.assign(m, { pose: null })); P.x = q.x; P.z = q.z; } tell('solo', { team, no: m.no, round: round + 1 });
+    for (const m of men) if (m.on === 'ice') toBench(m); const m = men.find(m => m.team === team && m.slot === round % 5); so.now.man = m; m.no = rosters[team][Math.floor(round / 5) % 3][m.slot]; const p = spot(team, -3.4, 0); Object.assign(m, { on: 'ice', x: p.x, z: p.z, vx: 0, vz: 0, yaw: team ? Math.PI : 0, lean: 0, pitch: 0, stride: 0, h: { ...CARRY }, act: null, keys: null }); free(); Object.assign(P, { ...spot(team, -2.42, 0), y: PUCK_R, vx: 0, vy: 0, vz: 0, shot: null, held: 0, hold: 0, inside: false }); { const q = puckOf(Object.assign(m, { pose: null })); P.x = q.x; P.z = q.z; } tell('solo', { team, no: m.no, round: round + 1 });
   }
   function solo(dt) {
     const so = M.so, N = so.now; if (!N) return; const m = N.man; if (N.wait > 0) { if ((N.wait -= dt) <= 0) { tell('whistle', { why: '' }); M.owner = m; P.by = m; const lv = lvs[m.team], many = lv.tier + (rnd() < 0.5 ? 1 : 0), dekes = Array.from({ length: Math.max(1, many) }, (_, i) => ['dangle', 'toedrag', 'dangle'][(i + (rnd() < 0.5 ? 1 : 0)) % 2]).filter((x, i, l) => x !== l[i - 1]); plan(m, pick(['wrist', 'snap', 'snap', 'backhand']), 'solo', { moves: rnd() < lv.fake ? [...dekes.slice(0, 1), 'fakeshot'] : dekes, solo: { x: 0, z: m.team ? 2 * MID - m.z : m.z } }); } m.face = netOf(m.team); return; }
@@ -349,24 +360,24 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   /* ---------- the course of the game ---------- */
   function over(winner, so = false) { M.phase = 'over'; M.winner = winner; M.how = so ? 'shootout' : M.extra ? 'overtime' : ''; M.wait = 4; tell('over', { winner, how: M.how }); }
   function nextPeriod() {
-    for (const m of men) if (m.leave) out(m);
+    for (const m of men) if (m.leave) out(m); theirs(false); home();
     M.period++; M.byPeriod.push([0, 0]); M.extra = M.period > periods; M.clock = M.extra ? EXTRA : minutes * 60; M.at = { x: 0, z: MID }; M.phase = 'pre'; M.wait = 0; M.t0 = 0; Object.assign(P, { x: 0, z: MID, y: PUCK_R, vx: 0, vy: 0, vz: 0, inside: false, shot: null, held: 0, hold: 0 }); free(); for (const t of [0, 1]) { fill(t); M.line[t] = (M.period - 1) % 3; for (const m of men) if (m.team === t && m.on !== 'box') fresh(m); } tell('period', { period: M.period, extra: M.extra });
   }
   M.go = () => { if (M.phase === 'break') M.wait = 0; }; // no longer waiting for the next period
   M.step = (dt, goalie = null) => {
-    events = []; M.t += dt; if (M.phase === 'break') { if ((M.wait -= dt) <= 0) shootout ? startShootout() : nextPeriod(); }
+    events = later; later = []; M.t += dt; if (M.phase === 'break') { if ((M.wait -= dt) <= 0) shootout ? startShootout() : nextPeriod(); }
     if (M.phase === 'live') {
       M.clock -= dt; for (const c of M.calls) if (c.left > 0 && boxed(c.team).includes(c) && (c.left -= dt) <= 0) { c.left = 0; fill(c.team); }
-      const less = M.score[1] - M.score[0]; if (!M.extra && M.period === periods && M.clock < 75 && less > 0 && less < 3 && !M.pulled && M.side === 0 && pu(0) > 0) { M.pulled = true; fill(0); tell('pulled'); } if (M.delayed && (M.delayed.t += dt) > 9) whistle('Penalty', here());
+      const less = M.score[1] - M.score[0]; if (!M.extra && M.period === periods && !M.out[0] && M.clock < Math.min(PULL.them[less] ?? 0, minutes * 30) && M.side === 0 && pu(0) > -6) { theirs(true); fill(0); tell('sixth', { team: 0 }); } walk(dt); if (M.delayed && (M.delayed.t += dt) > 9) whistle('Penalty', here());
       if (M.clock <= 0) { M.clock = 0; if (M.phase === 'live') { if (P.shot) settle(false); M.delayed = null; free(); P.vx = P.vz = 0; P.held = 0; tell('horn'); const tie = M.score[0] === M.score[1]; if (M.period < periods || tie && !M.extra) { M.phase = 'break'; M.wait = 15; } else if (tie) { M.phase = 'break'; M.wait = 6; M.toSo = true; } else over(M.score[0] > M.score[1] ? 0 : 1); } }
       else live(dt);
     }
     if (M.phase === 'break' && M.toSo && M.wait < 1) { M.toSo = false; startShootout(); }
-    if (M.phase === 'dead' && (M.wait -= dt) <= 0) { M.phase = 'pre'; M.t0 = 0; } if (M.phase === 'goal' && (M.wait -= dt) <= 0) { M.phase = 'pre'; M.t0 = 0; M.pulled = M.pulled && M.score[1] - M.score[0] > 0 && M.score[1] - M.score[0] < 3; for (const t of [0, 1]) fill(t); }
+    if (M.phase === 'dead' && (M.wait -= dt) <= 0) { M.phase = 'pre'; M.t0 = 0; } if (M.phase === 'goal' && (M.wait -= dt) <= 0) { M.phase = 'pre'; M.t0 = 0; const less = M.score[1] - M.score[0]; if (less < 1 || less > PULL.most) theirs(false); home(); for (const t of [0, 1]) fill(t); }
     if (M.phase === 'pre') { M.t0 += dt; const linesman = M.refs[1 + (M.at.z < MID ? 1 : 0)]; if (M.t0 > 0.3) { P.show = false; Object.assign(P, { x: M.at.x, z: M.at.z, y: PUCK_R, vx: 0, vy: 0, vz: 0, inside: false }); } if (M.t0 > 1 && dist(linesman, M.at) < 1.5 && (men.every(m => m.on !== 'ice' || !m.leave && !m.off && dist(m, lineUp(m)) < 0.45) || M.t0 > 11)) { M.phase = 'face'; M.wait = between(0.9, 1.6); tell('face', { at: M.at }); } }
     else if (M.phase === 'face') { P.show = true; const k = M.wait; P.x = M.at.x; P.z = M.at.z; P.y = k > 0.25 ? 0.95 : Math.max(PUCK_R, 0.95 - 0.5 * G * ((0.25 - k) * 1.6) ** 2); if ((M.wait -= dt) <= -0.05) drop(); }
     if (M.phase === 'solo') solo(dt); else targets(dt); for (const m of men) if (m.on === 'box') { m.face = P; m.vx = m.vz = 0; turnTo(m, Math.PI / 2, dt); handsOf(m, dt); m.stride = 0; }
-    farGoalie(dt); officials(dt); for (const m of men) m.pose = poseOf(m, dt); if (!/pre|face|break/.test(M.phase) && !P.inside || M.phase === 'goal' && P.inside === true && false) movePuck(dt, goalie); return events;
+    farGoalie(dt); officials(dt); for (const m of men) m.pose = poseOf(m, dt); if (!/pre|face|break/.test(M.phase) && !P.inside) movePuck(dt, M.out[1] ? BARE : goalie); return events;
   };
   if (shootout) M.wait = 1.5; fill(0); fill(1); for (const m of men) m.pose = poseOf(m); return M;
 }

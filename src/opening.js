@@ -78,6 +78,6 @@ export const SPARKS = [8, 13, 14, 15, 16, 17, 18, 19, 22, 23].map(b => ({ t: b *
 // What the hall hears besides the music.
 export const HEARD = [{ t: 8.05 * BAR, what: 'cheer', loud: 1.1 }, { t: 11.5 * BAR, what: 'groan', loud: 0.9 }, ...[13, 14, 15, 16, 17].map(b => ({ t: (b + 0.5) * BAR, what: 'cheer', loud: 0.45 })), { t: 18.4 * BAR, what: 'cheer', loud: 1.1 }, { t: 23 * BAR, what: 'goal', loud: 0.8 }, { t: 23.05 * BAR, what: 'cheer', loud: 1 }];
 // What the scoreboard says. men: [number, slot] in the order they are called.
-export function words(t, { us, them, what, men }) {
-  const b = bars(t), i = Math.floor(b) - AT.meet; if (b < 10) return [us, 'tonight at home']; if (b < 11.5) return [us, what]; if (b < AT.meet) return [them, 'the other team']; if (b < AT.both) return i < men.length ? ['#' + men[i][0], JOB[men[i][1]]] : ['And in goal', 'you']; return b < AT.lights ? [`${us} – ${them}`, what] : ['Game on!', `${us} – ${them}`];
+export function words(t, { us, them, what, men, away = false }) {
+  const b = bars(t), i = Math.floor(b) - AT.meet; if (b < 10) return [us, away ? 'tonight away from home' : 'tonight at home']; if (b < 11.5) return [us, what]; if (b < AT.meet) return [them, 'the other team']; if (b < AT.both) return i < men.length ? ['#' + men[i][0], JOB[men[i][1]]] : ['And in goal', 'you']; return b < AT.lights ? [`${us} – ${them}`, what] : ['Game on!', `${us} – ${them}`];
 }
