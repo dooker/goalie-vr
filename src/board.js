@@ -1,9 +1,10 @@
 // The menu, results and scoreboard: drawn on canvases that hang in the rink.
 import * as T from 'three';
-import { DRILLS, SHOTS, clampShots, PLACES, OPEN_NET, NET_W, NET_H, LANES, ON_ANGLE } from './logic.js';
+import { DRILLS, FOLDERS, inFolder, SHOTS, clampShots, PLACES, OPEN_NET, NET_W, NET_H, LANES, ON_ANGLE } from './logic.js';
 import { byPlace, byAngle, SOME } from './stats.js';
 import { LEVELS, STYLES, SPEEDS } from './play.js';
 import { buildPages } from './pages.js';
+import { hangCube } from './arena.js';
 const FONT = 'system-ui, sans-serif', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447';
 
 function panel(w, h, px, py) {
@@ -44,13 +45,8 @@ export function buildMenu(scene) {
   function menu(g, s) {
     if (s.update) { button('update', 50, 24, 924, 80, false, YEL); text(g, `${s.update} is ready: press to get it`, 512, 65, 42, NAVY, 'center'); }
     else { text(g, 'I Gooli!', 50, 66, 56); if (s.version) text(g, s.version, 974, 66, 26, '#dbe8f0', 'right', 400); }
-    DRILLS.forEach((d, i) => { // three columns; the note of the chosen one, or the one you point at, is below
-      const x = 50 + i % 3 * 312, y = 104 + Math.floor(i / 3) * 58, saved = s.tally(d.id, s.level).percent; button('drill:' + d.id, x, y, 300, 51, s.drill === d.id);
-      text(g, d.name, x + 16, y + 27, 30); const room = saved == null ? 270 : 206, wide = g.measureText(d.name).width; // long names shrink to fit
-      if (wide > room) { button('drill:' + d.id, x, y, 300, 51, s.drill === d.id); buttons.pop(); text(g, d.name, x + 16, y + 27, 30 * room / wide); }
-      if (saved != null) text(g, saved + '%', x + 288, y + 27, 26, YEL, 'right');
-    });
-    const about = DRILLS.find(d => hover === 'drill:' + d.id) ?? DRILLS.find(d => d.id === s.drill), note = s.notes?.[about.id] ?? about.note; fit(g, note, 512, 473, 32, 924);
+    const now = DRILLS.find(d => d.id === s.drill), open = FOLDERS.find(f => f.id === s.folder); open ? drills(g, s, open) : folders(g, s, now);
+    const about = FOLDERS.find(f => hover === 'folder:' + f.id) ?? DRILLS.find(d => hover === 'drill:' + d.id) ?? now, note = s.notes?.[about.id] ?? about.note; fit(g, about === now && !(open && now.in === open.id) ? `${now.name}: ${note}` : note, 512, 473, 32, 924);
     LEVELS.forEach((l, i) => { button('level:' + i, 50 + i * 155.6, 500, 146, 66, s.level === i); fit(g, l.name, 123 + i * 155.6, 534, 30, 130, '#fff', 600); });
     button('less:speed', 50, 582, 84, 66); text(g, '−', 92, 615, 54, '#fff', 'center');
     button('more:speed', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
@@ -66,6 +62,24 @@ export function buildMenu(scene) {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(at, BAR.y, 27, 0, 7); g.fill(); if (on) { g.lineWidth = 7; g.strokeStyle = YEL; g.stroke(); }
     text(g, s.shots, 974, BAR.y, 48, '#fff', 'right');
     button('start', 50, 846, 924, 140, false, RED); text(g, `Start ${s.shots} shots`, 512, 918, 52, '#fff', 'center');
+  }
+  // The folders with the drills. The sixth place says which drill is chosen, and opens its folder.
+  function folders(g, s, now) {
+    const at = i => [50 + i % 2 * 468, 120 + Math.floor(i / 2) * 114], saved = (p, x, y) => { if (p != null) text(g, p + '%', x, y, 32, YEL, 'right'); };
+    FOLDERS.forEach((f, i) => {
+      const [x, y] = at(i), id = 'folder:' + f.id, list = inFolder(f.id), here = now.in === f.id; g.fillStyle = hover === id ? YEL : here ? '#fff' : '#2b5c7d'; g.beginPath(); g.roundRect(x + 14, y - 12, 150, 30, 9); g.fill();
+      button(id, x, y, 456, 92, here); text(g, f.name, x + 24, y + 33, 38); text(g, `${list.length} drills`, x + 24, y + 70, 26, '#dbe8f0', 'left', 400); saved(s.tally(list.map(d => d.id), s.level).percent, x + 434, y + 36);
+    });
+    const [x, y] = at(5); g.lineWidth = 3; g.strokeStyle = '#2b5c7d'; button('folder:' + now.in, x, y, 456, 92, false, NAVY); g.lineWidth = 3; g.strokeStyle = hover === 'folder:' + now.in ? YEL : '#2b5c7d'; g.stroke();
+    text(g, 'Chosen drill', x + 24, y + 28, 26, '#dbe8f0', 'left', 400); text(g, now.name, x + 24, y + 63, 36); saved(s.tally(now.id, s.level).percent, x + 434, y + 63);
+  }
+  // One folder, open: its drills. The note of the chosen one, or the one you point at, is below.
+  function drills(g, s, f) {
+    button('folder:', 50, 108, 220, 66); text(g, '‹ Folders', 160, 142, 34, '#fff', 'center'); text(g, f.name, 294, 142, 44); text(g, `${inFolder(f.id).length} drills`, 974, 142, 28, '#dbe8f0', 'right', 400);
+    inFolder(f.id).forEach((d, i) => {
+      const x = 50 + i % 2 * 468, y = 188 + Math.floor(i / 2) * 86, saved = s.tally(d.id, s.level).percent, room = saved == null ? 408 : 320; button('drill:' + d.id, x, y, 456, 76, s.drill === d.id);
+      text(g, '', 0, 0, 36); text(g, d.name, x + 24, y + 40, Math.min(36, 36 * room / g.measureText(d.name).width)); if (saved != null) text(g, saved + '%', x + 434, y + 40, 32, YEL, 'right');
+    });
   }
   const back = (g, to = 'page:main', name = 'Back') => { button(to, 50, 880, 924, 106); text(g, name, 512, 935, 46, '#fff', 'center'); };
   const row = (g, title, y, list, h = 70) => { text(g, title, 50, y + h / 2, 32, '#dbe8f0', 'left', 400); const w = (730 - 14 * (list.length - 1)) / list.length; list.forEach(([id, t, on], i) => { button(id, 244 + i * (w + 14), y, w, h, on); fit(g, t, 244 + i * (w + 14) + w / 2, y + h / 2 + 1, 34, w - 24, '#fff', 600); }); };
@@ -186,7 +200,7 @@ export function buildMenu(scene) {
 }
 
 export function buildScoreboard(scene) {
-  const p = panel(6, 2.4, 1024, 410); p.mesh.position.set(0, 4.4, -15); scene.add(p.mesh); hangLogo(p.mesh, 2.8, 2.6);
+  const p = panel(6, 2.4, 1024, 410); p.mesh.position.set(0, 4.4, -15); scene.add(p.mesh); p.mesh.add(hangCube(6, 2.4, 4.4)); hangLogo(p.mesh, 2.8, 2.6);
   let hint = '', last = ['', '']; const line = (g, s, y, size, color) => { g.font = `600 ${size}px ${FONT}`; text(g, s, 512, y, Math.min(size, size * 980 / g.measureText(s).width), color, 'center'); };
   return { mesh: p.mesh, hint(s, now = false) { hint = s; if (now) this.draw(...last); }, draw(...what) { // hint: a line that stays below the score; now: do not wait for the next score. more: one more line about the last shot
     const [big, small, color = '#fff', more = ''] = last = what;

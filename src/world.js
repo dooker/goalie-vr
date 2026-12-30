@@ -1,60 +1,52 @@
-// The rink: ice, boards, crowd, net and puck.
+// The rink: ice, net, puck and light. The building around it is in arena.js.
 import * as T from 'three';
-import { GOAL_Z, NET_W, NET_H, PUCK_R } from './logic.js';
+import { GOAL_Z, NET_W, NET_H, PUCK_R, RINK } from './logic.js';
+import { buildArena } from './arena.js';
 
 const mat = (color, o) => new T.MeshLambertMaterial({ color, ...o });
 const mesh = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); return o; };
-const box = (w, h, d, m, x, y, z) => mesh(new T.BoxGeometry(w, h, d), m, x, y, z);
 
-export function buildWorld(scene) {
-  scene.background = new T.Color(0x0b2233);
-  scene.fog = new T.Fog(0x0b2233, 25, 60);
+export function buildWorld(scene, renderer) {
   scene.add(new T.HemisphereLight(0xffffff, 0xa8c4d8, 2.4));
   const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 10, 6); scene.add(sun);
-  addIce(scene); addBoards(scene); addNet(scene);
+  buildArena(scene); addIce(scene, renderer); addNet(scene);
 }
 
-function addIce(scene) {
-  const W = 30, D = 48, S = 2048, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d'), zTop = GOAL_Z + 4 - D;
-  g.fillStyle = '#eaf4f9'; g.fillRect(0, 0, S, S);
-  g.setTransform(S / W, 0, 0, S / D, S / 2, -zTop * S / D); // now draw in metres
-  g.strokeStyle = '#cfe2ec'; g.lineWidth = 0.02;
-  for (let i = 0; i < 260; i++) { // skate marks
-    const x = (Math.random() - 0.5) * W, z = zTop + Math.random() * D, a = Math.random() * 6;
-    g.beginPath(); g.arc(x, z, 1 + Math.random() * 3, a, a + 0.6); g.stroke();
-  }
-  g.fillStyle = '#d8212f'; g.fillRect(-W / 2, GOAL_Z - 0.025, W, 0.05); g.fillRect(-W / 2, GOAL_Z - 26, W, 0.3);
-  g.fillStyle = '#1d5fb8'; g.fillRect(-W / 2, GOAL_Z - 17.5, W, 0.3);
-  g.beginPath(); g.arc(0, GOAL_Z, 1.83, Math.PI, 0); g.fillStyle = '#9fd0ee'; g.fill();
-  g.strokeStyle = '#d8212f'; g.lineWidth = 0.05; g.stroke();
-  for (const x of [-6.7, 6.7]) {
-    g.beginPath(); g.arc(x, GOAL_Z - 6.1, 4.5, 0, 7); g.stroke();
-    g.beginPath(); g.arc(x, GOAL_Z - 6.1, 0.3, 0, 7); g.fillStyle = '#d8212f'; g.fill();
-  }
-  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-  const ice = mesh(new T.PlaneGeometry(W, D), new T.MeshBasicMaterial({ map: tex }), 0, 0, zTop + D / 2);
-  ice.rotation.x = -Math.PI / 2; scene.add(ice);
-}
-
-function addBoards(scene) {
-  const white = mat(0xffffff), kick = mat(0xffd447), far = GOAL_Z + 4 - 48, mid = far + 24;
-  for (const [w, d, x, z] of [[30, 0.2, 0, far], [30, 0.2, 0, far + 48], [0.2, 48, -15, mid], [0.2, 48, 15, mid]]) {
-    scene.add(box(w, 1.1, d, white, x, 0.55, z), box(w + 0.02, 0.2, d + 0.02, kick, x, 0.1, z));
-  }
-  // crowd: one instanced mesh, so it costs a single draw call
-  const spots = [];
-  for (let r = 0; r < 7; r++) {
-    for (let x = -15; x <= 15; x += 0.9) spots.push([x, 1.8 + r * 0.8, far - 1.5 - r]);
-    for (const s of [-1, 1]) for (let z = far; z < 4; z += 0.9) spots.push([s * (16.5 + r), 1.8 + r * 0.8, z]);
-  }
-  const crowd = new T.InstancedMesh(new T.BoxGeometry(0.5, 0.75, 0.3), mat(0xffffff), spots.length);
-  const m = new T.Matrix4(), cols = [0x1d5fb8, 0xd8212f, 0xe8eef2, 0x27506b, 0x18384f, 0xffd447].map(h => new T.Color(h));
-  spots.forEach((p, i) => {
-    m.makeTranslation(p[0] + (Math.random() - 0.5) * 0.3, p[1], p[2]);
-    crowd.setMatrixAt(i, m); crowd.setColorAt(i, cols[Math.floor(Math.random() * cols.length)]);
+// The ice in two pictures: the part around the net is close to the eyes, so it is drawn much finer. Lamps, ribbons and
+// boards shine in it: `shine` is a small picture of the arena, taken once, all the way round.
+const FINE = -10.5, ICE = '#e9f3f8', LINE = '#d8212f', BLUE = '#1d5fb8';
+function addIce(scene, renderer) {
+  const { x: X, near: N, far: F, r: R } = RINK, cut = X - R, low = FINE, y = z => -z, logo = new Image(); // the shapes lie flat: their y is -z
+  const close = new T.Shape(); close.moveTo(-cut, y(N)); close.lineTo(cut, y(N)); close.lineTo(cut, y(low)); close.lineTo(-cut, y(low)); close.closePath();
+  const rest = new T.Shape(); rest.moveTo(-cut, y(N)); rest.lineTo(-cut, y(low)); rest.lineTo(cut, y(low)); rest.lineTo(cut, y(N)); // round the fine part, then along the boards
+  rest.absarc(cut, y(N - R), R, -Math.PI / 2, 0, false); rest.lineTo(X, y(F + R)); rest.absarc(cut, y(F + R), R, 0, Math.PI / 2, false); rest.lineTo(-cut, y(F)); rest.absarc(-cut, y(F + R), R, Math.PI / 2, Math.PI, false); rest.lineTo(-X, y(N - R)); rest.absarc(-cut, y(N - R), R, Math.PI, Math.PI * 1.5, false);
+  const marks = Array.from({ length: 900 }, () => { const near = Math.random() < 0.5; return { x: (Math.random() - 0.5) * 2 * (near ? 9 : X), z: near ? N - Math.random() * 18 : F + Math.random() * (N - F), r: 0.8 + Math.random() * 4, a: Math.random() * 7, l: 0.2 + Math.random() * 0.7, w: 0.006 + Math.random() * 0.012, k: 0.15 + Math.random() * 0.4 }; });
+  const pieces = [[close, 2048, 2048, -cut, cut, low, N], [rest, 2048, 4096, -X, X, F, N]].map(([shape, w, h, x0, x1, z0, z1]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 16;
+    const geo = new T.ShapeGeometry(shape, 14), P = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, (P.getX(i) - x0) / (x1 - x0), 1 - (-P.getY(i) - z0) / (z1 - z0)); geo.rotateX(-Math.PI / 2);
+    const draw = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = ICE; g.fillRect(0, 0, w, h); g.setTransform(w / (x1 - x0), 0, 0, h / (z1 - z0), -x0 * w / (x1 - x0), -z0 * h / (z1 - z0)); paint(g, marks, logo); tex.needsUpdate = true; }; draw();
+    const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex })); scene.add(m); return { m, draw };
   });
-  crowd.frustumCulled = false; scene.add(crowd);
+  logo.onload = () => pieces[1].draw(); logo.src = './assets/logo.webp'; // without it the middle stays empty
+  shine(scene, renderer, pieces.map(p => p.m));
+}
+function paint(g, marks, logo) { // in metres, x to the right and z towards the goalie
+  const { x: X, near: N, far: F } = RINK, G = GOAL_Z, H = N + F - G, ring = (x, z, r, w = 0.05, c = LINE) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, z, r, 0, 7); g.stroke(); }, dot = (x, z, r, c = LINE) => { g.fillStyle = c; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
+  const light = g.createRadialGradient(0, -14, 2, 0, -14, 34); light.addColorStop(0, 'rgba(255,255,255,.55)'); light.addColorStop(1, 'rgba(150,185,208,.28)'); g.fillStyle = light; g.fillRect(-X, F, 2 * X, N - F);
+  if (logo.complete && logo.naturalWidth) { g.globalAlpha = 0.85; g.drawImage(logo, -3.6, (N + F) / 2 - 3.6, 7.2, 7.2); g.globalAlpha = 1; }
+  const ad = (s, x, z, size, c) => { g.save(); g.translate(x, z); g.scale(size / 100, size / 100); g.font = 'italic 900 100px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, 0, 0); g.restore(); }; // in the middle of the rink only: the puck must stand out near the goal
+  ad('ROUTA', -8.4, -21, 1.7, 'rgba(29,95,184,.75)'); ad('HALLA', 8.4, -21, 1.7, 'rgba(216,33,47,.75)'); ad('TUISKU', -8.4, -29.5, 1.7, 'rgba(31,122,74,.75)'); ad('I GOOLI!', 8.4, -29.5, 1.7, 'rgba(11,34,51,.8)');
+  for (const [z, s] of [[G, -1], [H, 1]]) { // both ends
+    g.beginPath(); g.arc(0, z, 1.83, s < 0 ? Math.PI : 0, s < 0 ? 0 : Math.PI); g.fillStyle = '#93c9ec'; g.fill(); g.strokeStyle = LINE; g.lineWidth = 0.05; g.stroke();
+    g.fillStyle = LINE; g.fillRect(-X, z - 0.025, 2 * X, 0.05); g.fillStyle = BLUE; g.fillRect(-X, z + s * 17.5 - 0.15, 2 * X, 0.3);
+    for (const x of [-6.7, 6.7]) { const c = z + s * 6.1; ring(x, c, 4.5); dot(x, c, 0.3); g.fillStyle = LINE; for (const i of [-1, 1]) { for (const j of [-1, 1]) { g.fillRect(x + i * 0.5 - (i < 0 ? 0.9 : 0), c + j * 0.42 - 0.025, 0.9, 0.05); g.fillRect(x + i * 0.5 - 0.025, c + j * 0.42 - (j < 0 ? 1.1 : 0), 0.05, 1.1); g.fillRect(x + i * 4.5 - (i < 0 ? 0.6 : 0), c + j * 0.85 - 0.025, 0.6, 0.05); } } dot(x, z + s * 19, 0.3); }
+  }
+  const mid = (N + F) / 2; g.fillStyle = LINE; g.fillRect(-X, mid - 0.15, 2 * X, 0.3); ring(0, mid, 4.5, 0.05, BLUE); dot(0, mid, 0.15, BLUE);
+  for (const m of marks) { g.strokeStyle = `rgba(150,182,202,${m.k})`; g.lineWidth = m.w; g.beginPath(); g.arc(m.x, m.z, m.r, m.a, m.a + m.l); g.stroke(); }
+}
+function shine(scene, renderer, ice) {
+  if (!renderer) return; const hide = ice.map(m => (m.visible = false, m)), at = new T.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, colorSpace: T.SRGBColorSpace }), cam = new T.CubeCamera(0.5, 120, at); cam.position.set(0, 0.4, -14);
+  cam.update(renderer, scene); hide.forEach(m => { m.visible = true; m.material.envMap = at.texture; m.material.combine = T.MixOperation; m.material.reflectivity = 0.17; m.material.color.setScalar(1.13); m.material.needsUpdate = true; });
 }
 
 function addNet(scene) {

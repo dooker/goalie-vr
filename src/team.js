@@ -1,7 +1,7 @@
 // Drills with several players, planned up front like a single rush: who has the puck when, the passes, the shot,
 // a player who screens the goalie and defenders who keep out of the lanes. Pure like play.js.
 import { GOAL_Z, PUCK_R, launch, pickTarget, puckAt, atPost } from './logic.js';
-import { PLAYERS, LEVELS, STYLES, styled, finer, SHOTS_BY, MIX, CARRY, clamp, smooth, makeKeys, dribble, shotKeys, hardness, soft, easy, readPath, rushPath, skate, samplePlay, makePlay, idleYaw, readKeys, idlePose } from './play.js';
+import { PLAYERS, LEVELS, STYLES, styled, sooner, finer, SHOTS_BY, MIX, CARRY, clamp, smooth, makeKeys, dribble, shotKeys, hardness, soft, easy, readPath, rushPath, skate, samplePlay, makePlay, idleYaw, readKeys, idlePose } from './play.js';
 
 // s: 1 shoots right, -1 left. out: faces up the ice. front: screens. defend: the goalie's own team.
 const man = (x, z, s, o) => ({ home: { x, z }, s, ...o }), front = man(0, -2.35, 1, { front: true, out: true }), defend = (x, z, s) => man(x, z, s, { defend: true, out: true });
@@ -9,6 +9,11 @@ const man = (x, z, s, o) => ({ home: { x, z }, s, ...o }), front = man(0, -2.35,
 export const CASTS = {
   solo: { men: PLAYERS, groups: [[0], [1], [2]] },
   stand: { men: [man(-4.6, -5.6, -1), man(-2.4, -8.6, 1), man(0, -6.6, -1), man(2.4, -8.6, -1), man(4.6, -5.6, 1)], groups: [[0], [1], [2], [3], [4]], passes: [[0, 0], [0, 0], [0, 0]], zone: true, drift: 0 },
+  // from low in the corners. low: how close to the goal line they may stand
+  angle: { men: [man(-6.3, -2.2, 1), man(-4.7, -4, -1), man(4.7, -4, 1), man(6.3, -2.2, -1)], groups: [[0], [1], [2], [3]], passes: [[0, 0], [0, 0], [0, 0]], zone: true, drift: 0, low: -2.2 },
+  // kinds: only these shots. hard: how much harder than the average you set
+  point: { men: [man(-6, -12.8, -1), man(-2, -15, 1), man(2, -15, -1), man(6, -12.8, 1)], groups: [[0], [1], [2], [3]], passes: [[0, 0], [0, 0], [0, 0]], zone: true, drift: 0, kinds: ['slap'], hard: 1.2 },
+  one: { men: [man(-2.6, -15.5, 1), man(2.6, -15.5, -1), defend(-1.8, -9, 1), defend(1.8, -9, -1)], groups: [[0, 2], [1, 3]], own: [0.8, 3.5, -10.5, -8], passes: [[0, 0], [0, 0], [0, 0]], lead: 1.3 },
   pair: { men: [man(-2.6, -15.5, -1), man(2.6, -15.5, 1), man(-5.2, -17, 1), man(5.2, -17, -1)], groups: [[0, 1], [2, 3]], passes: [[1, 1], [1, 2], [1, 3]] },
   odd: { men: [man(-2.6, -15.5, -1), man(2.6, -15.5, 1), man(-5.2, -17, 1), man(5.2, -17, -1), defend(-3.4, -10.5, 1), defend(3.4, -10.5, -1)], groups: [[0, 1, 4], [2, 3, 5]], passes: [[0, 1], [1, 2], [1, 2]], lead: 1.3 },
   screen: { men: [man(-4.8, -11, -1), man(0, -13, 1), man(4.8, -11, 1), front], groups: [[0, 1, 2, 3]], passes: [[0, 0], [0, 1], [0, 2]], zone: true, drift: 1.8 },
@@ -16,8 +21,15 @@ export const CASTS = {
     men: [man(0, -14.6, 1), man(-5.6, -8.8, -1), man(5.6, -8.8, 1), man(0.7, -5.9, -1), front, defend(-2, -11.2, 1), defend(2, -11.2, -1), defend(-2.3, -4.6, 1), defend(2.3, -4.6, -1)],
     groups: [[0, 1, 2, 3, 4, 5, 6, 7, 8]], passes: [[1, 2], [2, 3], [2, 4]], zone: true, drift: 1, start: 0, links: { 0: [1, 2, 3], 1: [0, 2, 3], 2: [0, 1, 3], 3: [1, 2] },
   },
+  five: {
+    men: [man(0, -14.6, 1), man(-5.6, -8.8, -1), man(5.6, -8.8, 1), man(0.7, -5.9, -1), front, defend(-0.8, -11.2, 1), defend(-2.3, -4.8, 1), defend(2.3, -4.8, -1)],
+    groups: [[0, 1, 2, 3, 4, 5, 6, 7]], passes: [[1, 3], [2, 4], [3, 4]], zone: true, drift: 1, start: 0, links: { 0: [1, 2, 3], 1: [0, 2, 3], 2: [0, 1, 3], 3: [1, 2] },
+  },
   // two wings and a man in the middle, who drives to the net or comes late. back: seconds from the shot until they are home again
   three: { men: [man(-4.4, -14.4, -1), man(0, -16.4, 1), man(4.4, -14.4, 1), defend(-1.7, -9.8, 1), defend(1.7, -9.8, -1)], groups: [[0, 1, 2, 3, 4]], passes: [[0, 1], [1, 2], [1, 3]], lead: 1.3, middle: 1, back: 5.8 },
+  over: { men: [man(-4.4, -14.4, -1), man(0, -16.4, 1), man(4.4, -14.4, 1), defend(0.3, -9.8, 1)], groups: [[0, 1, 2, 3]], passes: [[0, 1], [1, 2], [1, 3]], lead: 1.3, middle: 1, back: 5.8 },
+  // once: every pass that can be shot at once is
+  cross: { men: [man(-4.9, -5.8, 1), man(4.9, -5.8, -1), man(0, -11.6, 1)], groups: [[0, 1, 2]], passes: [[1, 1], [1, 2], [1, 2]], zone: true, drift: 0.9, once: 1 },
   // tip: how often the player in front redirects the shot
   tips: { men: [man(-4.8, -11, -1), man(0, -13, 1), man(4.8, -11, 1), front], groups: [[0, 1, 2, 3]], passes: [[0, 0], [0, 1], [0, 2]], zone: true, drift: 1.8, tip: [1, 0.8, 0.7] },
   // the first one starts behind the net and comes round it himself, or passes out front (feed: how often)
@@ -36,7 +48,7 @@ export const FORMS = {
   pair: [{ id: 'level', name: 'Side by side', note: 'Both come in level: watch the pass across' }, { id: 'trail', name: 'One trails', note: 'One goes first, the other follows behind', trail: 2.4 }],
 };
 const USUAL = [{ id: 'usual', name: 'Usual', note: 'The set-up this drill comes with' }];
-for (const cast of ['stand', 'odd', 'screen', 'tips']) FORMS[cast] = USUAL;
+for (const cast of ['stand', 'angle', 'point', 'one', 'odd', 'cross', 'five', 'screen', 'tips']) FORMS[cast] = USUAL; FORMS.over = FORMS.three;
 
 /* ---------- your own formations ---------- */
 // { cast: [{ id, name, from, men: { index: [x, z] } }] }: a ready-made formation (from) with some players moved.
@@ -51,9 +63,9 @@ const gapTo = (p, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, k = Math.min(
 export function roomFor(drill, i) {
   const C = CASTS[drill.cast], m = C?.men[i]; if (!m || m.front || m.behind) return null; const s = Math.sign(m.home.x), side = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
   if (C.feed) return s ? [...side(1.6, 5.5), -8, -3.2] : [-1.2, 1.2, -9.5, -6];
-  if (C.zone) return m.defend ? [-6.5, 6.5, -13.5, -3.6] : [-7, 7, -16, -3.4];
-  if (C.middle !== undefined) return m.defend ? [...side(1.2, 3), -11.5, -8.5] : s ? [...side(3.4, 7), -16, -13] : [0, 0, -17.5, -15.6];
-  return m.defend ? [...side(3.2, 6), -11.5, -10] : i < 2 ? [...side(1.5, 3.2), -17, -14.5] : [...side(5.4, 7.2), -18, -16.6]; // the pair that waits stays out of the way of the other
+  if (C.zone) return m.defend ? [-6.5, 6.5, -13.5, -3.6] : [-7, 7, -16, C.low ?? -3.4];
+  if (C.middle !== undefined) return m.defend ? C.men.length < 5 ? [-1.5, 1.5, -11.5, -8.5] : [...side(1.2, 3), -11.5, -8.5] : s ? [...side(3.4, 7), -16, -13] : [0, 0, -17.5, -15.6];
+  return m.defend ? C.own ? [...side(C.own[0], C.own[1]), C.own[2], C.own[3]] : [...side(3.2, 6), -11.5, -10] : i < 2 ? [...side(1.5, 3.2), -17, -14.5] : [...side(5.4, 7.2), -18, -16.6]; // the pair that waits stays out of the way of the other
 }
 // The nearest spot to p that he may take, not too close to anybody else; null if there is none.
 export function placeFor(drill, form, i, p) {
@@ -145,10 +157,10 @@ export function makeScene({ drill, group, level, kmh, pass = LEVELS[level].pass,
   }
   const way = rnd() < 0.5 ? -1 : 1; // behind the net: the side he comes out on. From there he sees the man on that side and the one in the middle.
   if (C.feed && rnd() < C.feed[tier]) { order.push(rnd() < 0.6 ? (way < 0 ? 1 : 2) : 3); if (tier && rnd() < 0.35) order.push(order[1] === 3 ? pick([1, 2]) : 3 - order[1]); }
-  const last = order.length - 1, shooter = order[last], lv = styled(base, styleOf(shooter)), once = last > 0 && rnd() < lv.once, good = finer(pickTarget(pick(drill.zones), gloveLeft, rnd), styleOf(shooter), rnd), target = iron && !C.tip && rnd() < iron ? atPost(good, rnd) : good, zone = zoneOf(target, gloveLeft);
-  const kinds = once ? ['slap', 'snap', 'snap'] : C.feed && !last ? ['snap', 'snap', 'wrist', 'backhand'] : C.zone ? ['wrist', 'wrist', 'snap', 'snap', 'slap'] : MIX.break, type = pick(kinds), q = soft(rate), w = easy(rate), load = SHOTS_BY[type].load * lv.load * rate, tell = lv.tell * rate;
+  const last = order.length - 1, shooter = order[last], lv = sooner(styled(base, styleOf(shooter)), drill.late), once = last > 0 && rnd() < (C.once ?? lv.once), good = finer(pickTarget(pick(drill.zones), gloveLeft, rnd), styleOf(shooter), rnd), target = iron && !C.tip && rnd() < iron ? atPost(good, rnd) : good, zone = zoneOf(target, gloveLeft);
+  const kinds = C.kinds ?? (once ? ['slap', 'snap', 'snap'] : C.feed && !last ? ['snap', 'snap', 'wrist', 'backhand'] : C.zone ? ['wrist', 'wrist', 'snap', 'snap', 'slap'] : MIX.break), type = pick(kinds), q = soft(rate), w = easy(rate), load = SHOTS_BY[type].load * lv.load * rate, tell = lv.tell * rate;
   const speed = pass / 3.6 / rate * between(0.9, 1.1), hold = order.map(i => (styled(base, styleOf(i)).hold + rnd() * 0.45) * q), ready = once ? 0 : load + between(0.32, 0.65) * q;
-  const fast = Math.max(25, kmh * (C.feed && !last ? 0.7 : 1) * hardness(type, kinds, lv.spread, rnd)), late1 = fast / 3.6 / rate; // round the net he has no room to shoot hard. late1: m/s in the plan's time
+  const fast = Math.max(25, kmh * (C.hard ?? 1) * (C.feed && !last ? 0.7 : 1) * hardness(type, kinds, lv.spread, rnd)), late1 = fast / 3.6 / rate; // round the net he has no room to shoot hard. late1: m/s in the plan's time
 
   // where they are when the shot leaves
   const behind = C.trail ? pick(attack) : -1, spot = {}; for (const i of attack) {
@@ -160,7 +172,7 @@ export function makeScene({ drill, group, level, kmh, pass = LEVELS[level].pass,
   for (const i of attack) if (C.zone && i !== shooter && !C.men[i].behind) spot[i] = clearOf(spot[i], spot[shooter], target, 1.1); // out of the shooting lane
   if (M !== undefined && shooter !== M) spot[M] = clearOf(spot[M], spot[shooter], target, 0.8);
   const flight = Math.hypot(spot[shooter].x - target.x, spot[shooter].z - GOAL_Z) / late1;
-  const first = between(0.9, 1.7) + (C.lead ?? 0) + (last > 2 ? 0.4 : 0) + 0.3 * Math.max(0, rate - 1); // time for the first of many passes
+  const first = drill.rapid ? between(0.35, 0.6) : between(0.9, 1.7) + (C.lead ?? 0) + (last > 2 ? 0.4 : 0) + 0.3 * Math.max(0, rate - 1); // time for the first of many passes
   const wide = C.zone ? 1 : 1 + clamp(1 - speed / 9, 0, 1); // in a rush they come from further apart: a slow pass across takes longer than between the last two spots
   let tR = first + (last ? 0.3 : load) + ready; for (let n = 1; n <= last; n++) { const a = spot[order[n - 1]], b = spot[order[n]]; tR += wide * Math.hypot(a.x - b.x, a.z - b.z) / speed + (n < last ? hold[n] : 0); }
   if (!C.zone) tR = Math.max(tR, between(3.2, 4)); const end = tR + (C.zone ? round ? 3.6 : Math.max(2.4 * Math.max(1, q), flight + 1.2 * q) + (C.tip ? 0.5 * q : 0) : (C.back ?? 8.1) * w), still = tR + Math.max(0.7 * q, flight * (C.tip ? 1.4 : 1));
@@ -231,8 +243,8 @@ export function makeScene({ drill, group, level, kmh, pass = LEVELS[level].pass,
       for (const t of times.filter(t => t > 0.4)) { const w = where(t), p = free({ x: H.x + 0.17 * w.x, z: H.z + 0.12 * (w.z + 10) }, t, 1); knots.push([t, p.x, p.z]); }
       const [, x, z] = knots[knots.length - 1]; knots.push([still, x, z]);
     } else { // backwards in front of the two, in the middle; two defenders back up side by side, level with the wings, whoever has the puck
-      const side = Math.sign(H.x), go = (t, gap = 0.85) => { if (M !== undefined) { const w = where(t), wings = attack.filter(j => j !== M).map(j => readPath(men[j], t).z); return free({ x: side * 1.2 + 0.22 * w.x, z: clamp(Math.max(...wings) + 2.4, H.z, -3) }, t, gap); } const a = readPath(men[attack[0]], t), b = readPath(men[attack[1]], t), w = where(t); return free({ x: 0.7 * (a.x + b.x) / 2 + 0.2 * w.x, z: Math.min(-2.4, Math.max(a.z, b.z) + 2.5) }, t, 0.85); };
-      const first = Math.min(tR * 0.42, times[0] - 0.45); let list = [first, ...times.filter(t => t > first + 0.05), tR + 0.6]; if (M !== undefined) list = list.filter((t, n) => !n || n === list.length - 1 || t - list[n - 1] > 0.5);
+      const side = Math.sign(H.x), go = (t, gap = 0.85) => { if (M !== undefined) { const w = where(t), wings = attack.filter(j => j !== M).map(j => readPath(men[j], t).z); return free({ x: C.men.length < 5 ? 0.45 * w.x : side * 1.2 + 0.22 * w.x, z: clamp(Math.max(...wings) + 2.4, H.z, -3) }, t, gap); } const a = readPath(men[attack[0]], t), b = readPath(men[attack[1] ?? attack[0]], t), w = where(t); return free({ x: 0.7 * (a.x + b.x) / 2 + 0.2 * w.x, z: Math.min(-2.4, Math.max(a.z, b.z) + 2.5) }, t, 0.85); };
+      const first = Math.min(tR * 0.42, times[0] - 0.45); let list = C.own ? [0.2, 0.36, 0.52, 0.68, 0.84, 1].map(k => k * tR).concat(tR + 0.6) : [first, ...times.filter(t => t > first + 0.05), tR + 0.6]; if (M !== undefined) list = list.filter((t, n) => !n || n === list.length - 1 || t - list[n - 1] > 0.5);
       const clear = () => { const path = { jinks: [], path: through([...knots, [still + 1, ...knots[knots.length - 1].slice(1)]]) }; return lanes.every(l => [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].every(k => { const p = mix(l.from, l.to, k), q = readPath(path, l.t0 + (l.t1 - l.t0) * k); return Math.hypot(p.x - q.x, p.z - q.z) > 0.45 || p.z > -1; })); };
       for (const gap of [0.85, 1.15, 0.6, 1.5]) { knots.length = 1; for (const t of list) { const p = go(t, gap), [t0, x0, z0] = knots[knots.length - 1], k = Math.min(1, 7.5 / rate * (t - t0) / (Math.hypot(p.x - x0, p.z - z0) || 1)); knots.push([t, x0 + (p.x - x0) * k, z0 + (p.z - z0) * k]); } if (M === undefined || clear()) break; } // each spot: only as far as he can get by then
       const [, x, z] = knots[knots.length - 1]; knots.push([Math.max(tR + 0.9, still), x, z]); if (C.back) knots.push([tR + 2.2 * w, x, z]); else knots.push([tR + 3.2 * w, side * 4.5, -4.5], [tR + 5.4 * w, side * 6.2, -8.5]);

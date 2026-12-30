@@ -2,6 +2,20 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.17.0 (preview), 2026-12-30
+
+- **The drills are in five folders:** Basics, One shooter, Rushes, In your zone and Sharpen up. Press a folder to see its drills. Stats has
+  the same folders, each with the numbers of all its drills together.
+- **Ten new drills, two in each folder:**
+  - Basics: **Top shelf** (everything goes high) and **Up and down** (low, then high, then low again, without a rest).
+  - One shooter: **Sharp angles** (from the side, near the goal line) and **Slap shots** (from the blue line, a fifth harder than you set).
+  - Rushes: **1 on 1** (he has one of your defenders to get past) and **3 on 1**.
+  - In your zone: **One-timers** (a pass across, shot at once) and **5 on 3**.
+  - Sharpen up: **Quick release** (the blade shows the corner later) and **Rapid fire** (the next shot comes at once).
+- **A new arena,** made after photos of real Finnish ones: full stands, glass and round boards with ads, two ribbons of light, lamps under
+  the roof, a hanging scoreboard, and ice that shines. The rink has its full 60 metres and a net at the other end. All names on the boards
+  are made up.
+
 ## 0.16.0 (preview), 2026-12-30
 
 - **Save percentage for each place in the net:** ten shots high glove and one goal is 90% there. After a round, and in Stats for every drill

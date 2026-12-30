@@ -58,7 +58,7 @@ test('hands stay on the stick in team plays, without jitter', () => {
 });
 test('each drill is what it says', () => {
   const of = id => all.filter(p => p.drill.id === id); for (const p of of('stand')) assert.ok(!p.S.passes.length && Object.keys(p.S.men).length === 1); assert.ok(of('two').every(p => p.S.passes.length)); assert.ok(of('kill').every(p => p.S.passes.length && Object.keys(p.S.men).length === 9));
-  assert.ok(!all.some(p => p.level === 0 && p.S.once) && all.some(p => p.level === 5 && p.S.once)); assert.equal(CASTS.kill.men.filter(m => m.defend).length, 4);
+  assert.ok(!all.some(p => p.level === 0 && p.S.once && p.drill.id !== 'cross') && all.some(p => p.level === 5 && p.S.once)); assert.equal(CASTS.kill.men.filter(m => m.defend).length, 4);
 });
 test('3 on 2: the middle man drives to the net or comes late, and all three get to shoot', () => {
   const a = all.filter(p => p.drill.id === 'three'), late = a.filter(p => p.S.late), depth = p => samplePlay(p.S.men[1], p.S.tR).z; assert.ok(a.every(p => Object.keys(p.S.men).length === 5 && (p.S.end - p.S.tR) / p.rate < 9));

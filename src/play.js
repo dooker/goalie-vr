@@ -38,6 +38,7 @@ export function styled(lv, style) {
   if (style === 'wait') return { ...lv, moves: lv.moves.map(n => Math.min(3, n + 1)), fake: Math.min(0.8, lv.fake + 0.15), hold: lv.hold * 1.35 + 0.1, once: lv.once * 0.6 };
   return lv;
 }
+export const sooner = (lv, k) => (k ? { ...lv, load: Math.max(Math.min(lv.load, 0.9), lv.load * (1 + k) / 2), tell: lv.tell * k } : lv); // a drill where they get it away faster; the best cannot wind up any faster
 export function finer(p, style, rnd) { // mixed keeps the target
   const s = Math.sign(p.x); if (Math.abs(p.x) < 0.3) return p; // through the middle, low or high
   if (style === 'shoot') return { ...p, x: p.x * 0.78, y: p.y > 0.4 ? p.y - 0.12 * rnd() : p.y }; if (style === 'wait') return { ...p, x: s * (0.7 + rnd() * 0.12), y: p.y > 0.4 ? 0.95 + rnd() * 0.17 : p.y };
@@ -209,7 +210,7 @@ export function rushPath(H, R, vR, tR, rnd, sway = 2.6, w = 1) { // w: how much 
 /* ---------- the plan ---------- */
 // kmh: the average of all shots. rate: how much faster than planned it is played (rateOf). tell and tR are in the plan's seconds.
 export function makePlay({ player, drill, level, kmh, gloveLeft, style = 'mixed', iron = 0, rate = 1, rnd = Math.random }) {
-  const pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))], P = PLAYERS[player], lv = styled(LEVELS[level], style);
+  const pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))], P = PLAYERS[player], lv = sooner(styled(LEVELS[level], style), drill.late);
   const kind = drill.kind || 'rush', zone = pick(drill.zones), good = finer(pickTarget(zone, gloveLeft, rnd), style, rnd), target = iron && rnd() < iron ? atPost(good, rnd) : good; // iron: how often it hits the post
   const type = pick(MIX[kind]), q = soft(rate), load = SHOTS_BY[type].load * lv.load * rate, tell = lv.tell * rate;
   const wrong = { x: target.x > 0.1 ? -0.6 : target.x < -0.1 ? 0.6 : pick([-0.6, 0.6]), y: rnd() < 0.5 ? 0.9 : 0.1 };

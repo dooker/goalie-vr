@@ -7,7 +7,7 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Sixteen drills, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
+Twenty-six drills in five folders, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
 round, goals again in slow motion, save percentages for each place in the net, and gear in your own colours.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
@@ -151,7 +151,7 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
 - A or X: leave the round
-- In Tips and rebounds, Behind the net and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
+- In Tips and rebounds, Behind the net, 3 on 1 and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.
   Lean down or drop to your knees and the pads tilt with the skates sliding out: the gap between the knees stays, and
   there is room under the pads. The go-down button lays them flat and closes the gap.
@@ -160,20 +160,35 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 
 | Drill | What comes at you |
 |---|---|
-| Warm-up, Glove side, Blocker side, Butterfly, Mixed | One shooter at a time, to the corners in the name |
+| **Basics** | |
+| Warm-up, Glove side, Blocker side, Butterfly, Top shelf | One shooter at a time, to the corners in the name |
+| Up and down | Low, then high, then low again, without a rest |
+| **One shooter** | |
+| Mixed | One shooter at a time, to anywhere |
 | Breakaway | One on one with dekes in close |
 | Standing shot | Five shooters who shoot from where they stand |
+| Sharp angles | From the side, near the goal line: close the near post |
+| Slap shots | From the blue line, a fifth harder than you set |
+| **Rushes** | |
+| 1 on 1 | He has one of your defenders to get past |
 | 2 on 0 | Two players alone, passes across |
-| Screen | Long shots with a player in front blocking your view |
 | Power play | Your team lost the puck: 2 on 1 the other way |
-| Penalty kill | 5 on 4 against you: passes, one-timers and a screen |
-| Tips and rebounds | The player in front redirects shots, and shoots pucks you leave lying |
+| 3 on 1 | Three of them and one defender. They shoot pucks you leave lying |
 | 3 on 2 | Two wings and a middle man against two of your defenders. He drives to the net or comes late. They shoot pucks you leave lying |
+| **In your zone** | |
+| Screen | Long shots with a player in front blocking your view |
+| Tips and rebounds | The player in front redirects shots, and shoots pucks you leave lying |
+| One-timers | A pass across and a shot at once |
 | Behind the net | Look over your shoulder: a player comes round the net, or passes out front |
+| Penalty kill | 5 on 4 against you: passes, one-timers and a screen |
+| 5 on 3 | Two of yours in the box: more passes and more room |
+| **Sharpen up** | |
 | Weak spots | One shooter at a time. Most shots go where you let in goals in the other drills; the menu says where |
 | Hidden puck | One shooter at a time. The puck vanishes on its way: read the blade. Each save hides it sooner, each goal later |
+| Quick release | The blade shows the corner later than usual |
+| Rapid fire | Five shooters without a rest. Goals are not replayed by themselves; B or Y still shows them |
 
-About one shot in ten goes to top center, just under the bar, except in Warm-up, Glove side, Blocker side and Butterfly.
+About one shot in ten goes to top center, just under the bar, except in Warm-up, Glove side, Blocker side and Butterfly. In Top shelf it is one in five.
 
 ## Players
 
@@ -188,7 +203,7 @@ About one shot in ten goes to top center, just under the bar, except in Warm-up,
 ## Stats
 
 The menu shows the save percentage of each drill at the level you have chosen. **Stats** lists rounds, shots, save percentage and
-best round for every drill; press one for its progress, its save percentages, its goals and your position. A shot off the post is not a shot on
+best round for every folder; press one for its drills, and a drill for its progress, its save percentages, its goals and your position. A shot off the post is not a shot on
 goal. A round you leave early counts for the percentage, not as a best round. The results stay in the browser of the headset:
 clearing its data deletes them.
 
@@ -237,7 +252,7 @@ No real brands are included. What you type stays in the headset.
 - `src/tape.js`: records the last seconds and sets the pace of the replay; `src/replay.js`: its screen and cameras (`VIEWS`); `src/head.js`: the goalie's head in it
 - `src/gear.js`: catcher, blocker and stick, and where they stop the puck
 - `src/player.js`, `tools/bake-player.mjs`: the shooters' looks
-- `src/world.js`: the rink
+- `src/world.js`: the ice and the nets; `src/arena.js`: boards, glass, stands, lights and roof
 - `src/board.js`: menu, results, scoreboard; `src/pages.js`: stats, formations, gear and keyboard; `src/preview.js`: the picture of the gear
 - `src/area.js`: size and edge of the play area
 - `src/version.js`: which version is running, and getting a newer one

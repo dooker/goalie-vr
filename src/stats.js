@@ -29,9 +29,9 @@ export function roundOf({ drill, level, kmh, log, left = false, now = Date.now()
 // Rounds read back from the browser: whatever is not a round is left out.
 export const clean = list => (Array.isArray(list) ? list.filter(r => Array.isArray(r) && typeof r[1] === 'string' && [r[0], r[2], r[4], r[5]].every(Number.isFinite) && r[5] <= r[4]).slice(-KEEP) : []);
 export const percent = (saves, shots) => (shots ? Math.round(100 * saves / shots) : null);
-const mine = (drill, level) => r => (drill == null || r[1] === drill) && (level == null || r[2] === level);
+const mine = (drill, level) => r => (drill == null || (Array.isArray(drill) ? drill.includes(r[1]) : r[1] === drill)) && (level == null || r[2] === level);
 
-// drill, level: null for all. best: results of versions before 0.11, which kept only the best round.
+// drill: one, or a list of them (a folder); drill, level: null for all. best: results of versions before 0.11, which kept only the best round.
 export function sum(list, drill = null, level = null, best = {}) {
   const o = { rounds: 0, shots: 0, saves: 0, posts: 0, best: null, places: {}, aims: {}, stood: {}, seen: [], last: [], since: null };
   for (const r of list.filter(mine(drill, level))) {
@@ -39,7 +39,7 @@ export function sum(list, drill = null, level = null, best = {}) {
     merge(o.aims, r[10], 2); merge(o.stood, r[11], 5); if (Number.isFinite(r[12])) o.seen.push(r[12]);
     for (const k in r[7]) o.places[k] = (o.places[k] ?? 0) + r[7][k];
   }
-  for (const k in best) { const m = /^([a-z]+)(\d)(x\d+)?$/.exec(k); if (m && (drill == null || m[1] === drill) && (level == null || +m[2] === level) && Number.isFinite(best[k])) o.best = Math.max(o.best ?? 0, best[k]); }
+  for (const k in best) { const m = /^([a-z]+)(\d)(x\d+)?$/.exec(k); if (m && (drill == null || (Array.isArray(drill) ? drill.includes(m[1]) : m[1] === drill)) && (level == null || +m[2] === level) && Number.isFinite(best[k])) o.best = Math.max(o.best ?? 0, best[k]); }
   o.percent = percent(o.saves, o.shots); return o;
 }
 // Is it getting better? The last ten rounds against the ones before them, by shots. null: too few rounds to say.
@@ -50,7 +50,7 @@ export function trend(list, drill = null, level = null) {
 
 // The drill that shoots where goals go in. Its corners come from the last goals of the other drills: a drill that only shoots at one side says
 // nothing about the other, and this one would only prove itself right. Goals off the goalie or past one out of position have no corner.
-const ONE_SIDED = ['glove', 'blocker', 'low', 'weak'], CORNER = { HG: ['GH'], HB: ['BH'], TC: ['TC'], LG: ['GL'], FG: ['GL'], LB: ['BL'], FB: ['BL'], '5H': ['5H'] };
+const ONE_SIDED = ['glove', 'blocker', 'low', 'top', 'weak'], CORNER = { HG: ['GH'], HB: ['BH'], TC: ['TC'], LG: ['GL'], FG: ['GL'], LB: ['BL'], FB: ['BL'], '5H': ['5H'] };
 export const FEW = 8, LATELY = 60, CORNERS = ['GH', 'BH', 'GL', 'BL', '5H', 'TC']; // goals: too few to say anything, and how many count
 const least = c => (c === 'TC' ? 1 : 2), REST = 20 - CORNERS.reduce((s, c) => s + least(c), 0);
 // zones: a list to pick from, twenty places: two for each corner and one for top center, the rest shared out by the goals. top: the corners with the most, weakest first; none when there are too few goals.

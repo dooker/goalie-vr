@@ -1,29 +1,52 @@
 // Pure game rules: no 3D library here, so it can be tested with `npm test`.
 // Metres. The goalie stands at x=0, z=0 looking towards -z. Left is -x.
 export const GOAL_Z = 0.9, NET_W = 1.83, NET_H = 1.22, PUCK_R = 0.045, G = 9.81;
+// The rink from above: 30 by 60 metres with round corners (r). The goalie guards the near end.
+export const RINK = { x: 15, near: GOAL_Z + 4, far: GOAL_Z - 56, r: 8.5 };
 
 // zones: which corners the drill shoots at. kind 'break': dekes in close. calm: no dekes. cast: who is on the ice (team.js).
 // rebound: attackers shoot pucks the goalie leaves lying in front.
 // Top center comes half as often as each corner: about one shot in ten.
 const twice = list => [...list, ...list, 'TC'], WIDE = twice(['GH', 'BH', 'GL', 'BL']), ANY = twice(['GH', 'BH', 'GL', 'BL', '5H']);
-export const DRILLS = [
-  { id: 'warmup', name: 'Warm-up', note: 'Skate in and shoot, no dekes', zones: ['GH', 'BH', 'GL', 'BL'], calm: true },
-  { id: 'glove', name: 'Glove side', note: 'High and low to the glove', zones: ['GH', 'GH', 'GL'] },
-  { id: 'blocker', name: 'Blocker side', note: 'High and low to the blocker', zones: ['BH', 'BH', 'BL'] },
-  { id: 'low', name: 'Butterfly', note: 'Low shots and five-hole', zones: ['GL', 'BL', '5H'] },
-  { id: 'break', name: 'Breakaway', note: 'One on one, dekes in close', zones: ANY, kind: 'break' },
-  { id: 'mixed', name: 'Mixed', note: 'Anything goes', zones: ANY },
-  { id: 'stand', name: 'Standing shot', note: 'No skating: five shooters, each from their own spot', zones: WIDE, cast: 'stand' },
-  { id: 'two', name: '2 on 0', note: 'Two alone against you: passes across, then the shot', zones: ANY, cast: 'pair' },
-  { id: 'screen', name: 'Screen', note: 'Long shots with a player in front blocking your view', zones: WIDE, cast: 'screen' },
-  { id: 'power', name: 'Power play', note: 'Your team lost the puck: 2 on 1 the other way', zones: ANY, cast: 'odd' },
-  { id: 'kill', name: 'Penalty kill', note: '5 on 4 against you: passes, one-timers and a screen', zones: WIDE, cast: 'kill' },
-  { id: 'tips', name: 'Tips and rebounds', note: 'The player in front redirects shots and shoots loose pucks', zones: WIDE, cast: 'tips', rebound: true },
-  { id: 'behind', name: 'Behind the net', note: 'Look over your shoulder: round the net, or a pass out front', zones: ANY, cast: 'behind', rebound: true },
-  { id: 'three', name: '3 on 2', note: 'Three against two of your defenders: find the late man', zones: ANY, cast: 'three', rebound: true },
-  { id: 'weak', name: 'Weak spots', note: 'Most shots go where you let in goals', zones: ['GH', 'BH', 'GL', 'BL', '5H', 'TC'] }, // stats.js chooses the corners
-  { id: 'hidden', name: 'Hidden puck', note: 'The puck vanishes on its way: read the blade', zones: ANY, calm: true }, // SEEN: for how much of its way it is seen
+// The folders of the menu, and the drills in them in this order.
+export const FOLDERS = [
+  { id: 'basics', name: 'Basics', note: 'One shooter and one skill at a time' },
+  { id: 'alone', name: 'One shooter', note: 'He is alone: rushes, breakaways, and shots from everywhere' },
+  { id: 'rush', name: 'Rushes', note: 'They skate in with two or three, and your defenders are not enough' },
+  { id: 'zone', name: 'In your zone', note: 'They are set up in front of you: passes, screens and tips' },
+  { id: 'sharp', name: 'Sharpen up', note: 'Eyes, hands and legs: work on what is weakest' },
 ];
+// rapid: no rest between the shots, and goals are not shown again by themselves. turns: the corners change from shot to shot.
+// late: how much shorter the shooter loads and shows the direction.
+export const DRILLS = [
+  { id: 'warmup', in: 'basics', name: 'Warm-up', note: 'Skate in and shoot, no dekes', zones: ['GH', 'BH', 'GL', 'BL'], calm: true },
+  { id: 'glove', in: 'basics', name: 'Glove side', note: 'High and low to the glove', zones: ['GH', 'GH', 'GL'] },
+  { id: 'blocker', in: 'basics', name: 'Blocker side', note: 'High and low to the blocker', zones: ['BH', 'BH', 'BL'] },
+  { id: 'low', in: 'basics', name: 'Butterfly', note: 'Low shots and five-hole', zones: ['GL', 'BL', '5H'] },
+  { id: 'top', in: 'basics', name: 'Top shelf', note: 'Everything goes high: stay up and use your hands', zones: ['GH', 'BH', 'GH', 'BH', 'TC'] },
+  { id: 'updown', in: 'basics', name: 'Up and down', note: 'Low, then high, then low again: get back up at once', zones: ['GL', 'BL', '5H', 'GH', 'BH', 'TC'], turns: [['GL', 'BL', '5H'], ['GH', 'BH', 'GH', 'BH', 'TC']], cast: 'stand', rapid: true },
+  { id: 'mixed', in: 'alone', name: 'Mixed', note: 'Anything goes', zones: ANY },
+  { id: 'break', in: 'alone', name: 'Breakaway', note: 'One on one, dekes in close', zones: ANY, kind: 'break' },
+  { id: 'stand', in: 'alone', name: 'Standing shot', note: 'No skating: five shooters, each from their own spot', zones: WIDE, cast: 'stand' },
+  { id: 'angle', in: 'alone', name: 'Sharp angles', note: 'From the side, near the goal line: close the near post', zones: WIDE, cast: 'angle' },
+  { id: 'slap', in: 'alone', name: 'Slap shots', note: 'From the blue line, a fifth harder than you set', zones: WIDE, cast: 'point' },
+  { id: 'one', in: 'rush', name: '1 on 1', note: 'He has one of your defenders to get past', zones: ANY, cast: 'one' },
+  { id: 'two', in: 'rush', name: '2 on 0', note: 'Two alone against you: passes across, then the shot', zones: ANY, cast: 'pair' },
+  { id: 'power', in: 'rush', name: 'Power play', note: 'Your team lost the puck: 2 on 1 the other way', zones: ANY, cast: 'odd' },
+  { id: 'over', in: 'rush', name: '3 on 1', note: 'Three of them and one defender: be ready to push across', zones: ANY, cast: 'over', rebound: true },
+  { id: 'three', in: 'rush', name: '3 on 2', note: 'Three against two of your defenders: find the late man', zones: ANY, cast: 'three', rebound: true },
+  { id: 'screen', in: 'zone', name: 'Screen', note: 'Long shots with a player in front blocking your view', zones: WIDE, cast: 'screen' },
+  { id: 'tips', in: 'zone', name: 'Tips and rebounds', note: 'The player in front redirects shots and shoots loose pucks', zones: WIDE, cast: 'tips', rebound: true },
+  { id: 'cross', in: 'zone', name: 'One-timers', note: 'A pass across and a shot at once: get there first', zones: ANY, cast: 'cross' },
+  { id: 'behind', in: 'zone', name: 'Behind the net', note: 'Look over your shoulder: round the net, or a pass out front', zones: ANY, cast: 'behind', rebound: true },
+  { id: 'kill', in: 'zone', name: 'Penalty kill', note: '5 on 4 against you: passes, one-timers and a screen', zones: WIDE, cast: 'kill' },
+  { id: 'five', in: 'zone', name: '5 on 3', note: 'Two of yours in the box: more passes and more room', zones: WIDE, cast: 'five' },
+  { id: 'weak', in: 'sharp', name: 'Weak spots', note: 'Most shots go where you let in goals', zones: ['GH', 'BH', 'GL', 'BL', '5H', 'TC'] }, // stats.js chooses the corners
+  { id: 'hidden', in: 'sharp', name: 'Hidden puck', note: 'The puck vanishes on its way: read the blade', zones: ANY, calm: true }, // SEEN: for how much of its way it is seen
+  { id: 'late', in: 'sharp', name: 'Quick release', note: 'The blade shows the corner later than usual: react', zones: ANY, calm: true, late: 0.6 },
+  { id: 'rapid', in: 'sharp', name: 'Rapid fire', note: 'No rest: the next shot comes at once. Goals are not replayed', zones: ANY, cast: 'stand', rapid: true },
+];
+export const inFolder = id => DRILLS.filter(d => d.in === id);
 export const ZONE_NAMES = { GH: 'glove high', BH: 'blocker high', GL: 'glove low', BL: 'blocker low', '5H': 'five-hole', TC: 'top center' };
 export const SHOTS = { min: 5, max: 100, step: 5, usual: 10 }; // shots per round
 export const clampShots = n => Math.min(SHOTS.max, Math.max(SHOTS.min, Math.round((Number(n) || SHOTS.usual) / SHOTS.step) * SHOTS.step));

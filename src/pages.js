@@ -1,6 +1,6 @@
 // The menu pages behind the first one: stats, formations, your gear, and a keyboard for names. board.js hands in the brushes:
 // text, fit (as large as fits), button (draws one and makes it pressable), row (a title and a few choices) and back.
-import { DRILLS } from './logic.js';
+import { DRILLS, FOLDERS, inFolder } from './logic.js';
 import { LEVELS, STYLES } from './play.js';
 import { OWN_MAX, roomFor } from './team.js';
 import { wrap } from './notes.js';
@@ -24,11 +24,13 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
   function stats(g, s) {
     const every = s.tally(null, s.seen); text(g, 'Stats', 50, 56, 52); if (s.tally(null, null).since) text(g, `since ${day(s.tally(null, null).since)}`, 974, 58, 28, SOFT, 'right', 400);
     levels(g, s, 94); [['Rounds', 508], ['Shots', 624], ['Saved', 742], ['Best', 844]].forEach(([t, x]) => text(g, t, x, 174, 26, SOFT, 'right', 400)); text(g, 'Lately', 960, 174, 26, SOFT, 'right', 400);
-    [[null, 'All drills'], ...DRILLS.map(d => [d.id, d.name])].forEach(([id, name], i) => {
-      const o = id ? s.tally(id, s.seen) : every, y = 192 + i * 40; button('stat:' + (id ?? 'all'), 50, y, 924, 36.5, false, id ? undefined : '#24506e');
-      text(g, name, 66, y + 21, 27, '#fff', 'left', id ? 600 : 800); if (!o.rounds && o.best == null) return text(g, '–', 742, y + 21, 27, SOFT, 'right');
-      text(g, o.rounds, 508, y + 21, 27, '#fff', 'right', 400); text(g, o.shots, 624, y + 21, 27, '#fff', 'right', 400); text(g, show(o.percent), 742, y + 21, 29, YEL, 'right'); text(g, show(o.best), 844, y + 21, 27, '#fff', 'right', 400);
-      line(g, o.last.slice(-12), 868, y + 6, 92, 26);
+    // the folders, and under the open one its drills
+    const rows = [['stat:all', 'All drills', every, 0]]; for (const f of FOLDERS) { const list = inFolder(f.id), open = s.shown === f.id; rows.push(['shown:' + f.id, (open ? '▾  ' : '▸  ') + f.name, s.tally(list.map(d => d.id), s.seen), 1]); if (open) for (const d of list) rows.push(['stat:' + d.id, d.name, s.tally(d.id, s.seen), 2]); }
+    rows.forEach(([id, name, o, deep], i) => {
+      const y = 194 + i * 56, m = y + 27, x = 66 + (deep > 1 ? 44 : 0); button(id, deep > 1 ? 82 : 50, y, deep > 1 ? 892 : 924, 51, false, deep > 1 ? undefined : '#24506e');
+      text(g, name, x, m, 30, '#fff', 'left', deep ? 600 : 800); if (!o.rounds && o.best == null) return text(g, '–', 742, m, 30, SOFT, 'right');
+      text(g, o.rounds, 508, m, 29, '#fff', 'right', 400); text(g, o.shots, 624, m, 29, '#fff', 'right', 400); text(g, show(o.percent), 742, m, 32, YEL, 'right'); text(g, show(o.best), 844, m, 29, '#fff', 'right', 400);
+      line(g, o.last.slice(-12), 868, y + 11, 92, 30);
     });
     back(g);
   }

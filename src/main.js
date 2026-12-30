@@ -27,7 +27,7 @@ renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); re
 document.body.prepend(renderer.domElement);
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, 0.05, 90);
 camera.position.set(0, 1.6, 0);
-buildWorld(scene);
+buildWorld(scene, renderer);
 const bodies = await loadPlayers(scene); let team = [], cast = null;
 // Who is on the ice for this drill: shooters get the first bodies, the goalie's own defenders the blue ones.
 function setCast(drill) {
@@ -140,13 +140,13 @@ addEventListener('keyup', e => { if (e.code === 'Space') down.key = false; }); a
 
 /* ---------- game ---------- */
 const game = { mode: 'start', shots: 0, saves: 0, posts: 0, log: [], shot: null, t: 0, phase: '', result: null, standY: 1.6, yaw: 0, look: 0, lean: { x: 0, z: 0 }, before: null, fly: null, flown: 0, seen: 0, first: null, pos: new T.Vector3() };
-const drill = () => L.DRILLS.find(d => d.id === set.drill), aimed = () => (set.drill === 'weak' ? { ...drill(), zones: weak().zones } : drill()); // the corners this drill shoots at now
+const drill = () => L.DRILLS.find(d => d.id === set.drill), aimed = () => (set.drill === 'weak' ? { ...drill(), zones: weak().zones } : drill().turns ? { ...drill(), zones: drill().turns[game.shots % drill().turns.length] } : drill()); // the corners this drill shoots at now
 let spots = null; const weak = () => (spots?.of === rounds ? spots : (spots = { of: rounds, ...S.weakSpots(rounds) }));
 const weakNote = () => { const { top, goals } = weak(), names = top.map(z => L.ZONE_NAMES[z]); return names.length ? `Most shots ${names.join(' and ')}: where you let in goals` : goals < S.FEW ? `Shoots everywhere until you have let in ${S.FEW} goals in the other drills` : 'You let in goals everywhere alike: so are the shots'; };
 // The hidden puck: how much of its way it is seen at this level.
 const hides = () => set.drill === 'hidden', seenNow = () => L.cleanSeen(set.seen[LEVELS[set.level].key]), unseen = () => hides() && game.phase === 'fly' && !game.fly.path && game.flown > seenNow() * game.fly.time;
 const seenNote = () => { const k = Math.round(seenNow() * 100); return `${k ? `You see the puck for ${k}% of its way` : 'The puck vanishes as it leaves the blade'}: read the blade. Each save hides it sooner`; };
-const app = { span: 'round', seen: null, about: 'all', tab: 'progress', part: 'all', area: 0, say: '', held: null, sure: false, typing: null, dirty: true, page: 'main', version: '', update: '', info: null }; // update: the newer version's name, once there is one
+const app = { folder: null, shown: null, span: 'round', seen: null, about: 'all', tab: 'progress', part: 'all', area: 0, say: '', held: null, sure: false, typing: null, dirty: true, page: 'main', version: '', update: '', info: null }; // update: the newer version's name, once there is one
 // how each attacker of the chosen drill and formation plays: his own way, or like all the others
 const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id = formId()) => set.drill + ':' + (id ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
@@ -197,6 +197,8 @@ function press(id) {
   if (id === 'name:own') { const was = shared(set.gear, app.part, o => o.name) ?? ''; type('Name on your gear', MAKES.some(m => m.name === was) ? '' : was, NAME_MAX, t => { for (const o of worn) o.name = t; }); }
   if (id.startsWith('paint:')) { const c = id.slice(6); for (const o of worn) if (c !== 'auto') o.paint[app.area] = +c; else if (app.area >= FIXED) o.paint[app.area] = null; }
   if (/^(set|paint|make|name|key):/.test(id) && app.page === 'gear') { gear.wear(set.gear); replay.head.wear(set.gear); app.dirty = true; }
+  if (id.startsWith('folder:')) app.folder = id.slice(7) || null; // the open folder in the menu
+  if (id.startsWith('shown:')) app.shown = app.shown === id.slice(6) ? null : id.slice(6); // and in the stats
   if (id.startsWith('drill:')) { set.drill = id.slice(6); setCast(drill()); }
   if (/^(less|more):/.test(id)) { const k = id.slice(5); set[k] = clampSpeed(k, set[k] + (id[0] === 'l' ? -1 : 1) * SPEEDS[k].step); }
   if (id.startsWith('level:')) set.level = +id.slice(6); if (id.startsWith('level:') || id === 'league') for (const k in SPEEDS) set[k] = LEVELS[set.level][SPEEDS[k].of]; // each league shoots, skates and passes as fast as it does; + and - change that
@@ -220,7 +222,7 @@ function startRound() {
 function nextShot() {
   const free = cast.groups.map((g, i) => i).filter(i => cast.groups[i].every(j => !team[j].play)), other = free.filter(i => i !== game.last), from = other.length ? other : free;
   if (!from.length) return;
-  const i = game.last = from[Math.floor(Math.random() * from.length)], rate = rateOf(set.skate), t = (-0.2 - Math.random() * (cast.zone ? 0.7 : 1.6)) * rate;
+  const i = game.last = from[Math.floor(Math.random() * from.length)], rate = rateOf(set.skate), t = (drill().rapid ? -0.05 : -0.2 - Math.random() * (cast.zone ? 0.7 : 1.6)) * rate;
   const P = game.plan = planScene({ drill: aimed(), group: cast.groups[i], level: set.level, kmh: set.speed, pass: set.pass, rate, gloveLeft: set.gloveLeft, form: formId(), iron: 0.07, styles: Object.fromEntries(cast.men.map((_, j) => [j, styleOf(j)])) });
   for (const j in P.men) Object.assign(team[j], { play: P.men[j], t });
   game.active = team[P.shooter]; game.shot = P.shot; game.miss = null; game.phase = 'rush'; puck.show(true); puck.puck.rotation.set(0, 0, 0);
@@ -359,7 +361,7 @@ function record() {
   const { glove: a, blocker: b } = gear, h = headPos(), p = puck.puck.position; camera.getWorldQuaternion(HQ);
   tape.add(clock, { n: [...a.position, ...a.quaternion, ...b.position, ...b.quaternion, h.x, h.y, h.z, ...HQ, p.x, p.y, p.z, grab.k, game.yaw, game.lean.x, game.lean.z, down.k], men: team.map(m => ({ play: m.play, t: m.t })) });
 }
-let noReplay = false; const replays = () => set.replay !== 'off' && !noReplay, canRecord = () => replays() || set.review === 'on' && !noReplay; // noReplay: it went wrong once, so not again until the page is opened anew
+let noReplay = false; const replays = () => set.replay !== 'off' && !noReplay && !drill().rapid, canRecord = () => replays() || set.review === 'on' && !noReplay; // noReplay: it went wrong once, so not again until the page is opened anew
 const point = (n, i) => ({ x: n[i], y: n[i + 1], z: n[i + 2] });
 // film: { saved, released, end, from, tape }: one shot, on the game's clock. Its part of the tape is cut out as soon as something new is recorded.
 const cutFilm = () => { if (game.film && !game.film.tape) game.film.tape = tape.cut(); };
@@ -393,7 +395,7 @@ function drawReplay() {
   } finally { gear.bodied = inVR; gear.show(inVR); [a.position, a.quaternion, b.position, b.quaternion].forEach((v, i) => v.copy(wasAt[i])); gear.squeeze(grab.k); follow(headPos(), down.k, game.yaw, game.lean); }
 }
 // The shot is over, and so is its replay: the next one, or the results.
-function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = -0.3 - Math.random() * 0.7; } }
+function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); puck.show(false); if (game.shots >= game.total) endRound(); else { game.phase = 'wait'; game.t = drill().rapid ? -0.05 : -0.3 - Math.random() * 0.7; } }
 
 function step(dt) {
   moveGear(dt); const now = shapes(dt); game.t += dt; const s = game.shot;
@@ -423,7 +425,7 @@ function step(dt) {
     if (game.part === 'glove') game.pos.copy(inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }));
     else if (!game.done) { game.flown += dt; const caught = flyOn(dt, now, game.part !== 'dropped'); if (caught) hold(caught.point); const g = game.fly.goal; if (g && game.flown >= g.t) game.done = true; game.pos.copy(L.puckAt(game.fly, g ? Math.min(g.t - 0.01, game.flown) : game.flown)); }
     puck.set(game.pos);
-    if (game.scored != null && replays()) { if (game.t0 > 0.8) startReplay(); } else if (game.t0 > (game.shots >= game.total && canWatch() ? 3 : 1.2)) nextUp(); // after the last shot there is time to press the button
+    if (game.scored != null && replays()) { if (game.t0 > 0.8) startReplay(); } else if (game.t0 > (game.shots >= game.total && canWatch() ? 3 : drill().rapid ? 0.55 : 1.2)) nextUp(); // after the last shot there is time to press the button
   } else if (game.phase === 'replay') runReplay(dt);
   catchTiming(); offerFilm(); if (canRecord() && /^(rush|fly|loose|after)$/.test(game.phase)) record();
   game.before = now;
