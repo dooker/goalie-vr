@@ -2,6 +2,7 @@
 // game itself you would look into it. The origin is between the eyes, -z is ahead, metres.
 import * as T from 'three';
 import { tints } from './paint.js';
+import { paintMask } from './masks.js';
 const SKIN = 0xe3b08c, STEEL = 0xb9c4cb, DARK = 0x20262c;
 const HEAD = { c: [0, -0.03, 0.082], r: [0.122, 0.158, 0.15] }; // the helmet is an egg: its middle and how far it reaches each way
 const egg = (d, k = 1) => new T.Vector3(...HEAD.c.map((c, i) => c + d.getComponent(i) * HEAD.r[i] * k));
@@ -16,12 +17,6 @@ function shell() { // from the edge of the opening back round the head
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-// The helmet's colours: white, with a stripe over the crown in the jersey's colour and its second one at the edges, and the chin in the same.
-function paint(c, main, second) {
-  const g = c.getContext('2d'), W = c.width, H = c.height, css = v => '#' + v.toString(16).padStart(6, '0'); g.fillStyle = '#f1f4f7'; g.fillRect(0, 0, W, H);
-  for (const [half, color] of [[0.05, second], [0.03, main]]) { g.fillStyle = css(color); g.fillRect((0.25 - half) * W, 0, 2 * half * W, H); } // 0.25: over the top
-  g.fillStyle = css(main); g.fillRect(0.62 * W, 0, 0.26 * W, H * 0.4); g.fillStyle = css(second); g.fillRect(0.62 * W, H * 0.4, 0.26 * W, H * 0.06); // the chin
-}
 // Many small shapes made one, with their colours in it: one thing to draw instead of thirty.
 function melt(group) {
   const pos = [], nor = [], col = [], v = new T.Vector3(), N = new T.Matrix3(); group.updateMatrixWorld(true);
@@ -29,7 +24,7 @@ function melt(group) {
   const g = new T.BufferGeometry(); for (const [k, a] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new T.Float32BufferAttribute(a, 3)); return g;
 }
 export function buildHead(scene) {
-  const head = new T.Group(), parts = new T.Group(), M = (color, o) => new T.MeshLambertMaterial({ color, ...o }), skin = M(SKIN), dark = M(DARK), steel = M(STEEL), white = M(0xffffff), c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const head = new T.Group(), parts = new T.Group(), M = (color, o) => new T.MeshLambertMaterial({ color, ...o }), skin = M(SKIN), dark = M(DARK), steel = M(STEEL), white = M(0xffffff), c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); parts.add(o); return o; };
   const ball = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = add(new T.SphereGeometry(r, 20, 14), m, x, y, z); o.scale.set(sx, sy, sz); return o; };
   head.add(new T.Mesh(shell(), new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide })));
@@ -48,7 +43,7 @@ export function buildHead(scene) {
   const show = v => { head.visible = neck.visible = collar.visible = v; }; show(false);
   return {
     head, show,
-    wear(gear) { const t = tints('jersey', gear.jersey); paint(c, t[0], t[1]); tex.needsUpdate = true; collar.material.color.set(t[4]); },
+    wear(gear, mask = 'usual') { const t = tints('jersey', gear.jersey), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); paintMask(g, c.width, c.height, mask, t[0], t[1]); tex.needsUpdate = true; collar.material.color.set(t[4]); },
     // p, q: where the eyes are and look; to: the top of the chest (goalieBody's neck), turn: how the chest is turned
     put(p, q, to, turn) {
       head.position.copy(p); head.quaternion.copy(q); top.set(0, -0.1, 0.095).applyQuaternion(head.quaternion).add(head.position); way.copy(top).sub(to); const l = way.length() + 0.05;

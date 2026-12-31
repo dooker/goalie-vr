@@ -1,6 +1,7 @@
 // Colours, brands and names of your own gear. Pure: makes.js has the shapes and pictures of each brand, gear.js puts them on, pages.js
 // lets you choose. The brands are made up; a real one may be typed in by whoever owns the headset, but none is shipped here: the repository is public.
-export const PAINTS = [['White', 0xf3f5f6], ['Cream', 0xe9e4d8], ['Black', 0x1b1f24], ['Navy', 0x16293a], ['Blue', 0x1d5fb8], ['Sky', 0x6fc3ea], ['Green', 0x1f7a4a], ['Red', 0xc4202c], ['Orange', 0xee7623], ['Yellow', 0xf2c230], ['Brown', 0x8a5a34], ['Pink', 0xe86aa6]];
+export const PAINTS = [['White', 0xf3f5f6], ['Cream', 0xe9e4d8], ['Black', 0x1b1f24], ['Navy', 0x16293a], ['Blue', 0x1d5fb8], ['Sky', 0x6fc3ea], ['Green', 0x1f7a4a], ['Red', 0xc4202c], ['Orange', 0xee7623], ['Yellow', 0xf2c230], ['Brown', 0x8a5a34], ['Pink', 0xe86aa6],
+  ['Gold', 0xd9a21b], ['Silver', 0xa9b6c0], ['Purple', 0x6a35a8], ['Mint', 0x35d0b0]]; // from the 13th on they are prizes (tasks.js). Saved by place: only ever add at the end
 const [W, C, K, N, B, Y, G, R, O, S, T] = PAINTS.map((p, i) => i);
 export const PARTS = [['pads', 'Pads'], ['glove', 'Catcher'], ['blocker', 'Blocker'], ['stick', 'Stick'], ['jersey', 'Jersey']];
 // What can be painted. The first four are the same for every piece, so they can be set for all at once. Saved by place in the list: only ever add at the end.
@@ -33,6 +34,10 @@ export const SETS = [
   { id: 'night', name: 'Night', pads: [K, B, Y], glove: [K, B, Y], blocker: [K, B, Y], stick: [K, B, K], jersey: [K, B, Y] },
   { id: 'old', name: 'Old school', pads: [T, C, K], glove: [T, C, K], blocker: [T, C, K], stick: [C, T, K], jersey: [G, C, S] },
   { id: 'blaze', name: 'Blaze', pads: [O, K, W], glove: [O, K, W], blocker: [O, K, W], stick: [W, O, K], jersey: [K, O, W] },
+  // prizes (tasks.js)
+  { id: 'gold', name: 'Golden', prize: true, pads: [12, K, W], glove: [12, K, W], blocker: [12, K, W], stick: [K, 12, 12], jersey: [K, 12, W] },
+  { id: 'aurora', name: 'Aurora', prize: true, pads: [N, 15, 14], glove: [N, 15, 14], blocker: [N, 15, 14], stick: [N, 15, 15], jersey: [N, 15, 14] },
+  { id: 'royal', name: 'Royal', prize: true, pads: [14, 12, W], glove: [14, 12, W], blocker: [14, 12, W], stick: [W, 14, 12], jersey: [14, 12, W] },
 ];
 const ids = PARTS.map(p => p[0]), blank = (part, three) => AREAS[part].map((a, i) => (i < FIXED ? three[i] : null));
 export const partsOf = part => (part === 'all' ? ids : [part]);

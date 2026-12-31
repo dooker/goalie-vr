@@ -18,7 +18,7 @@ export function fixtures(teams, games) {
   for (let r = 0; r < games; r++) { const lap = Math.floor(r / (teams - 1)), round = []; for (let i = 0; i < teams / 2; i++) { const a = ring[i], b = ring[teams - 1 - i], swap = (r + (i ? i : 0) + lap) % 2; round.push(swap ? [b, a] : [a, b]); } out.push(round); ring.splice(1, 0, ring.pop()); }
   return out;
 }
-export function newSeason(setup, clubs, seed = 1, now = Date.now()) { return { v: 1, at: now, seed: seed >>> 0, setup: { ...setup }, clubs: clubs.slice(0, setup.teams).map(c => ({ ...c, paint: [...c.paint] })), rounds: fixtures(setup.teams, setup.games).map(r => r.map(([a, b]) => ({ a, b }))), day: 0, playoff: null, champion: null, me: { shots: 0, saves: 0, games: 0, scorers: {} }, stats: newStats(setup.teams) }; }
+export function newSeason(setup, clubs, seed = 1, now = Date.now()) { return { v: 1, at: now, seed: seed >>> 0, setup: { ...setup }, clubs: clubs.slice(0, setup.teams).map(c => ({ ...c, paint: [...c.paint] })), rounds: fixtures(setup.teams, setup.games).map(r => r.map(([a, b]) => ({ a, b }))), day: 0, playoff: null, champion: null, me: { shots: 0, saves: 0, games: 0, scorers: {}, stars: 0, tasks: 0 }, stats: newStats(setup.teams) }; }
 /* ---------- games nobody plays ---------- */
 const RATE = 0.16; // goals a minute for each team, as in the games you do play
 export function guess(A, B, setup, rnd) {
@@ -53,13 +53,13 @@ export function next(S) {
   if (S.champion != null) return null; if (S.day < S.rounds.length) { const m = S.rounds[S.day].find(m => m.a === 0 || m.b === 0); return { them: m.a === 0 ? m.b : m.a, home: m.a === 0, what: `Game ${S.day + 1} of ${S.rounds.length}`, stage: 'season' }; }
   const s = live(S).find(mine); if (!s) return null; const k = s.a === 0 ? 0 : 1; return { them: k ? s.a : s.b, home: (s.games.length + k) % 2 === 0, what: `${S.playoff.final ? 'Final' : 'Semifinal'}, game ${s.games.length + 1}`, won: [s.won[k], s.won[1 - k]], need: need(S), stage: S.playoff.final ? 'final' : 'semi' };
 }
-// Your game is over: us, them: goals. more: shots on you, saves, and who scored for you. Without a result it is worked out like the others.
+// Your game is over: us, them: goals. more: shots on you, saves, who scored for you, whether you were one of the three stars, and whether you did what the coach asked. Without a result it is worked out like the others.
 export function report(was, result = null) {
   const S = structuredClone(was), N = next(S); if (!N) return S; const rnd = dice(S); if (!result) { const g = guess(S.clubs[0], S.clubs[N.them], S.setup, rnd); result = { us: g.score[0], them: g.score[1], how: g.how, skipped: true }; }
   const more = a => (result.skipped ? { skipped: true } : { played: sheet(result, a) }), put = (a) => (a === 0 ? [result.us, result.them] : [result.them, result.us]);
   if (S.day < S.rounds.length) { for (const [k, m] of S.rounds[S.day].entries()) { if (m.a === 0 || m.b === 0) { m.score = put(m.a); m.how = result.how || ''; if (result.skipped) m.skipped = true; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k), ...more(m.a) }); } else { const g = guess(S.clubs[m.a], S.clubs[m.b], S.setup, rnd); m.score = g.score; m.how = g.how; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k) }); } } S.day++; }
   else { for (const s of live(S)) { if (mine(s)) add(S, s, put(s.a), result.how || '', more(s.a)); else { const g = guess(S.clubs[s.a], S.clubs[s.b], S.setup, rnd); add(S, s, g.score, g.how); } } S.playoff.day++; }
-  if (!result.skipped) { const me = S.me; me.games++; me.shots += result.shots ?? 0; me.saves += result.saves ?? 0; for (const no of result.scorers ?? []) me.scorers[no] = (me.scorers[no] ?? 0) + 1; }
+  if (!result.skipped) { const me = S.me; me.games++; me.shots += result.shots ?? 0; me.saves += result.saves ?? 0; if (result.star) me.stars++; if (result.task) me.tasks++; for (const no of result.scorers ?? []) me.scorers[no] = (me.scorers[no] ?? 0) + 1; }
   return settle(S);
 }
 // What main.js wrote down of your game (sides: 1 you, 0 the others), seen from team a. Nothing written down: it is worked out like the others.
@@ -82,7 +82,7 @@ export function cleanSeason(o) {
   try {
     if (o?.v !== 1 || !TEAMS.includes(o.clubs?.length) || !Array.isArray(o.rounds) || !int(o.day) || o.day < 0 || o.day > o.rounds.length) return null; const setup = cleanSetup(o.setup), ok = i => int(i) && i >= 0 && i < o.clubs.length; if (setup.teams !== o.clubs.length) return null;
     if (!o.rounds.every((r, i) => Array.isArray(r) && r.length === setup.teams / 2 && r.some(m => m.a === 0 || m.b === 0) && r.every(m => ok(m.a) && ok(m.b) && (i >= o.day || m.score?.every(int))))) return null; const pairs = o.playoff ? [...o.playoff.semis, ...(o.playoff.final ? [o.playoff.final] : [])] : []; if (!pairs.every(s => ok(s.a) && ok(s.b) && s.won.every(int) && s.games.every(g => g.score.every(int)))) return null; if (o.champion != null && !ok(o.champion)) return null;
-    const S = { ...structuredClone(o), setup, clubs: o.clubs.map((c, i) => ({ ...cleanClub(c, CLUBS[i]), level: LEVELS[c.level] ? c.level : setup.level })), me: { shots: +o.me?.shots || 0, saves: +o.me?.saves || 0, games: +o.me?.games || 0, scorers: { ...o.me?.scorers } } }; if (!fineStats(S.stats, S.clubs.length)) recount(S); table(S); next(S); return S;
+    const S = { ...structuredClone(o), setup, clubs: o.clubs.map((c, i) => ({ ...cleanClub(c, CLUBS[i]), level: LEVELS[c.level] ? c.level : setup.level })), me: { shots: +o.me?.shots || 0, saves: +o.me?.saves || 0, games: +o.me?.games || 0, scorers: { ...o.me?.scorers }, stars: +o.me?.stars || 0, tasks: +o.me?.tasks || 0 } }; if (!fineStats(S.stats, S.clubs.length)) recount(S); table(S); next(S); return S;
   } catch { return null; }
 }
 // Seasons played before: [minutes since 1970, level, place, teams, 1 if you won it all, games]

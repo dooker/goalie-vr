@@ -9,7 +9,8 @@ import { cleanGear, MAKES } from './paint.js';
 import { REFS, movePlayer } from './player.js';
 import { CARRY, build } from './play.js';
 import { BENCH, MID } from './match.js';
-import { sameKit } from './clubs.js';
+import { sameKit, numberOf } from './clubs.js';
+import { MASKS } from './masks.js';
 import { walls } from './arena.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -41,7 +42,7 @@ export function buildShow(scene, bodies, FACE) {
     // clubs: [the others, yours]. The players on the benches are statues with their colours in them: a new kit needs new ones.
     open(mine, clubs) {
       if (!wore || clubs.some((c, i) => !sameKit(c, wore[i]))) { if (sat) for (const o of sat.all) { group.remove(o); o.geometry.dispose(); o.material.dispose(); o.dispose(); } sat = bench(); wore = clubs; walls.paint(clubs); } there ??= goalie(); const wear = cleanGear(null); for (const part in wear) { wear[part].make = MAKES.map(m => m.id).filter(id => id !== mine[part].make).at(-1); wear[part].name = clubs[0].name; }
-      dress(wear, clubs[0].paint); there.gear.wear(wear); there.head.wear(wear); group.visible = true; there.gear.show(true); there.head.show(true);
+      dress(wear, clubs[0].paint); there.gear.wear(wear); there.head.wear(wear, MASKS[numberOf(clubs[0].name) % (MASKS.length - 2)].id); group.visible = true; there.gear.show(true); there.head.show(true);
     },
     close() { group.visible = false; officials.forEach(o => o.show(false)); },
     // cheer: which team jumps up on its bench (0, 1 or null)

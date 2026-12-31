@@ -1,0 +1,90 @@
+// The menu pages round a game: the scouting report before it, its three stars after it, your career with the offers, and the masks and other prizes.
+// pages.js hands in the brushes; stars.js, scout.js, tasks.js, career.js and masks.js have what is on them.
+import { LEVELS } from './play.js';
+import { PAINTS, SETS, hex, css } from './paint.js';
+import { bright, lookOf, selfOf } from './clubs.js';
+import { hallOf } from './halls.js';
+import { POWER, tacticOf } from './tactics.js';
+import { leaders } from './leaders.js';
+import { next, table, gamesOf } from './season.js';
+import { LENGTHS, ROSTER } from './match.js';
+import { STAR } from './stars.js';
+import { heatOf, whyRival, meetings } from './rivals.js';
+import { nameOf, tipFor, watchFor } from './scout.js';
+import { PRIZES, owns, howToGet, nextPrize, maskName } from './tasks.js';
+import { MASKS } from './masks.js';
+import { PLANS, ageOf, ratingOf, saysOf, offersOf, lineOf, strongText } from './career.js';
+import { wrap } from './notes.js';
+const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
+export const th = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+const capital = s => s[0].toUpperCase() + s.slice(1);
+export const prizeText = p => (p.mask ? `the mask ${maskName(p.mask)}` : p.set ? `the full set ${SETS.find(s => s.id === p.set).name}` : `the color ${PAINTS[p.paint][0]}`);
+
+export function buildGamePages({ text, fit, button, row, back, left, figure, badge }) {
+  const box = (g, x, y, w, h, c = DARK) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); };
+  // Several lines, as many as it takes; returns where the next thing can go.
+  const lines = (g, s, x, y, size, w, color = '#fff', weight = 400, most = 3) => { g.font = `${weight} ${size}px system-ui, sans-serif`; const l = wrap(s, w, t => g.measureText(t).width).slice(0, most); l.forEach((t, i) => text(g, t, x, y + i * size * 1.25, size, color, 'left', weight)); return y + l.length * size * 1.25; };
+  const starAt = (g, x, y, r, c, half = false) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * 0.42 : r; g.lineTo(half ? Math.min(x, x + Math.cos(a) * k) : x + Math.cos(a) * k, y + Math.sin(a) * k); } g.closePath(); g.fill(); };
+
+  /* ---------- after a game ---------- */
+  function stars(g, s) {
+    const r = s.result.match, list = r.stars, T = r.task, n = s.result.high.length, h = T ? 290 : 350; if (!list.length) fit(g, 'Too short a game for its three stars.', 512, 292 + h / 2, 36, 924);
+    list.forEach((o, i) => { const x = 50 + i * 312, c = r.clubs[o.team]; box(g, x, 292, 300, h); if (o.you) { g.lineWidth = 6; g.strokeStyle = YEL; g.stroke(); } for (let k = 0; k <= 2 - i; k++) starAt(g, x + 34 + k * 34, 322, 15, YEL); text(g, STAR[i], x + 284, 323, 26, SOFT, 'right', 400); const f = h - 142; figure(g, x + 150 - f * 0.4, 346, f, c, o.no ?? (o.you ? 'YOU' : 'G')); badge(g, c, x + 252, 380, 58); fit(g, o.you ? 'You' : o.no == null ? `Goalie, ${c.name}` : `#${o.no} ${c.name}`, x + 150, 292 + h - 72, 34, 276, bright(c.paint), 800); fit(g, o.text, x + 150, 292 + h - 32, 28, 276, '#fff'); });
+    const y = 292 + h + 14; if (n) { button('high', 50, y, 924, 84, false, BLUE); text(g, `▶  Watch the highlights (${n})`, 512, y + 44, 42, '#fff', 'center'); } else fit(g, 'Nothing of this game was filmed.', 512, y + 42, 30, 924);
+    if (!T) return; const Y = y + 98, ok = T.state === 'done'; box(g, 50, Y, 924, 66); starAt(g, 84, Y + 33, 17, ok ? GREEN : '#5b7386'); left(g, `Coach: ${T.text.toLowerCase()}`, 114, Y + 35, 31, 540); text(g, `${ok ? 'Done' : 'Not this time'}: ${T.say}`, 954, Y + 35, 27, ok ? GREEN : PINK, 'right', 600);
+    const more = [r.plan && r.plan.shots ? `They aimed ${nameOf(r.plan.zone)}: ${r.plan.shots} ${r.plan.shots === 1 ? 'shot' : 'shots'}, you saved ${r.plan.saves}.` : '', r.scouts ?? ''].filter(Boolean).join(' '); if (T.prize) fit(g, `You won ${T.prize}. Settings, Your gear, Mask.`, 512, Y + 88, 30, 924, YEL, 600); else if (more) fit(g, more, 512, Y + 88, 27, 924);
+  }
+
+  /* ---------- before a game ---------- */
+  // The net as you see it, with the corners they will aim at.
+  function net(g, x, y, w, h, weak, gloveLeft) {
+    const at = { GH: [0, 0], TC: [1, 0], BH: [2, 0], GL: [0, 1], '5H': [1, 1], BL: [2, 1] }; g.fillStyle = '#e9f2f6'; g.fillRect(x, y, w, h); for (const z in at) { const [c, r] = at[z], X = x + (gloveLeft ? c : 2 - c) * w / 3, Y = y + r * h / 2, i = weak.indexOf(z); if (i >= 0) { g.fillStyle = i ? '#f0a8ab' : '#e2595f'; g.fillRect(X, Y, w / 3, h / 2); } g.lineWidth = 2; g.strokeStyle = '#a9b8c2'; g.strokeRect(X, Y, w / 3, h / 2); }
+    g.lineWidth = 9; g.strokeStyle = RED; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h); g.stroke(); text(g, gloveLeft ? 'Glove' : 'Blocker', x + 2, y + h + 17, 21, SOFT, 'left', 400); text(g, gloveLeft ? 'Blocker' : 'Glove', x + w - 2, y + h + 17, 21, SOFT, 'right', 400);
+  }
+  function scout(g, s) {
+    const S = s.season, N = S && next(S); if (!N) return back(g, 'page:season'); const c = S.clubs[N.them], rows = table(S), r = rows.find(o => o.i === N.them), W = tacticOf(selfOf(c).style), po = N.stage !== 'season', why = whyRival(S, N.them, po), Y = s.you, aims = s.aims, met = meetings(S, N.them), all = gamesOf(S, false);
+    text(g, 'Scouting report', 50, 56, 52); text(g, `${N.what}, ${N.home ? 'at home' : 'away'}`, 974, 58, 30, YEL, 'right');
+    box(g, 50, 92, 924, 180); figure(g, 70, 100, 164, c, '28'); badge(g, c, 262, 140, 82); left(g, c.name, 320, 134, 54, 370, bright(c.paint), 800); left(g, `${s.mode === 'career' ? capital(strongText(c.level - S.setup.level)) : LEVELS[c.level].name}${r.games ? `, ${th(r.place)}: ${r.won + r.extra} won, ${r.lost + r.late} lost` : ''}`, 320, 186, 29, 370); left(g, met.length ? `Against you: ${met.slice(-4).map(m => `${m.us}–${m.them}${m.how ? { overtime: ' OT', shootout: ' SO' }[m.how] : ''}`).join(', ')}` : 'You have not met this season.', 320, 228, 27, 370, SOFT, 400);
+    if (why) { box(g, 716, 108, 240, 148, '#7a1420'); text(g, 'Rivals', 836, 144, 42, '#fff', 'center', 800); fit(g, why, 836, 184, 25, 216, '#fff'); fit(g, 'Loud, rough, more penalties', 836, 222, 22, 216, '#ffd0d3'); } else r.last.slice(-5).forEach((v, i) => { const x = 726 + i * 48; box(g, x, 158, 42, 42, v === 'W' ? '#1f7a4a' : '#7a2630'); text(g, v, x + 21, 181, 26, '#fff', 'center'); }); if (!why && r.last.length) text(g, 'Lately', 726, 136, 24, SOFT, 'left', 400);
+    box(g, 50, 284, 456, 262); text(g, 'How they play', 70, 310, 24, SOFT, 'left', 400); text(g, W.name, 70, 346, 38, YEL, 'left', 800); let y = lines(g, W.about, 70, 385, 25, 416, '#fff', 400, 2); y = lines(g, `Power play: ${POWER[W.pp].name}.`, 70, y + 4, 25, 416, SOFT); lines(g, watchFor(W.id), 70, y + 4, 25, 416, '#fff', 600, 2);
+    box(g, 518, 284, 456, 262); text(g, 'Watch out for', 538, 310, 24, SOFT, 'left', 400); const top = leaders(S, 'points', { team: N.them, games: all }).slice(0, 4), G = leaders(S, 'saves', { games: all }).find(o => o.team === N.them); top.forEach((o, i) => { const m = 352 + i * 42; text(g, '#' + o.no, 538, m, 34, i ? '#fff' : YEL, 'left', 800); text(g, `${o.goals} ${o.goals === 1 ? 'goal' : 'goals'}, ${o.assists} ${o.assists === 1 ? 'assist' : 'assists'}`, 954, m, 28, '#fff', 'right', 400); }); if (!top.length) lines(g, 'Nobody has scored yet: the season is young.', 538, 356, 28, 410); if (G) text(g, `Their goalie saves ${(100 * G.pct).toFixed(1)}%`, 538, 524, 26, SOFT, 'left', 400);
+    box(g, 50, 558, 924, 182); net(g, 76, 578, 216, 116, aims ? Y.weak : [], s.gloveLeft); const x = 322; text(g, 'Their coach', x, 582, 24, SOFT, 'left', 400); button('aims:' + (aims ? 'off' : 'on'), 744, 568, 218, 50, false, '#24506e'); fit(g, aims ? 'Aims at you: on' : 'Aims at you: off', 853, 594, 26, 200, '#fff', 600);
+    if (!aims) lines(g, 'They shoot everywhere alike, whatever you are weak at.', x, 650, 30, 620); else if (!Y.weak.length) lines(g, Y.shots < 20 ? 'They know too little of you: shots will come everywhere. After 20 shots they have a plan.' : 'They found no weak spot. Shots will come everywhere.', x, 650, 30, 620); else { const sp = Y.spots.find(o => o.zone === Y.weak[0]); left(g, `Shoot ${Y.weak.map(nameOf).join(' and ')}`, x, 638, 38, 630, YEL, 800); left(g, `You saved ${sp.percent}% there lately, ${Y.percent}% of all shots.`, x, 680, 28, 630); left(g, tipFor(Y.weak[0]), x, 716, 27, 630, SOFT, 400); }
+    box(g, 50, 752, 924, 92, '#24506e'); starAt(g, 86, 798, 20, YEL); text(g, "Your coach's challenge", 122, 777, 24, SOFT, 'left', 400); left(g, s.task, 122, 816, 36, 520, '#fff', 800); const p = nextPrize(s.coach.done); if (p) { const n = p.at - s.coach.done; text(g, n === 1 ? 'Do it and you win' : `${n} more until`, 954, 777, 24, SOFT, 'right', 400); g.font = '600 28px system-ui, sans-serif'; const t = prizeText(p); text(g, t, 954, 816, Math.min(28, 28 * 290 / g.measureText(t).width), YEL, 'right'); } else text(g, `${s.coach.done} done`, 954, 798, 30, YEL, 'right');
+    button('page:season', 50, 864, 260, 122); text(g, 'Back', 180, 927, 42, '#fff', 'center'); button('season:play', 324, 864, 650, 122, false, RED); text(g, 'Start the game', 649, 928, 52, '#fff', 'center');
+  }
+
+  /* ---------- your career ---------- */
+  function career(g, s) { return s.career ? offers(g, s.career) : begin(g, s); }
+  function begin(g, s) {
+    const o = s.cplan; text(g, 'Goalie career', 50, 56, 54); figure(g, 60, 104, 210, s.clubs[1], 'YOU'); let y = lines(g, `You are 16 and in goal for ${s.clubs[1].name} in U18.`, 260, 132, 36, 700, '#fff', 600); y = lines(g, 'Each season the scouts watch you: your save percentage most of all, then how the team does, the stars you get and the challenges you do.', 260, y + 8, 28, 700, SOFT, 400, 4); lines(g, 'Play well and better teams want you, all the way to SM-liiga.', 260, y + 8, 28, 700, YEL, 600);
+    row(g, 'Games', 372, PLANS.games.map(n => ['c.games:' + n, String(n), o.games === n])); row(g, 'Period', 456, LENGTHS.map(n => ['c.minutes:' + n, n + ' min', o.minutes === n])); row(g, 'Periods', 540, [[1, 'One'], [3, 'Three']].map(([n, t]) => ['c.periods:' + n, t, o.periods === n])); row(g, 'Show first', 624, [['full', 'Tunnel and all'], ['short', 'Short'], ['off', 'None']].map(([id, t]) => ['intro:' + id, t, s.intro === id]));
+    button('career:new', 50, 722, 924, 112, false, RED); text(g, 'Begin your career', 512, 780, 50, '#fff', 'center'); fit(g, 'A season you have started stays as it is. Your team is the one you play single games with.', 512, 855, 25, 924); back(g);
+  }
+  function offers(g, C) {
+    const L = lineOf(C), list = offersOf(C), h = 146; text(g, `Season ${C.year} is over`, 50, 56, 54); text(g, `${ageOf(C)} years old`, 974, 58, 30, YEL, 'right');
+    fit(g, `${L.champion ? 'Champions with' : th(L.place) + ' with'} ${L.name} in ${LEVELS[L.level].name}. ${L.percent == null ? 'You played no games.' : `You saved ${L.percent}% in ${L.games} ${L.games === 1 ? 'game' : 'games'}.`}`, 512, 118, 34, 924, '#fff', 600); fit(g, list.length > 1 ? `${list.length - 1} ${list.length === 2 ? 'team wants' : 'teams want'} you. Press the one you sign for.` : 'No offers this time. Your own team keeps you.', 512, 166, 30, 924, YEL);
+    list.forEach((o, i) => { const y = 196 + i * (h + 10), up = o.level > C.level; button('offer:' + i, 50, y, 924, h); figure(g, 70, y + 8, h - 16, o.club, 'YOU'); badge(g, o.club, 232, y + h / 2, 86); left(g, o.club.name, 300, y + 40, 44, 380, bright(o.club.paint), 800); left(g, `${LEVELS[o.level].name}, ${strongText(o.strong)}`, 300, y + 82, 28, 640); left(g, o.why, 300, y + 117, 26, 640, SOFT, 400); if (o.stay || up) { box(g, 748, y + 16, 210, 44, up ? '#1f7a4a' : '#24506e'); fit(g, up ? o.level - C.level > 1 ? 'Two leagues up' : 'A league up' : 'Stay', 853, y + 39, 26, 194, '#fff', 600); } });
+    if (list.length < 4) history(g, C, 50, 214 + list.length * (h + 10), 924, Math.floor((860 - 250 - list.length * (h + 10)) / 38)); back(g);
+  }
+  function history(g, C, x, y, w, most) {
+    const l = C.past.slice(-most).reverse(); text(g, 'Seasons before', x, y, 24, SOFT, 'left', 400); if (!l.length) return text(g, 'This is your first.', x, y + 36, 27, '#fff', 'left', 400); l.forEach((p, i) => { const m = y + 36 + i * 38; text(g, p.age ?? '', x, m, 25, SOFT, 'left', 400); left(g, `${LEVELS[p.level].name}, ${p.name}`, x + 42, m, 27, w - 210); text(g, `${th(p.place)}${p.percent == null ? '' : `  ${p.percent}%`}`, x + w, m, 26, p.champion ? YEL : '#fff', 'right', 600); if (p.champion) starAt(g, x + w - 148, m - 2, 12, YEL); });
+  }
+  // The tab on the page of the season that runs: what the scouts think.
+  function careerTab(g, S, rows, C) {
+    const R = ratingOf(S); text(g, `Season ${C.year}, ${ageOf(C)} years old`, 50, 502, 26, SOFT, 'left', 400); text(g, 'What the scouts think', 50, 546, 32); for (let i = 0; i < 5; i++) { starAt(g, 76 + i * 62, 600, 27, '#2b506a'); if (R.stars >= i + 1) starAt(g, 76 + i * 62, 600, 27, YEL); else if (R.stars >= i + 0.5) starAt(g, 76 + i * 62, 600, 27, YEL, true); } lines(g, saysOf(R, C.level), 50, 656, 28, 430, '#fff', 400, 3);
+    text(g, R.percent == null ? 'No games played yet' : `${R.percent}% saved in ${R.games} ${R.games === 1 ? 'game' : 'games'}, a star ${S.me.stars} ${S.me.stars === 1 ? 'time' : 'times'}`, 50, 782, 25, SOFT, 'left', 400); history(g, C, 520, 502, 454, 7);
+  }
+
+  /* ---------- masks and other prizes ---------- */
+  function masks(g, s) {
+    const o = s.coach, lock = (g, x, y) => { g.strokeStyle = SOFT; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 5, 6, Math.PI, 0); g.stroke(); g.fillStyle = SOFT; g.fillRect(x - 9, y - 5, 18, 13); }, see = MASKS.find(m => m.id === (s.tryMask ?? s.mask)), next_ = nextPrize(o.done);
+    text(g, 'Masks and prizes', 50, 54, 50); text(g, `${o.done} ${o.done === 1 ? 'challenge' : 'challenges'} done`, 974, 58, 28, YEL, 'right');
+    MASKS.forEach((m, i) => { const x = 50 + i % 5 * 186.4, y = 446 + Math.floor(i / 5) * 90, mine = owns(o, 'mask', m.id); button('mask:' + m.id, x, y, 178, 82, s.mask === m.id, mine ? undefined : '#10293a'); fit(g, m.name, x + 89, y + (mine ? 43 : 28), 28, 160, mine ? '#fff' : SOFT, 600); if (!mine) { lock(g, x + 17, y + 60); fit(g, howToGet(o, 'mask', m.id), x + 101, y + 59, 21, 140, SOFT); } });
+    fit(g, `${see.name}: ${see.note.toLowerCase().replace('sm-liiga', 'SM-liiga')}${owns(o, 'mask', see.id) ? '' : `. ${howToGet(o, 'mask', see.id)}`}`, 512, 421, 27, 924, s.tryMask ? YEL : SOFT);
+    text(g, 'Colors', 50, 674, 28, SOFT, 'left', 400); PRIZES.filter(p => p.paint).forEach((p, i) => { const x = 180 + i * 200, mine = owns(o, 'paint', p.paint); box(g, x, 640, 190, 68, mine ? DARK : '#10293a'); g.fillStyle = css(hex(p.paint)); g.beginPath(); g.roundRect(x + 12, 654, 40, 40, 8); g.fill(); fit(g, PAINTS[p.paint][0], x + 118, mine ? 676 : 662, 27, 116, mine ? '#fff' : SOFT, 600); if (!mine) fit(g, howToGet(o, 'paint', p.paint), x + 118, 690, 20, 124); });
+    text(g, 'Full sets', 50, 756, 28, SOFT, 'left', 400); SETS.filter(p => p.prize).forEach((p, i) => { const x = 180 + i * 267, mine = owns(o, 'set', p.id); if (mine) button('set:' + p.id, x, 720, 257, 72); else box(g, x, 720, 257, 72, '#10293a'); p.pads.forEach((c, k) => { g.fillStyle = css(hex(c)); g.fillRect(x + 14 + k * 22, 738, 22, 36); }); fit(g, p.name, x + 166, mine ? 758 : 744, 28, 150, mine ? '#fff' : SOFT, 600); if (!mine) fit(g, howToGet(o, 'set', p.id), x + 166, 772, 20, 150); });
+    fit(g, s.say || (next_ ? `Next: ${prizeText(next_)}. Every game of a season or a career has a challenge from your coach.` : 'You have won every prize of the coach.'), 512, 836, 28, 924, s.say ? YEL : SOFT); back(g, 'page:gear', 'Back to your gear');
+  }
+  return { stars, scout, career, careerTab, masks };
+}

@@ -2,6 +2,20 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.22.0 (preview), 2026-12-31
+
+- **Three stars and highlights:** after a game the scoreboard names its three stars, and you can be one of them. "Watch the highlights" then shows
+  the goals at both ends and your best saves, in the order of the game.
+- **Career:** a new button in the menu. You start at 16 in U18. After each season the scouts have an opinion of you (half a star to five), and teams
+  make offers: a better team, a league up, sometimes two. It ends in SM-liiga, and goes on there. Eighteen new teams. Your own season stays next to it.
+- **Scouting report** before each game of a season or a career: how they play, who scores for them, and how it went lately. Their coach has read up on you
+  too: once he has seen 20 of your shots, they aim more at the places where you save least. The better the league, the more they do it. "Aims at you" turns it off.
+- **Rivals:** one team is your rival from the start; others become one after close games, a playoff series or when you used to play there. Then the crowd is louder,
+  there are more hits and more penalties.
+- **Your coach's challenge** in each game of a season or a career, such as "Save 5 shots in a row". Doing them wins masks, colors and full sets of gear.
+  Two masks are for winning a season and for playing in SM-liiga.
+- **Masks:** ten of them, under Settings > Your gear > Mask. You see yours in the replays and highlights. The other goalies wear them too.
+
 ## 0.21.0 (preview), 2026-12-30
 
 - **Leave your net for a sixth attacker:** one to three goals behind in the last two and a half minutes, B or Y takes you to the bench. You see the end of

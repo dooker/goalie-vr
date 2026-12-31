@@ -3,9 +3,10 @@
 import * as T from 'three';
 import { PREVIEW } from './pages.js';
 import { ARM } from './body.js';
+import { buildHead } from './head.js';
 
 // where the camera looks and how much it sees from top to bottom (metres). x runs to the left: this is the shooters' side.
-const VIEW = { all: [0, 0.55, 1.18], pads: [0, 0.48, 0.98], glove: [0, 0.57, 0.6], blocker: [0, 0.5, 0.52], stick: [0, 0, 0.56], jersey: [0, 0.6, 1.02] };
+const VIEW = { all: [0, 0.55, 1.18], pads: [0, 0.48, 0.98], glove: [0, 0.57, 0.6], blocker: [0, 0.5, 0.52], stick: [0, 0, 0.56], jersey: [0, 0.6, 1.02], mask: [0, 0.41, 0.46] };
 export function buildPreview(menu, gear, facing) {
   const size = menu.geometry.parameters.width, W = 1024, k = size / W, target = new T.WebGLRenderTarget(PREVIEW.w * 1.4, PREVIEW.h * 1.4, { colorSpace: T.SRGBColorSpace, samples: 4 });
   const plane = new T.Mesh(new T.PlaneGeometry(PREVIEW.w * k, PREVIEW.h * k), new T.MeshBasicMaterial({ map: target.texture, fog: false })); plane.position.set((PREVIEW.x + PREVIEW.w / 2 - W / 2) * k, (W / 2 - PREVIEW.y - PREVIEW.h / 2) * k, 0.004); plane.raycast = () => {}; plane.visible = false; menu.add(plane);
@@ -20,10 +21,15 @@ export function buildPreview(menu, gear, facing) {
     g.rotation.y = turn; return g;
   });
   const suit = (i, x) => { const g = suits[i], chest = g.children[0], { badge } = g.userData; chest.clear(); if (badge.visible) chest.add(badge.clone()); g.position.x = x; stage.add(g); };
-  function arrange(part, s) {
+  // The mask three times: from the front, from the side and from above. heads: made when you look for the first time.
+  let heads = null; function masks(wear, mask) {
+    heads ??= [[0.44, 0, 0.15], [0, 1, 0.12], [-0.44, -2.1, 0.3]].map(([x, turn, nod]) => { const g = new T.Group(), H = buildHead(g); H.show(true); g.children.slice(1).forEach(o => { o.visible = false; }); H.head.position.z = -0.082; g.position.set(x, 0.45, 0); g.rotation.set(nod, turn, 0, 'XYZ'); g.userData.H = H; return g; }); // turned about the middle of the helmet
+    heads.forEach(g => { g.userData.H.wear(wear, mask); stage.add(g); });
+  }
+  function arrange(part, s, wear, mask) {
     stage.clear(); const { glove: G, blocker: B } = { glove: facing.glove[s], blocker: facing.blocker[s] }, turned = (o, y) => { o.rotation.y = y; return o; };
     const stick = (x, y, size, tip = 0) => { const o = put(gear.stick, x, y); o.scale.set(size, size, size * s); o.rotation.set(0, s > 0 ? Math.PI : 0, tip); };
-    if (part === 'pads') { gear.pads.forEach((p, i) => { turned(put(p, i ? 0.72 : 0.36, 0.48), i ? -0.12 : 0.12); turned(put(p, i ? -0.72 : -0.36, 0.48), Math.PI + (i ? 0.5 : -0.5)); }); }
+    if (part === 'mask') masks(wear, mask); else if (part === 'pads') { gear.pads.forEach((p, i) => { turned(put(p, i ? 0.72 : 0.36, 0.48), i ? -0.12 : 0.12); turned(put(p, i ? -0.72 : -0.36, 0.48), Math.PI + (i ? 0.5 : -0.5)); }); }
     else if (part === 'glove') { put(gear.glove, 0.4, 0.54, G); put(gear.glove, -0.4, 0.54, G, true); }
     else if (part === 'blocker') { put(gear.blocker, 0.36, 0.46, B); put(gear.blocker, -0.36, 0.46, B, true); }
     else if (part === 'stick') stick(-s * 0.62, -0.17, 1, 1.1); // lying down, or it would be too small
@@ -36,8 +42,8 @@ export function buildPreview(menu, gear, facing) {
   return {
     plane,
     // the frame loop calls this before the rink is drawn; in VR three.js has already set its own target, so that is put back
-    draw(renderer, gloveLeft, part = 'all') {
-      gear.hands(gloveLeft); arrange(part, gloveLeft ? 1 : -1); const was = renderer.getRenderTarget(), xr = renderer.xr.enabled;
+    draw(renderer, gloveLeft, part = 'all', wear = null, mask = 'usual') { // wear, mask: for the picture of the masks
+      gear.hands(gloveLeft); arrange(part, gloveLeft ? 1 : -1, wear, mask); const was = renderer.getRenderTarget(), xr = renderer.xr.enabled;
       try { renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eye); } finally { renderer.xr.enabled = xr; renderer.setRenderTarget(was); }
     },
   };

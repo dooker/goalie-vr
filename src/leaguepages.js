@@ -2,7 +2,7 @@
 // pages.js hands in the brushes. What is on them comes from clubs.js and season.js.
 import { LEVELS } from './play.js';
 import { LENGTHS } from './match.js';
-import { PAINTS, hex, css } from './paint.js';
+import { hex, css } from './paint.js';
 import { KIT, KITS, alike, bright, ink, selfOf, lookOf } from './clubs.js';
 import { LOGOS, crest } from './crests.js';
 import { HALLS, hallOf } from './halls.js';
@@ -10,6 +10,9 @@ import { TACTICS, POWER, tacticOf } from './tactics.js';
 import { SORTS, leaders } from './leaders.js';
 import { TEAMS, GAMES, SERIES, next, table, ending, gamesOf } from './season.js';
 import { percent } from './stats.js';
+import { RIVAL, heatOf } from './rivals.js';
+import { ageOf, strongText } from './career.js';
+import { buildGamePages, th } from './gamepages.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a';
 const hours = m => (m < 90 ? `${Math.max(5, Math.round(m / 5) * 5)} minutes` : `${Math.round(m / 60)} hours`), REAL = 1.35; // a game takes longer than its clock
 
@@ -26,6 +29,7 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
   const badge = (g, c, x, y, s) => { const l = lookOf(c); crest(g, l.logo, x, y, s, l, c.name); };
   const card = (g, id, x, y, w, h, c, level, title, no) => { button(id, x, y, w, h); figure(g, x + 14, y + 8, h - 14, c, no); const tx = x + (h - 14) * 0.8 + 34, tw = w - (tx - x) - 16; if (title) left(g, title, tx, y + h * 0.22, Math.min(26, h * 0.19), tw, SOFT, 400); left(g, c.name, tx, y + h * (title ? 0.5 : 0.37), Math.min(44, h * 0.34), tw - h * 0.4, bright(c.paint), 800); left(g, `${LEVELS[level].name}, ${tacticOf(selfOf(c).style).name.toLowerCase()}`, tx, y + h * (title ? 0.78 : 0.74), Math.min(28, h * 0.25), tw); badge(g, c, x + w - h * 0.27, y + h * 0.27, h * 0.38); };
 
+  const more = buildGamePages({ text, fit, button, row, back, left, figure, badge });
   /* ---------- a quick game ---------- */
   function game(g, s) {
     const { minutes, periods } = s.game, w = s.record, [them, us] = s.clubs, own = us.level ?? s.level; text(g, 'Play a game', 50, 56, 54); if (w.won + w.lost) text(g, `${w.won} won, ${w.lost} lost`, 974, 58, 32, YEL, 'right');
@@ -44,7 +48,7 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
     text(g, 'How well they play', 360, 232, 28, SOFT, 'left', 400); LEVELS.forEach((l, k) => { const x = 360 + k % 3 * 207, y = 256 + Math.floor(k / 3) * 86; button('clevel:' + k, x, y, 200, 78, level === k); fit(g, l.name, x + 100, y + 41, 32, 180, '#fff', 600); });
     KITS.forEach((k, n) => { const w = 924 / KITS.length, x = 50 + n * w; button('kit:' + n, x, 446, w - 8, 84, k.paint.every((v, j) => v === c.paint[j]), css(hex(k.paint[0]))); g.fillStyle = css(hex(k.paint[1])); g.fillRect(x + 14, 504, w - 36, 10); fit(g, k.name, x + (w - 8) / 2, 478, 30, w - 24, ink(k.paint).fill, 700); });
     KIT.forEach((t, k) => { const x = 50 + k * 234; button('karea:' + k, x, 552, 222, 66, s.karea === k); g.fillStyle = css(hex(c.paint[k])); g.beginPath(); g.roundRect(x + 12, 567, 36, 36, 8); g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.7)'; g.stroke(); fit(g, t, x + 132, 586, 32, 156, '#fff', 600); });
-    PAINTS.forEach((p, k) => { const w = 924 / PAINTS.length, x = 50 + k * w, on = c.paint[s.karea] === k; button('kpaint:' + k, x, 638, w - 8, 84, on, css(hex(k))); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.55)'; g.stroke(); if (on) { g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = NAVY; g.stroke(); } });
+    s.paints.forEach((k, n) => { const w = 924 / s.paints.length, x = 50 + n * w, on = c.paint[s.karea] === k; button('kpaint:' + k, x, 638, w - 8, 84, on, css(hex(k))); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.55)'; g.stroke(); if (on) { g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = NAVY; g.stroke(); } });
     const own = selfOf(c); button('page:look', 50, 738, 924, 70); fit(g, `Logo, arena and playstyle: ${LOGOS.find(l => l.id === own.logo).name.toLowerCase()}, ${HALLS[own.arena].name.toLowerCase()}, ${tacticOf(own.style).name.toLowerCase()}`, 512, 774, 31, 884, '#fff', 600);
     const rival = mine ? null : list[league ? 0 : 1], both = !league && alike(list[0], list[1]); [both || rival && alike(c, rival) ? 'Too much like the other team: against each other, one wears white or dark instead.' : mine ? 'Your own gear is under Settings, Your gear.' : 'The better they are, the faster they skate, pass and shoot.'].forEach(t => fit(g, t, 512, 842, 28, 924, both ? YEL : SOFT)); back(g, 'page:' + (s.club.from ?? 'game'));
   }
@@ -75,15 +79,14 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
     list.forEach((c, i) => card(g, 'team:' + i, 50 + i % 2 * 468, 104 + Math.floor(i / 2) * (h + 10), 456, h, c, c.level, i ? '' : 'Your team')); back(g, 'page:season');
   }
   function season(g, s) {
-    const S = s.season; if (!S) return setup(g, s); const N = next(S), us = S.clubs[0], E = ending(S), rows = table(S), me = rows.find(r => r.i === 0); text(g, us.name, 50, 56, 54); text(g, `${LEVELS[S.setup.level].name}, ${me.won + me.extra} won, ${me.lost + me.late} lost`, 974, 58, 30, YEL, 'right');
+    const S = s.season, C = s.mode === 'career' ? s.career : null; if (!S) return s.mode === 'career' ? more.career(g, s) : setup(g, s); const N = next(S), us = S.clubs[0], E = ending(S), rows = table(S), me = rows.find(r => r.i === 0); text(g, us.name, 50, 56, 54); text(g, `${LEVELS[S.setup.level].name}${C ? `, ${ageOf(C)} years old` : ''}, ${me.won + me.extra} won, ${me.lost + me.late} lost`, 974, 58, 30, YEL, 'right');
     g.fillStyle = DARK; g.beginPath(); g.roundRect(50, 98, 924, 196, 14); g.fill();
-    if (N) { const c = S.clubs[N.them]; figure(g, 78, 108, 176, us, '19'); figure(g, 806, 108, 176, c, '28'); fit(g, N.what + (N.home ? ', at home' : ', away'), 512, 130, 30, 500, SOFT); fit(g, `${us.name} – ${c.name}`, 512, 184, 50, 540, '#fff', 800); fit(g, N.won ? `${N.won[0]}–${N.won[1]} in games, first to ${N.need}` : `${LEVELS[us.level].name} against ${LEVELS[c.level].name}`, 512, 234, 32, 520, YEL, 600); if (!N.won) { const r = rows.find(r => r.i === N.them); fit(g, `You are ${th(me.place)}, they are ${th(r.place)}`, 512, 272, 27, 520); }
-      button('season:play', 50, 308, 590, 92, false, RED); text(g, 'Play', 345, 356, 48, '#fff', 'center'); button('season:skip', 654, 308, 320, 92); fit(g, 'Skip this game', 814, 356, 36, 290, '#fff', 600); }
-    else { figure(g, 78, 108, 176, S.clubs[S.champion], '★'); figure(g, 806, 108, 176, S.clubs[S.champion], '★'); fit(g, E.champion ? 'Champions!' : E.text, 512, 156, E.champion ? 76 : 48, 540, E.champion ? YEL : '#fff', 800); fit(g, E.champion ? `${us.name} wins it all` : `${E.name} wins the season`, 512, 222, 36, 540, SOFT); fit(g, `You came ${th(E.place)} of ${S.clubs.length}`, 512, 266, 30, 540); button('season:next', 50, 308, 924, 92, false, RED); text(g, 'Next season', 512, 356, 48, '#fff', 'center'); }
-    const tabs = [['table', 'Table'], ['games', 'Your games'], ...(S.setup.series ? [['playoffs', 'Playoffs']] : []), ['leaders', 'Leaders'], ['you', 'You']], tab = tabs.some(t => t[0] === s.stab) ? s.stab : 'table', w = 924 / tabs.length; tabs.forEach(([id, t], i) => { button('stab:' + id, 50 + i * w, 416, w - 8, 56, tab === id); fit(g, t, 50 + (i + 0.5) * w - 4, 445, 30, w - 24, '#fff', 600); });
-    ({ table: standings, games: played, playoffs, leaders: best, you })[tab](g, S, rows); const wide = N ? 456 : 924; button('page:league', 50, 814, wide, 56); fit(g, 'Teams and colors', 50 + wide / 2, 843, 30, 420, '#fff', 600); if (N) button('season:drop', 518, 814, 456, 56, false, s.sure ? RED : undefined); if (N) fit(g, s.sure ? 'Sure? Everything in it is lost' : 'End this season', 746, 843, 30, 420, '#fff', 600); back(g);
+    if (N) { const c = S.clubs[N.them], hot = heatOf(S, N.them, N.stage !== 'season') >= RIVAL; figure(g, 78, 108, 176, us, '19'); figure(g, 806, 108, 176, c, '28'); fit(g, (hot ? 'Rivals! ' : '') + N.what + (N.home ? ', at home' : ', away'), 512, 130, 30, 500, hot ? '#ff8a91' : SOFT, hot ? 800 : 400); fit(g, `${us.name} – ${c.name}`, 512, 184, 50, 540, '#fff', 800); fit(g, N.won ? `${N.won[0]}–${N.won[1]} in games, first to ${N.need}` : C ? `${c.name}: ${strongText(c.level - S.setup.level)}` : `${LEVELS[us.level].name} against ${LEVELS[c.level].name}`, 512, 234, 32, 520, YEL, 600); if (!N.won) { const r = rows.find(r => r.i === N.them); fit(g, `You are ${th(me.place)}, they are ${th(r.place)}`, 512, 272, 27, 520); }
+      button('page:scout', 50, 308, 590, 92, false, RED); text(g, 'Play', 345, 356, 48, '#fff', 'center'); button('season:skip', 654, 308, 320, 92); fit(g, 'Skip this game', 814, 356, 36, 290, '#fff', 600); }
+    else { figure(g, 78, 108, 176, S.clubs[S.champion], '★'); figure(g, 806, 108, 176, S.clubs[S.champion], '★'); fit(g, E.champion ? 'Champions!' : E.text, 512, 156, E.champion ? 76 : 48, 540, E.champion ? YEL : '#fff', 800); fit(g, E.champion ? `${us.name} wins it all` : `${E.name} wins the season`, 512, 222, 36, 540, SOFT); fit(g, `You came ${th(E.place)} of ${S.clubs.length}`, 512, 266, 30, 540); button(C ? 'page:career' : 'season:next', 50, 308, 924, 92, false, RED); text(g, C ? 'Who wants you now?' : 'Next season', 512, 356, 48, '#fff', 'center'); }
+    const tabs = [['table', 'Table'], ['games', 'Your games'], ...(S.setup.series ? [['playoffs', 'Playoffs']] : []), ['leaders', 'Leaders'], ['you', C ? 'Career' : 'You']], tab = tabs.some(t => t[0] === s.stab) ? s.stab : 'table', w = 924 / tabs.length; tabs.forEach(([id, t], i) => { button('stab:' + id, 50 + i * w, 416, w - 8, 56, tab === id); fit(g, t, 50 + (i + 0.5) * w - 4, 445, 30, w - 24, '#fff', 600); });
+    ({ table: standings, games: played, playoffs, leaders: best, you: C ? more.careerTab : you })[tab](g, S, rows, C); const wide = N ? 456 : 924; button('page:league', 50, 814, wide, 56); fit(g, 'Teams and colors', 50 + wide / 2, 843, 30, 420, '#fff', 600); if (N) button('season:drop', 518, 814, 456, 56, false, s.sure ? RED : undefined); if (N) fit(g, s.sure ? 'Sure? Everything in it is lost' : C ? 'End this career' : 'End this season', 746, 843, 30, 420, '#fff', 600); back(g);
   }
-  const th = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   function standings(g, S, rows) {
     const mark = (g, i, x, y, s) => badge(g, S.clubs[i], x, y, s), cols = [['Games', 432], ['Won', 512], ['OT won', 604], ['OT lost', 700], ['Lost', 776], ['Goals', 886], ['Points', 966]], h = Math.min(40, 286 / rows.length); cols.forEach(([t, x]) => text(g, t, x, 494, 22, SOFT, 'right', 400));
     rows.forEach((r, i) => { const y = 512 + i * h, m = y + h / 2 + 1; if (r.i === 0) { g.fillStyle = '#1d5fb8'; g.fillRect(50, y, 924, h - 2); } else if (i % 2) { g.fillStyle = 'rgba(23,56,79,.6)'; g.fillRect(50, y, 924, h - 2); } mark(g, r.i, 88 + h / 2, y + h / 2 - 1, h - 9); text(g, r.place, 80, m, 24, SOFT, 'right'); left(g, r.name, 104 + h, m, 27, 210, '#fff', r.i ? 600 : 800); [r.games, r.won, r.extra, r.late, r.lost, `${r.for}–${r.against}`, r.points].forEach((v, k) => text(g, v, cols[k][1], m, k === 6 ? 29 : 25, k === 6 ? YEL : '#fff', 'right', k === 6 ? 700 : 400)); if (S.setup.series && i === 3) { g.fillStyle = YEL; g.fillRect(50, y + h - 3, 924, 2); } });
@@ -117,5 +120,5 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
     const m = S.me, pct = percent(m.saves, m.shots), best = Object.entries(m.scorers).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 6); text(g, pct == null ? '–' : pct + '%', 266, 570, 110, YEL, 'center', 800); fit(g, m.games ? `${m.saves} saves of ${m.shots} shots` : 'Play a game to see this.', 266, 654, 30, 420); fit(g, `${m.games} ${m.games === 1 ? 'game' : 'games'} played, ${S.day + (S.playoff ? S.playoff.day : 0) - m.games <= 0 ? 'none skipped' : m.games ? 'the others skipped' : 'all skipped'}`, 266, 700, 26, 420);
     text(g, `Goals for ${S.clubs[0].name}`, 530, 506, 28, SOFT, 'left', 400); if (!best.length) text(g, 'None yet', 530, 556, 30, '#fff', 'left', 400); const top = best[0]?.[1] ?? 1; best.forEach(([no, n], i) => { const y = 530 + i * 44; text(g, '#' + no, 530, y + 19, 30); g.fillStyle = BLUE; g.fillRect(610, y + 2, 290 * n / top, 32); text(g, n, 974, y + 19, 30, YEL, 'right'); });
   }
-  return { game, club, look, season, leaders: lead, league, figure };
+  return { game, club, look, season, leaders: lead, league, figure, scout: more.scout, career: more.career, masks: more.masks, stars: more.stars };
 }

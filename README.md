@@ -7,13 +7,15 @@ Ice hockey goalie trainer for Quest 2.
 **Ice hockey goalie practice in VR: stand in the crease and stop the puck with glove, blocker, stick and pads.**
 
 Human shooters skate in, deke, fake and shoot. The stick blade shows where the puck is going, if you read it in time.
-Play whole games and seasons with teams in your own colours, referees, penalties, overtime and a shootout, or train: twenty-six drills in five folders, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
+Play whole games, seasons and a goalie's career with teams in your own colours, referees, penalties, overtime and a shootout, or train: twenty-six drills in five folders, formations you can change by dragging the players, six levels from U16 to SM-liiga, 5 to 100 shots a
 round, goals again in slow motion, save percentages for each place in the net, and gear in your own colours.
 Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![A game as the goalie sees it: two teams, the officials, the benches and the scoreboard](docs/screenshot.jpg)
 
 ![The show before a game: both teams in the dark arena, their names on the ice](docs/show.jpg)
+
+![The scouting report before a game, the offers after a season, the three stars, and the masks you can win](docs/career.jpg)
 
 ![The four kinds of hall: a big arena, an old barn, a small hall and a glass hall](docs/halls.jpg)
 
@@ -165,7 +167,7 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 
 ## A game
 
-"Play a game" in the menu. You are the goalie of your team; press one of the two teams to change its name, colours and level.
+"Game" in the menu. You are the goalie of your team; press one of the two teams to change its name, colours and level.
 
 - **Teams:** eight ready sets of colours, or one each for jersey, stripes, pants and helmet. They count in the drills too. When both look alike, the
   others wear a second jersey. Each team has its own level: the better one has the puck more and shoots more.
@@ -184,6 +186,8 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   "Only a shootout" goes straight there.
 - The level sets how fast they skate, pass and shoot and how well they do it; Speeds changes the first three. Drill formations play no part.
 
+- **Three stars** at the end, on the scoreboard and in the results. "Watch the highlights" there shows the goals at both ends and your best saves.
+
 Shots, saves and places count in Stats, under Games.
 
 ## A season
@@ -192,6 +196,20 @@ Shots, saves and places count in Stats, under Games.
 one by one, or skip those you have no time for: the game works out a result from both levels. A win gives 3 points, after overtime or a shootout 2, and losing there 1.
 The first four play semifinals and a final. "Leaders" shows the best of the league in points, goals, save percentage and penalty minutes; press a list to see all of it. Games you
 did not play are worked out, scorers too, and those you skip do not count for your own save percentage. The season stays in this browser; a game you leave halfway waits for you.
+
+Before each game, also in a career:
+
+- **The scouting report:** how they play, who scores for them and how it went lately. Their coach reads up on you too: from 20 shots on (drills count) they
+  aim more at the places where you save least, so you train what you miss. "Aims at you" turns it off.
+- **Rivals:** one team from the start, others after close games, in the playoffs or when you used to play there. A louder crowd, more hits, more penalties.
+- **Your coach's challenge**, such as "Save 5 shots in a row". Doing it counts towards a prize: masks, colors and full sets, all listed under
+  Settings > Your gear > Mask. You need not win the game for it.
+
+## A career
+
+"Career" in the menu. You are 16 and play in U18. When a season is over, scouts have seen how much you saved, how often you were a star and where your team came,
+and teams make their offers: press the one you sign for. Good seasons take you to SM-liiga in two to four years, poor ones keep you where you are. Skipped
+games show the scouts nothing. A career stands next to your own season; neither changes the other.
 
 ## Drills
 
@@ -261,6 +279,8 @@ Settings > Your gear. Choose a piece (pads, catcher, blocker, stick, jersey) or 
 - **Name on it:** the brand's, one you type, or none.
 - **Colors:** ready sets, or press an area and then a color. Each piece has up to eight areas. "Auto" lets an area follow the others.
 
+**Mask** shows the ten masks and all prizes, also those you have not won yet. In the headset you see your own in replays and highlights only.
+
 No real brands are included. What you type stays in the headset.
 
 ## Where goals go in
@@ -281,6 +301,8 @@ No real brands are included. What you type stays in the headset.
 - `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies and the benches
 - `src/clubs.js`: the teams: names, colours, ready sets, the second jersey; `src/season.js`: fixtures, table, playoffs, results of skipped games; `src/leaders.js`: who scored, helped, sat and saved
 - `src/tactics.js`: the playstyles (`TACTICS`) and the power plays (`POWER`); `src/halls.js`: halls and sponsors; `src/crests.js`: the logos; `src/fans.js`: what the crowd does and sings
+- `src/career.js`: what the scouts think (`ratingOf`) and who makes an offer (`offersOf`); `src/scout.js`: your weak spots and how much more they shoot there (`aimAt`); `src/rivals.js`: who is a rival and how rough it gets
+- `src/tasks.js`: the coach's challenges and the prizes (`PRIZES`); `src/masks.js`: the masks; `src/stars.js`: the three stars and the order of the highlights; `src/gamepages.js`: the pages of all these
 - `src/opening.js`: the show before a game: who, what and where at each beat; `src/intro.js` draws it; `src/anthem.js`: its music
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands

@@ -5,6 +5,8 @@
 // u: metres up the ice for a team, 0 in the middle, 26 at the net they attack. l: to their left.
 import { GOAL_Z, NET_W, NET_H, PUCK_R, RINK, G, POSTS, firstTouch, puckAt, touches, launch } from './logic.js';
 import { tacticOf, POWER } from './tactics.js';
+import { rough } from './rivals.js';
+import { EVERY } from './scout.js';
 import { LEVELS, CARRY, SHOTS_BY, clamp, smooth, build, readKeys, readPath, readSkate, planShot, idlePose } from './play.js';
 
 export const LENGTHS = [5, 10, 15, 20], MINOR = 120, EXTRA = 300; // minutes in a period; seconds of a penalty and of overtime
@@ -47,10 +49,11 @@ export const mmss = s => { s = Math.max(0, Math.ceil(s - 1e-6)); return `${Math.
 const chance = (d, a, how, tier) => (d < 3 ? 0.2 : d < 6.5 ? 0.15 : d < 10 ? 0.095 : d < 14 ? 0.05 : 0.028) * (0.35 + 0.65 * Math.cos(a)) * (how === 'solo' ? 2 : how === 'once' ? 1.6 : 1) * [1.12, 1, 0.92][tier];
 
 // minutes: a period. periods: 1 or 3. shootout: nothing but that. level: one for both teams, or [them, yours]; so are kmh, skate and pass, the
+// zones: where they aim at you (scout.js). heat: 0 to 1, how much the teams hate each other (rivals.js).
 // speeds that are set, all averages. tactics: how they play (tactics.js), one or both. rosters: the numbers of both teams, three lines of five.
 const both = v => (Array.isArray(v) ? v : [v, v]);
-export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pass, gloveLeft = true, shootout = false, rosters = ROSTER, tactics = 'round', rnd = Math.random }) {
-  const levels = both(level), lvs = levels.map(i => LEVELS[i]), kmhs = both(kmh ?? lvs.map(l => l.kmh)), passes = both(pass ?? lvs.map(l => l.pass)), tops = both(skate ?? lvs.map(l => l.skate)).map(v => Math.max(5, v / 3.6 * 1.32)), tac = both(tactics).map(tacticOf), better = t => clamp(levels[t] - levels[1 - t], -4, 4); // better: how many leagues above the others
+export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pass, gloveLeft = true, shootout = false, rosters = ROSTER, tactics = 'round', zones = EVERY, heat = 0, rnd = Math.random }) {
+  const levels = both(level), lvs = levels.map(i => LEVELS[i]), kmhs = both(kmh ?? lvs.map(l => l.kmh)), passes = both(pass ?? lvs.map(l => l.pass)), tops = both(skate ?? lvs.map(l => l.skate)).map(v => Math.max(5, v / 3.6 * 1.32)), worse = rough(heat), tac = both(tactics).map(tacticOf).map(t => (heat ? { ...t, hit: t.hit * worse.hit, foul: t.foul * worse.foul } : t)), better = t => clamp(levels[t] - levels[1 - t], -4, 4); // better: how many leagues above the others
   const between = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
   let events = [], later = []; /* later: what a button did, between two steps */ const tell = (k, o = {}) => events.push({ k, ...o });
   const M = {
@@ -193,9 +196,8 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   function passTo(m, to, once) { m.keys = passKeys(m, once ? (m.team ? flip(once.play.shot.from) : once.play.shot.from) : { x: to.x + to.vx * 0.5, z: to.z + to.vz * 0.5 }); m.go = { t: 0.22, to, once }; }
   function plan(m, type, how, o = {}) {
     const f = m.team === 1, at = { x: f ? -m.x : m.x, z: f ? 2 * MID - m.z : m.z, vx: f ? -m.vx : m.vx, vz: f ? -m.vz : m.vz, yaw: f ? m.yaw + Math.PI : m.yaw, lean: m.lean, pitch: m.pitch, stride: m.stride, phase: m.phase }, hard = type === 'backhand' ? 0.65 : between(0.8, 1.2) * (type === 'slap' ? 1.12 : 1);
-    m.act = { t: 0, flip: f, how, play: planShot({ at, h: { ...m.h, w: 0, az: GOAL_Z }, s: m.s, level: levels[m.team], kmh: kmhs[m.team] * hard, gloveLeft: f ? true : gloveLeft, type, zones: ZONES, off: how === 'solo' ? 0.05 : 0.16, rnd, ...o }) }; m.keys = m.go = null; return m.act;
+    m.act = { t: 0, flip: f, how, play: planShot({ at, h: { ...m.h, w: 0, az: GOAL_Z }, s: m.s, level: levels[m.team], kmh: kmhs[m.team] * hard, gloveLeft: f ? true : gloveLeft, type, zones: m.team ? EVERY : zones, off: how === 'solo' ? 0.05 : 0.16, rnd, ...o }) }; m.keys = m.go = null; return m.act;
   }
-  const ZONES = ['GH', 'BH', 'GL', 'BL', 'GH', 'BH', 'GL', 'BL', '5H', '5H', 'TC'];
   function decide(m) { // the one with the puck
     const t = m.team, lv = lvs[t], pass = passes[t], u = up(t, m), l = left(t, m), net = netOf(t), d = dist(m, net), a = Math.abs(Math.atan2(l, Math.max(0.1, NET_U - u))), W = tac[t], again = M.lastSave && M.t - M.lastSave.t < 2 && t === 0, foe = nearest(foes(t), m), tight = foe ? dist(foe, m) : 9, ahead = foes(t).filter(o => up(t, o) > u - 0.3), alone = u > 4 && foes(t).every(o => dist(o, net) > d - 0.4), more = mates(t).length - foes(t).length;
     if (M.out[1 - t] && u > PULL.from && u < BLUE_U + 1 && open(P, net, t, 0.7) && rnd() < (u > 0 ? PULL.try : PULL.try / 4)) return plan(m, 'wrist', 'far', { off: PULL.off * (1 + (NET_U - u) / 20), moves: [] }); // at the empty net, from far away: it often goes wide
