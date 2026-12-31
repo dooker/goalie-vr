@@ -189,7 +189,7 @@ export function buildMenu(scene) {
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, progress: extra.progress, react: extra.react, backup: extra.backup });
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep });
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,

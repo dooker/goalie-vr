@@ -15,6 +15,7 @@ import { PRIZES, owns, howToGet, nextPrize, maskName } from './tasks.js';
 import { MASKS } from './masks.js';
 import { PLANS, ageOf, ratingOf, saysOf, offersOf, lineOf, strongText } from './career.js';
 import { wrap } from './notes.js';
+import { prepText } from './prep.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
 export const th = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
 const capital = s => s[0].toUpperCase() + s.slice(1);
@@ -51,7 +52,7 @@ export function buildGamePages({ text, fit, button, row, back, left, figure, bad
     box(g, 50, 558, 924, 182); net(g, 76, 578, 216, 116, aims ? Y.weak : [], s.gloveLeft); const x = 322; text(g, 'Their coach', x, 582, 24, SOFT, 'left', 400); button('aims:' + (aims ? 'off' : 'on'), 744, 568, 218, 50, false, '#24506e'); fit(g, aims ? 'Aims at you: on' : 'Aims at you: off', 853, 594, 26, 200, '#fff', 600);
     if (!aims) lines(g, 'They shoot everywhere alike, whatever you are weak at.', x, 650, 30, 620); else if (!Y.weak.length) lines(g, Y.shots < 20 ? 'They know too little of you: shots will come everywhere. After 20 shots they have a plan.' : 'They found no weak spot. Shots will come everywhere.', x, 650, 30, 620); else { const sp = Y.spots.find(o => o.zone === Y.weak[0]); left(g, `Shoot ${Y.weak.map(nameOf).join(' and ')}`, x, 638, 38, 630, YEL, 800); left(g, `You saved ${sp.percent}% there lately, ${Y.percent}% of all shots.`, x, 680, 28, 630); left(g, tipFor(Y.weak[0]), x, 716, 27, 630, SOFT, 400); }
     box(g, 50, 752, 924, 92, '#24506e'); starAt(g, 86, 798, 20, YEL); text(g, "Your coach's challenge", 122, 777, 24, SOFT, 'left', 400); left(g, s.task, 122, 816, 36, 520, '#fff', 800); const p = nextPrize(s.coach.done); if (p) { const n = p.at - s.coach.done; text(g, n === 1 ? 'Do it and you win' : `${n} more until`, 954, 777, 24, SOFT, 'right', 400); g.font = '600 28px system-ui, sans-serif'; const t = prizeText(p); text(g, t, 954, 816, Math.min(28, 28 * 290 / g.measureText(t).width), YEL, 'right'); } else text(g, `${s.coach.done} done`, 954, 798, 30, YEL, 'right');
-    button('page:season', 50, 864, 260, 122); text(g, 'Back', 180, 927, 42, '#fff', 'center'); button('season:play', 324, 864, 650, 122, false, RED); text(g, 'Start the game', 649, 928, 52, '#fff', 'center');
+    button('page:season', 50, 864, 180, 122); text(g, 'Back', 140, 927, 42, '#fff', 'center'); button('page:prep', 244, 864, 270, 122, s.prep.minutes > 0); text(g, 'Warm-up', 379, 903, 36, '#fff', 'center'); fit(g, prepText(s.prep), 379, 947, 29, 246, SOFT); button('season:play', 528, 864, 446, 122, false, RED); text(g, 'Start the game', 751, 928, 50, '#fff', 'center');
   }
 
   /* ---------- your career ---------- */

@@ -13,6 +13,7 @@ import { percent } from './stats.js';
 import { RIVAL, heatOf } from './rivals.js';
 import { textOf } from './resume.js';
 import { ageOf, strongText } from './career.js';
+import { prepText } from './prep.js';
 import { buildGamePages, th } from './gamepages.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a';
 const hours = m => (m < 90 ? `${Math.max(5, Math.round(m / 5) * 5)} minutes` : `${Math.round(m / 60)} hours`), REAL = 1.35; // a game takes longer than its clock
@@ -36,7 +37,7 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
     const { minutes, periods } = s.game, w = s.record, [them, us] = s.clubs, own = us.level ?? s.level; text(g, 'Play a game', 50, 56, 54); if (w.won + w.lost) text(g, `${w.won} won, ${w.lost} lost`, 974, 58, 32, YEL, 'right');
     card(g, 'club:1', 50, 98, 440, 150, us, own, 'Your team'); card(g, 'club:0', 534, 98, 440, 150, them, s.level, 'The other team'); text(g, 'v', 512, 172, 34, SOFT, 'center');
     row(g, 'Period', 264, LENGTHS.map(m => ['len:' + m, m + ' min', m === minutes]), 62); row(g, 'Periods', 336, [[1, 'One'], [3, 'Three']].map(([n, t]) => ['per:' + n, t, n === periods]), 62); row(g, 'Show first', 408, [['full', 'Tunnel and all'], ['short', 'Short'], ['off', 'None']].map(([id, t]) => ['intro:' + id, t, s.intro === id]), 62);
-    row(g, 'Where', 480, [['where:home', hallOf(us).name, !s.game.away], ['where:away', hallOf(them).name, !!s.game.away]], 62); button('page:speeds', 50, 554, 924, 58); fit(g, `${them.name}: shots ${s.speed}, skating ${s.skate}, passes ${s.pass} km/h`, 512, 584, 30, 880, '#fff', 600);
+    row(g, 'Where', 480, [['where:home', hallOf(us).name, !s.game.away], ['where:away', hallOf(them).name, !!s.game.away]], 62); button('page:prep', 50, 554, 400, 58, s.prep.minutes > 0); fit(g, `Warm-up: ${prepText(s.prep)}`, 250, 584, 30, 370, '#fff', 600); button('page:speeds', 464, 554, 510, 58); fit(g, `${them.name}: shots ${s.speed}, skating ${s.skate}, passes ${s.pass} km/h`, 719, 584, 30, 480, '#fff', 600);
     const gap = own - s.level; [alike(them, us) ? `The colors are too much alike: ${them.name} wears its second jersey.` : gap ? `${gap > 0 ? us.name : them.name} is ${Math.abs(gap)} ${Math.abs(gap) > 1 ? 'levels' : 'level'} above: ${gap > 0 ? 'less' : 'more'} work for you.` : 'Both teams are equally good. Press a team to change it.', `With the stops it takes about ${hours(minutes * periods * REAL)}. A or X: pause.`].forEach((t, i) => fit(g, t, 512, 644 + i * 40, 28, 924, i ? SOFT : YEL));
     const P = s.paused.single, y = P ? 794 : 724, h = P ? 72 : 138; if (P) { button('resume', 50, 712, 924, 74, false, RED); fit(g, `Carry on: ${P.bout.clubs[1].name} ${textOf(P)}`, 512, 751, 42, 890, '#fff', 600); }
     button('play', 50, y, 600, h, false, P ? undefined : RED); fit(g, P ? 'Start a new game instead' : 'Start the game', 350, y + h / 2 + 2, P ? 36 : 52, 570, '#fff', 600); button('solo', 664, y, 310, h, false, P ? undefined : BLUE); fit(g, 'Only a shootout', 819, y + h / 2 + 2, P ? 34 : 38, 280, '#fff', 600); back(g);

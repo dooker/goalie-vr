@@ -5,6 +5,7 @@ import { VOLUMES, STEP } from './volume.js';
 import { MINUTES, sessionFor } from './session.js';
 import { dayText, SOME, change } from './progress.js';
 import { LIGHTS, SPOTS, sumOf } from './react.js';
+import { PREPS, PREP_MINUTES, prepFor } from './prep.js';
 import { wrap } from './notes.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
 const BAR = { x: 390, w: 440, y: i => 262 + i * 142 }; // the sliders for the sound
@@ -22,7 +23,7 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
     VOLUMES.forEach(([id, name, about], i) => {
       const y = BAR.y(i), v = s.vol[id], dumb = id === 'voice' && !s.talks, off = dumb || s.sounds === 'few' && id !== 'play', at = BAR.x + BAR.w * v / 100, on = hovered() === 'slide:' + id; if (!dumb) area('slide:' + id, BAR.x - 40, y - 44, BAR.w + 80, 88);
       left(g, name, 50, y, 38, 300, off ? '#7d93a3' : '#fff'); g.fillStyle = DARK; g.beginPath(); g.roundRect(BAR.x - 10, y - 10, BAR.w + 20, 20, 10); g.fill(); g.fillStyle = off ? '#3a5870' : BLUE; g.beginPath(); g.roundRect(BAR.x - 10, y - 10, at - BAR.x + 20, 20, 10); g.fill();
-      g.fillStyle = off ? '#7d93a3' : '#fff'; g.beginPath(); g.arc(at, y, 27, 0, 7); g.fill(); if (on) { g.lineWidth = 7; g.strokeStyle = YEL; g.stroke(); } text(g, dumb ? '–' : v ? v + '%' : 'off', 974, y, 40, off ? '#7d93a3' : '#fff', 'right'); left(g, dumb ? 'This browser has no voice of its own, so nobody comments here.' : about, 50, y + 58, 27, 924, dumb ? YEL : SOFT, 400);
+      g.fillStyle = off ? '#7d93a3' : '#fff'; g.beginPath(); g.arc(at, y, 27, 0, 7); g.fill(); if (on) { g.lineWidth = 7; g.strokeStyle = YEL; g.stroke(); } text(g, dumb ? '–' : v ? v + '%' : 'off', 974, y, 40, off ? '#7d93a3' : '#fff', 'right'); left(g, dumb ? 'His recordings could not be loaded. Open this page again to try once more.' : about, 50, y + 58, 27, 924, dumb ? YEL : SOFT, 400);
     });
     fit(g, s.sounds === 'few' ? 'Only shots and saves: the crowd, the music and the commentator are silent.' : 'Drag a slider. When you let go, you hear how loud it is.', 512, 838, 28, 924); back(g, 'page:settings');
   }
@@ -36,6 +37,15 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
     });
     fit(g, s.you.weak.length ? 'Press one and it starts. The middle part goes where you save least.' : `Press one and it starts. After ${Math.max(1, 20 - s.you.shots)} more shots it also knows your weak spot.`, 512, 716, 28, 924);
     button('react', 50, 746, 924, 112, false, BLUE); text(g, 'Reaction lights', 80, 786, 40); const last = s.reacts.at(-1); left(g, last ? `Touch the lights as fast as you can. Last time ${last[1]} ms, best ${Math.min(...s.reacts.map(r => r[1]))} ms.` : `${LIGHTS} lights round you: touch each one as fast as you can. A good warm-up.`, 80, 830, 27, 864, SOFT, 400); back(g);
+  }
+  // The warm-up before a game: how long, which one, and what is in it.
+  function prep(g, s) {
+    const { minutes, kind } = s.prep, w = 298; text(g, 'Warm-up before a game', 50, 56, 54); row(g, 'How long', 104, PREP_MINUTES.map(m => ['prepmin:' + m, m ? m + ' min' : 'None', m === minutes]), 84);
+    PREPS.forEach((p, i) => {
+      const x = 50 + i * (w + 15), on = !!minutes && p.id === kind, parts = prepFor({ minutes: minutes || 10, kind: p.id }), step = 88; button('prep:' + p.id, x, 212, w, 566, on, DARK); left(g, p.name, x + 20, 252, 40, w - 40, '#fff', 800); left(g, p.note, x + 20, 296, 25, w - 40, SOFT, 400);
+      parts.forEach((q, n) => { const y = 326 + n * 74; g.fillStyle = on ? 'rgba(0,0,0,.22)' : '#102c3f'; g.beginPath(); g.roundRect(x + 14, y, w - 28, 66, 10); g.fill(); left(g, q.title, x + 28, y + 34, 27, w - (minutes ? 124 : 56)); if (minutes) text(g, clock(q.seconds), x + w - 28, y + 35, 25, YEL, 'right'); });
+    });
+    fit(g, minutes ? 'Your own team shoots at you. Nothing counts, and then the game begins.' : 'None: the game begins at once. Press a warm-up, or a time.', 512, 818, 29, 924, YEL, 600); back(g, 'page:' + (s.from === 'scout' ? 'scout' : 'game'), s.from === 'scout' ? 'Back to the report' : 'Back to the game');
   }
   // After it: how each part went, as a tab of the results.
   function session(g, s) {
@@ -81,5 +91,5 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
     text(g, 'Backup and move', 50, 72, 56); fit(g, `In this browser: ${s.kept}.`, 512, 140, 30, 924, '#fff', 600); let y = 200; for (const [head, t] of [['It is only here', 'Clearing the data of the browser deletes it. The game from the web and the one from your computer each keep their own.'], ['Save it to a file', 'Leave VR. On the first page of the game press “Save a backup”. The file goes to the downloads.'], ['Put it somewhere else', 'Open the game there, press “Load a backup” on the first page and choose the file. It replaces what is there; the game asks first.']]) { box(g, 50, y, 924, 196); text(g, head, 80, y + 40, 38, YEL); lines(g, t, 80, y + 90, 29, 864, '#fff', 400, 3); y += 210; }
     back(g, 'page:settings');
   }
-  return { sound, training, session, coach, progress, react: reaction, backup };
+  return { sound, training, prep, session, coach, progress, react: reaction, backup };
 }

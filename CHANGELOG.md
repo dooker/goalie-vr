@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.24.0 (preview), 2026-12-31
+
+- **A warm-up before a game:** 5, 7 or 10 minutes, in three ways, each after what real teams do. Goalie coach: hands, pads, then moving. Team: hash marks, half circle,
+  blue line, 2 on 1. College: two lines, rushes and the umbrella. Your own team shoots at you, in its own jerseys, while the hall fills up. Nothing of it counts.
+- **The commentator has a voice of his own,** also on the Quest, where the browser has none. He is loud: "Top shelf!", "What a save!", and "Mayday!" for a goal that
+  decides a game. He knows all 30 teams of the game; a team with a name you typed is "the home team" or "the visitors". The crowd steps back while he speaks.
+
 ## 0.23.0 (preview), 2026-12-31
 
 - **Carry on with a game you left:** a game is kept at every whistle. Leave it, close the browser or take the headset off, and "Carry on" goes on from there with
