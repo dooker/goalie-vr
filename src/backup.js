@@ -12,7 +12,7 @@ export function read(text) {
 export const from = storage => { const o = {}; for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (OURS.test(k)) o[k] = storage.getItem(k); } return o; };
 export function about(data) {
   const n = k => { const v = parse(data[k]); return Array.isArray(v) ? v.length : 0; }, road = parse(data['goalie-trainer-career'])?.career, coach = parse(data['goalie-trainer-coach']);
-  return { rounds: n('goalie-trainer-rounds'), games: n('goalie-trainer-games'), saves: Object.keys(data).filter(k => /^goalie-trainer-save:/.test(k)).length, career: road?.year > 0 ? road.year : 0, challenges: Number.isInteger(coach?.done) ? coach.done : 0 };
+  return { rounds: n('goalie-trainer-rounds'), games: n('goalie-trainer-games'), saves: Object.keys(data).filter(k => /^goalie-trainer-save:(?!week-)/.test(k)).length, career: road?.year > 0 ? road.year : 0, challenges: Number.isInteger(coach?.done) ? coach.done : 0 };
 }
 export const aboutText = a => [`${a.rounds} ${a.rounds === 1 ? 'round' : 'rounds'}`, `${a.games} ${a.games === 1 ? 'game' : 'games'}`, `${a.saves} kept ${a.saves === 1 ? 'save' : 'saves'}`, a.career ? `a career in season ${a.career}` : 'no career', `${a.challenges} ${a.challenges === 1 ? 'challenge' : 'challenges'} done`].join(', ');
 // Puts it in place of what is there. When the browser runs out of room everything goes back to how it was, and it throws.

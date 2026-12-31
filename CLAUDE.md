@@ -98,3 +98,6 @@ WebXR ice hockey goalie trainer, target device Meta Quest 2 with Touch controlle
 - Performance budget is tight on Quest 2: no shadows, few draw calls, instanced crowd.
 - Third-party code goes in `vendor/` with its license, and is listed in `THIRD_PARTY_NOTICES.md`.
 - First run on a real Quest 2: 2026-12-29, over USB (`npm run quest`). 90 fps, and the catcher and blocker (`src/gear.js`) sit right on the hands: do not change how they sit unless asked.
+- Rituals are in `src/rituals.js` (pure; the bottle is drawn by `src/bottle.js`), the interview in `src/press.js`, the finished careers in `src/fame.js` (drawn by `src/ceremony.js`), plays of the week in `src/week.js`, mascots in `src/antics.js` (drawn by `src/mascot.js`). What an interview changes is used up by the next game. `sayGoodbye` in `src/main.js` saves the career in the Hall of Fame before the show starts: keep it in that order.
+- Plays of the week are saved as `goalie-trainer-save:week-…`: the backup copies leave them out, and the list of kept saves must not show them.
+- `src/newsprint.js` prints the front page twice: on the menu and on the wall of the locker room.

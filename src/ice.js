@@ -23,6 +23,9 @@ export const ICE = {
   body(rate) { const a = low(480, rate); return make(rate, 0.24, (t, x) => 2.2 * a(x) * Math.exp(-t / 0.022) + ring(t, [[74, 0.9, 0.05]])); },
   mask(rate) { const a = low(5000, rate); return make(rate, 0.35, (t, x) => 0.6 * a(x) * Math.exp(-t / 0.004) + ring(t, [[1540, 0.8, 0.05], [2380, 0.5, 0.035], [690, 0.6, 0.04]])); },
   glove(rate) { const a = low(3400, rate); return make(rate, 0.2, (t, x) => 1.5 * a(x) * Math.exp(-t / 0.01) + ring(t, [[165, 0.8, 0.03], [330, 0.3, 0.018]])); },
+  // a stick blade that roughs up the crease, and water out of a squeezed bottle
+  scrape(rate) { const a = low(5200, rate), b = low(900, rate); return make(rate, 0.42, (t, x) => (a(x) - b(x)) * Math.min(1, t / 0.08) * Math.max(0, 1 - t / 0.42) * (0.6 + 0.4 * Math.sin(TAU * 31 * t))); },
+  squirt(rate) { const a = low(6500, rate), b = low(2600, rate); return make(rate, 0.26, (t, x) => (a(x) - b(x)) * Math.min(1, t / 0.02) * Math.max(0, 1 - t / 0.25) ** 0.6 + 0.12 * Math.sin(TAU * (700 + 900 * t) * t) * Math.exp(-t / 0.05)); },
   // one push of a skate: the edge bites, scrapes and lets go
   skate(rate) { const a = low(7500, rate), b = low(2100, rate); return make(rate, 0.36, (t, x) => (a(x) - b(x)) * Math.min(1, t / 0.05) * Math.max(0, 1 - t / 0.34) ** 1.5 * (0.72 + 0.28 * Math.sin(TAU * (54 - 50 * t) * t))); },
 };

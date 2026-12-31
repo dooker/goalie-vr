@@ -91,6 +91,7 @@ function boards() { // sixteen of them round the rink, twice: the team itself, i
 }
 // What stands behind the benches: a wall with the name of the team, and the doors.
 // What the walls behind the benches say: [the others, you].
+export const topNow = () => TOP; // how high the roof of this hall hangs
 export const frontNow = () => FRONT; // how far from the boards the stand of this hall begins
 export const walls = { worn: [CLUBS[1], CLUBS[0]], paint: () => {} };
 export function benches(scene) { // and the tunnels, in the same mesh: one picture has it all, the upper half for these walls

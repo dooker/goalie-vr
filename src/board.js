@@ -47,7 +47,7 @@ export function buildMenu(scene) {
   function draw(state) {
     last = state; buttons = []; const { g } = p;
     g.fillStyle = NAVY; g.fillRect(0, 0, W, H); g.fillStyle = RED; g.fillRect(0, 0, W, 14);
-    const page = { settings, speeds, picture, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? state.result.fun ? pages.funend(g, state) : state.page === 'paper' && state.result.match?.paper ? pages.paper(g, state) : results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
+    const page = { settings, speeds, picture, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? state.result.fun ? pages.funend(g, state) : state.page === 'press' && state.result.match?.press ? pages.press(g, state) : state.page === 'paper' && state.result.match?.paper ? pages.paper(g, state) : results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
     api.covered = !!(state.space || state.result); p.tex.needsUpdate = true;
   }
   function menu(g, s) {

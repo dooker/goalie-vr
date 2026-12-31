@@ -7,7 +7,11 @@ import { MASKS } from './masks.js';
 import { euro } from './money.js';
 import { owns, howToGet } from './tasks.js';
 import { trophiesOf } from './trophies.js';
-import { titleOf } from './keeps.js';
+import { titleOf, touchOf } from './keeps.js';
+import { DAYS, whenOf } from './week.js';
+import { rankOf } from './fame.js';
+import { css, hex } from './paint.js';
+import { ink } from './clubs.js';
 import { TEN, dayIn } from './daily.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
 export const onWall = keeps => [...keeps].sort((a, b) => b.kmh - a.kmh).slice(0, 4); // the four that hang on the wall of the dressing room
@@ -20,15 +24,39 @@ export function buildFunPages({ text, fit, button, back, hovered, end }) {
 
   // The six tiles.
   function extras(g, s) {
-    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length, big = Object.values(s.arcade.moments), today = dayIn(s.daily, s.today), some = l => l.some(Boolean); text(g, 'Extras', 50, 60, 56);
-    [['page:moments', 'Big moments', ['One goal up, 60 seconds left.', 'Or five on three. Or game seven.'], big.length ? `${big.length} ${big.length === 1 ? 'medal' : 'medals'}, ${big.filter(v => v === 3).length} gold` : 'Six of them wait for you', big.length ? YEL : SOFT],
-      ['page:daily', 'Shot of the day', ['Ten shots, the same for', 'everyone today. One try.'], today ? today.marks.length === TEN ? `Today: ${today.points} points` : `${TEN - today.marks.length} shots to go` : 'Today’s ten are waiting', today?.marks.length === TEN ? SOFT : YEL],
-      ['page:storm', 'Puck storm', ['Faster and faster. Three', 'goals and it is over.'], best ? `Best: ${best[0]} points` : 'No record yet', best ? YEL : SOFT],
-      ['page:skills', 'Skills night', ['Breakaways, the hardest shot,', 'and 60 seconds of saves.'], some(m) ? `${m[2]} gold, ${m[1]} silver, ${m[0]} bronze` : 'No medals yet', some(m) ? YEL : SOFT],
-      ['page:tofix', 'Goals to fix', ['The goals you let in, until you', 'have stopped each one twice.'], n ? `${n} ${n === 1 ? 'goal waits' : 'goals wait'} for you` : 'Nothing to fix right now', n ? YEL : SOFT],
-      ['page:room', 'Your dressing room', ['Your gear, your masks and', 'your best saves.'], all ? `${all} ${all === 1 ? 'trophy' : 'trophies'}` : 'An empty shelf, for now', all ? YEL : SOFT]].forEach(([id, name, about, say, c], i) => {
-      const x = 50 + i % 2 * 468, y = 108 + Math.floor(i / 2) * 254; button(id, x, y, 456, 240); left(g, name, x + 26, y + 50, 44, 404, '#fff', 800); about.forEach((t, k) => left(g, t, x + 26, y + 104 + k * 36, 29, 404, SOFT, 400)); left(g, say, x + 26, y + 202, 31, 404, c);
+    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length, big = Object.values(s.arcade.moments), today = dayIn(s.daily, s.today), some = l => l.some(Boolean), W = s.week.length, F = s.fame.length; text(g, 'Extras', 50, 58, 54);
+    [['page:week', 'Plays of the week', 'Your five best saves, as a show', W ? `${W} ${W === 1 ? 'save' : 'saves'} so far` : 'Your next great save is the first', W ? YEL : SOFT],
+      ['page:moments', 'Big moments', 'One goal up, 60 seconds left', big.length ? `${big.length} ${big.length === 1 ? 'medal' : 'medals'}, ${big.filter(v => v === 3).length} gold` : 'Six of them wait for you', big.length ? YEL : SOFT],
+      ['page:daily', 'Shot of the day', 'Ten shots, the same for everyone', today ? today.marks.length === TEN ? `Today: ${today.points} points` : `${TEN - today.marks.length} shots to go` : 'Today’s ten are waiting', today?.marks.length === TEN ? SOFT : YEL],
+      ['page:storm', 'Puck storm', 'Faster and faster. Three goals: over', best ? `Best: ${best[0]} points` : 'No record yet', best ? YEL : SOFT],
+      ['page:skills', 'Skills night', 'Breakaways, hard shots, 60 seconds', some(m) ? `${m[2]} gold, ${m[1]} silver, ${m[0]} bronze` : 'No medals yet', some(m) ? YEL : SOFT],
+      ['page:tofix', 'Goals to fix', 'Stop each goal you let in, twice', n ? `${n} ${n === 1 ? 'goal waits' : 'goals wait'} for you` : 'Nothing to fix right now', n ? YEL : SOFT],
+      ['page:room', 'Your dressing room', 'Your gear, masks and best saves', all ? `${all} ${all === 1 ? 'trophy' : 'trophies'}` : 'An empty shelf, for now', all ? YEL : SOFT],
+      ['page:fame', 'Hall of Fame', 'The careers you have finished', F ? `${F} ${F === 1 ? 'number hangs' : 'numbers hang'} in the roof` : 'Your number could hang there', F ? YEL : SOFT]].forEach(([id, name, about, say, c], i) => {
+      const x = 50 + i % 2 * 468, y = 104 + Math.floor(i / 2) * 193; button(id, x, y, 456, 183); left(g, name, x + 24, y + 44, 41, 408, '#fff', 800); left(g, about, x + 24, y + 94, 28, 408, SOFT, 400); left(g, say, x + 24, y + 144, 30, 408, c);
     }); back(g);
+  }
+
+  /* ---------- plays of the week (week.js) ---------- */
+  function week(g, s) {
+    const l = s.week; text(g, 'Plays of the week', 50, 60, 54); text(g, `The last ${DAYS} days`, 974, 62, 30, SOFT, 'right', 400);
+    if (!l.length) { fit(g, 'Nothing for the show yet.', 512, 360, 50, 924, '#fff', 600); ['Your best saves come here by themselves, after every round and game.', 'The five best of the last seven days make the show.'].forEach((t, i) => fit(g, t, 512, 440 + i * 48, 31, 924)); return back(g, 'page:extras'); }
+    l.forEach((o, i) => { const y = 108 + i * 122; button('watch:w' + i, 50, y, 924, 112, false, i ? undefined : '#6b5310'); text(g, i + 1, 112, y + 59, 72, i ? '#fff' : YEL, 'center', 800); left(g, titleOf(o), 184, y + 40, 40, 760, '#fff', 800); left(g, [touchOf(o.part), o.vs ? `against ${o.vs}` : 'in training', whenOf(o)].join(', '), 184, y + 82, 28, 760, SOFT, 400); });
+    button('countdown', 50, 730, 924, 126, false, RED); fit(g, l.length > 1 ? `▶  Play the show: ${l.length} to 1` : '▶  Play it', 512, 796, 52, 860, '#fff', 700); back(g, 'page:extras');
+  }
+
+  /* ---------- the end of a career (fame.js) ---------- */
+  function shirt(g, x, y, s, L) { const [a, b] = L.club.paint.map(p => css(hex(p))), I = ink(L.club.paint); g.fillStyle = a; g.fillRect(x, y, s * 0.6, s); g.strokeStyle = '#e2bd55'; g.lineWidth = 5; g.strokeRect(x + 4, y + 4, s * 0.6 - 8, s - 8); g.fillStyle = b; g.fillRect(x + 8, y + s * 0.2, s * 0.6 - 16, 4); g.fillRect(x + 8, y + s * 0.8, s * 0.6 - 16, 4); fit(g, L.name || L.club.name, x + s * 0.3, y + s * 0.12, s * 0.1, s * 0.5, I.fill, 800); text(g, L.no, x + s * 0.3, y + s * 0.51, s * 0.42, I.fill, 'center', 800); fit(g, rankOf(L), x + s * 0.3, y + s * 0.9, s * 0.07, s * 0.52, I.fill, 700); }
+  function farewell(g, s) {
+    const L = s.bye; if (!L) return back(g, 'page:season'); text(g, 'The end of a career', 50, 60, 54); fit(g, 'Your team hangs your number in the roof, and nobody will wear it again.', 512, 118, 31, 924); shirt(g, 62, 160, 430, L);
+    text(g, 'Number', 370, 186, 28, SOFT, 'left', 400); button('bye:-', 370, 206, 110, 96); text(g, '–', 425, 256, 60, '#fff', 'center'); text(g, L.no, 560, 256, 72, YEL, 'center', 800); button('bye:+', 640, 206, 110, 96); text(g, '+', 695, 256, 60, '#fff', 'center'); button('bye:name', 770, 206, 204, 96); fit(g, L.name ? 'Other name' : 'Your name', 872, 256, 34, 184, '#fff', 600);
+    const rows = [['Seasons', L.seasons], ['Games', L.games], ['Saved', L.percent == null ? '–' : `${L.percent}%`], ['Titles', L.titles], ['Star of the game', L.stars], ['Best league', LEVELS[L.top].name]]; rows.forEach(([k, v], i) => { const y = 322 + i * 45; box(g, 370, y, 604, 40); left(g, k, 390, y + 21, 27, 320, SOFT, 400); text(g, v, 954, y + 21, 29, '#fff', 'right'); });
+    ['The career ends for good after this.', 'What you won stays: trophies, prizes, money and your statistics.'].forEach((t, i) => fit(g, t, 512, 640 + i * 42, 30, 924, i ? SOFT : YEL)); button('bye:go', 50, 730, 924, 126, false, RED); text(g, 'Say goodbye', 512, 796, 54, '#fff', 'center'); back(g, 'page:season', 'Not yet');
+  }
+  function fame(g, s) {
+    const l = s.fame; text(g, 'Hall of Fame', 50, 60, 54); if (!l.length) { fit(g, 'No number hangs here yet.', 512, 360, 50, 924, '#fff', 600); ['Play a career of at least one season. When you end it, there is a ceremony,', 'and your number goes up in the roof of your hall.'].forEach((t, i) => fit(g, t, 512, 440 + i * 48, 31, 924)); return back(g, 'page:extras'); }
+    text(g, `${l.length} in the roof`, 974, 62, 30, SOFT, 'right', 400); l.forEach((L, i) => { const x = 50 + i % 3 * 316, y = 108 + Math.floor(i / 3) * 382; box(g, x, y, 292, 370); shirt(g, x + 71, y + 14, 250, L); fit(g, `${L.seasons} ${L.seasons === 1 ? 'season' : 'seasons'}, ${L.games} games`, x + 146, y + 290, 25, 270, '#fff', 600); fit(g, [L.percent == null ? '' : `${L.percent}% saved`, L.titles ? `${L.titles} ${L.titles === 1 ? 'title' : 'titles'}` : '', L.medals ? `${L.medals} ${L.medals === 1 ? 'medal' : 'medals'}` : ''].filter(Boolean).join(', '), x + 146, y + 322, 23, 270); fit(g, new Date(L.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), x + 146, y + 352, 20, 270); });
+    back(g, 'page:extras');
   }
 
   function tofix(g, s) {
@@ -81,5 +109,5 @@ export function buildFunPages({ text, fit, button, back, hovered, end }) {
     best.forEach((o, i) => { const x = 50 + i % 2 * 468, y = 556 + Math.floor(i / 2) * 96; button('watch:' + o.id, x, y, 456, 86); left(g, '▶  ' + titleOf(o), x + 22, y + 44, 31, 414); });
     [['page:gear', 'Your gear'], ['page:keeps', `All saves (${s.keeps.length})`], ['page:shop', `Shop: ${euro(s.purse.money)}`]].forEach(([id, t], i) => { button(id, 50 + i * 312, 764, 300, 96, false, i ? undefined : BLUE); fit(g, t, 200 + i * 312, 814, 36, 276, '#fff', 600); }); back(g, 'page:extras');
   }
-  return { extras, tofix, storm, skills, funend, room };
+  return { week, farewell, fame, extras, tofix, storm, skills, funend, room };
 }

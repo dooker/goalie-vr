@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.35: the mascots, the interview after a game, your number going up in the roof, and the other goalie with the paper on the wall](docs/gameday.jpg)
+
 ![New in 0.34: the main menu is a locker room, with your teammates on the benches and a door to the ice](docs/locker.jpg)
 
 ![New in 0.33: the goalie coach off to the side, shapes for your own mask, and the slider for the second puck](docs/shapes.jpg)
@@ -246,7 +248,10 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - **Scrums:** cover the puck with an attacker close and your defenders may step in. Push along with the blocker; more than two pushes, and your team may pay for it.
 - **Stick gone?** A bump can knock it out of your hand. Reach down and touch it with the blocker (on a computer: go down), or wait for a teammate to give you his.
 - **Loose puck?** Put the catcher down on it and close it: a whistle, and a face-off. Your stick can knock the puck off an attacker who comes close.
-- **You won:** your team skates to you one by one. Hold out a hand and tap gloves and helmets. B or Y ends it; on a computer the taps go by themselves.
+- **You won:** your team skates to you one by one and taps your mask. Lean in for helmet to helmet, or hold out a hand. B or Y ends it; on a computer the taps go by themselves.
+- **Rituals:** while the puck is not in play, tap both posts, scrape the ice in your crease with your stick, or close the catcher on the water bottle on the net and bring it to your mouth.
+  What you did before a win becomes your lucky ritual. On a computer: W.
+- **One of the three stars?** A reporter asks two questions. Your answers change the crowd and the other team in your next game, your coach's trust and the paper.
 - **Leave and carry on:** a game is kept at every whistle. "Carry on" on the same page goes on from the last one, also after you closed the browser. Its highlights begin
   where you came back. A new game replaces it; its shots still count in Stats.
 
@@ -278,6 +283,7 @@ three against the league's best scorers. It does not count for the season. Winni
 and teams make their offers: press the one you sign for. Good seasons take you to SM-liiga in two to four years, poor ones keep you where you are. Skipped
 games show the scouts nothing. A career stands next to your own season; neither changes the other.
 
+- **Hall of Fame:** end a career of at least one season, and your number goes up in the roof in a show of its own. It hangs there in every home game after that.
 - **The other goalie:** your team has a second one, and he wants to play. Good games make the coach trust you, bad ones do not. After a very bad start he takes you out in
   the middle of a game. When the other one is to start, stop 15 of 20 shots in training to win your place back, or sit the game out. "Duel on" turns all of this off.
 - **The national team:** after a good season you are called up to the World Cup: U18, U20 or the real one, by your age. Choose one of eight countries. Two groups of four, then semifinals and
@@ -434,6 +440,7 @@ No real brands are included. What you type stays in the headset.
 - `src/opening.js`: the show before a game: who, what and where at each beat; `src/intro.js` draws it; `src/anthem.js`: its music
 - `src/snipers.js`: the star of each team and his trick; `src/lesson.js`: the goalie coach; `src/juggle.js`: two pucks; `src/coachpages.js`: the pages of these two
 - `src/room.js`: the locker room with the menu, `src/mates.js`: the teammates in it
+- `src/rituals.js` and `src/bottle.js`: posts, crease and water bottle; `src/press.js`: the interview; `src/week.js`: plays of the week; `src/fame.js` and `src/ceremony.js`: the end of a career; `src/antics.js` and `src/mascot.js`: the mascots; `src/newsprint.js`: the front page
 - `src/brushes.js`: the mask you paint yourself, `src/easel.js`: the big helmet you paint on; `src/money.js`: contract, pay and shop, `src/moneypage.js`: its page
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands

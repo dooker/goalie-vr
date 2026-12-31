@@ -10,7 +10,9 @@ import { CALLS, REST, areaOf } from './talk.js';
 import { TEAMS, contestNow, endText, gameNow, invited, open, pointsOf, skillsPlace, starsOf, wonIt } from './allstar.js';
 import { wrap } from './notes.js';
 import { METAL } from './funpages.js';
-const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91', PAPERY = '#efe9da', INK = '#1b1a17', FAINT = '#5d584c', SERIF = 'Georgia, "Noto Serif", serif';
+import { printPaper } from './newsprint.js';
+import { TONES, isDone, sumPress } from './press.js';
+const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
 
 export function buildPlayPages({ text, fit, button, back, figure }) {
   const box = (g, x, y, w, h, c = DARK) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); };
@@ -74,14 +76,22 @@ export function buildPlayPages({ text, fit, button, back, figure }) {
 
   /* ---------- the morning paper ---------- */
   function paper(g, s) {
-    const P = s.result.match.paper, ink = (t, x, y, size, w, { a = 'left', b = 400, c = INK, i = '' } = {}) => { const f = z => { g.font = `${i} ${b} ${z}px ${SERIF}`; }; f(size); const k = Math.min(1, w / g.measureText(t).width); f(size * k); g.fillStyle = c; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
-    const para = (t, x, y, size, w, most = 9) => { g.font = `400 ${size}px ${SERIF}`; const l = wrap(t, w, q => g.measureText(q).width).slice(0, most); l.forEach((q, n) => ink(q, x, y + n * size * 1.24, size, w)); return y + l.length * size * 1.24; }, rule = (y, h = 2) => { g.fillStyle = INK; g.fillRect(50, y, 924, h); };
-    g.fillStyle = PAPERY; g.fillRect(22, 20, 980, 816); ink(P.name, 512, 66, 62, 860, { a: 'center', b: 700 }); rule(102, 4); rule(109, 1); ink(`No. ${P.no}`, 50, 128, 22, 200); ink('All the hockey that fits', 512, 128, 22, 400, { a: 'center', i: 'italic' }); ink('Price: one save', 974, 128, 22, 260, { a: 'right' }); rule(146, 1);
-    ink(P.head, 512, 200, 74, 924, { a: 'center', b: 700 }); ink(P.score, 512, 254, 30, 924, { a: 'center', i: 'italic', c: FAINT });
-    const w = 520, h = 292; g.fillStyle = '#cfc8b6'; g.fillRect(50, 282, w, h); if (P.picture) g.drawImage(P.picture, 50, 282, w, h); else { figure(g, 200, 300, 250, s.result.match.clubs[P.won ? 1 : 0], P.won ? 'YOU' : '9'); } g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(50, 282, w, h); ink(P.caption, 50, 594, 22, w, { i: 'italic', c: FAINT });
-    para(P.body.join(' '), 592, 298, 27, 382, 9); rule(620, 1); const others = P.others.slice(0, 4); ink(others.length ? 'Also played' : 'The standing', 50, 648, 27, 420, { b: 700 }); others.forEach((m, i) => ink(`${m.a[0]}${m.a.slice(1).toLowerCase()} – ${m.b[0]}${m.b.slice(1).toLowerCase()}  ${m.score[0]}–${m.score[1]}${m.how ? (m.how === 'overtime' ? ' OT' : ' SO') : ''}`, 50, 684 + i * 32, 25, 430)); if (!others.length) ink('Playoffs: nobody else matters today.', 50, 684, 25, 430);
-    g.fillStyle = INK; g.fillRect(511, 636, 1, 172); ink(`${P.us}: ${P.table}`, 534, 648, 27, 440, { b: 700 }); ink(P.next, 534, 684, 25, 440); g.strokeStyle = FAINT; g.lineWidth = 1.5; g.strokeRect(534, 712, 440, 96); g.font = `italic 400 22px ${SERIF}`; wrap(P.small, 414, q => g.measureText(q).width).slice(0, 3).forEach((q, n) => ink(q, 548, 734 + n * 27, 22, 414, { i: 'italic' }));
-    button('page:stars', 50, 850, 450, 126, false, RED); text(g, 'Stars and numbers', 275, 914, 42, '#fff', 'center'); button('again', 524, 850, 450, 126); fit(g, s.result.match.career ? 'On with your career' : 'On with the season', 749, s.vr ? 898 : 914, 42, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 749, 948, 28, SOFT, 'center', 400);
+    const G = s.result.match, P = G.paper; P.club ??= G.clubs[1]; printPaper(g, P);
+    button('page:stars', 50, 850, 450, 126, false, RED); text(g, 'Stars and numbers', 275, 914, 42, '#fff', 'center'); button('again', 524, 850, 450, 126); fit(g, G.career ? 'On with your career' : G.season ? 'On with the season' : G.cup ? 'On with the World Cup' : 'Play again', 749, s.vr ? 898 : 914, 42, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 749, 948, 28, SOFT, 'center', 400);
+  }
+  // The one from the wall of the dressing room.
+  function front(g, s) { if (!s.front) { fit(g, 'No game yet, no paper yet.', 512, 440, 46, 924, '#fff', 600); return back(g, 'page:main', 'Back to the dressing room'); } printPaper(g, s.front); button('page:main', 50, 850, 924, 126, false, RED); text(g, 'Hang it up again', 512, 914, 46, '#fff', 'center'); }
+
+  /* ---------- the interview (press.js) ---------- */
+  function press(g, s) {
+    const P = s.result.match.press, q = P.qs[P.i], C = { humble: '#2b7a50', proud: '#9c2530', funny: '#1d5fb8' }; text(g, 'You are a star: a few words?', 50, 60, 46); if (!isDone(P)) text(g, `Question ${P.i + 1} of ${P.qs.length}`, 974, 62, 30, YEL, 'right');
+    box(g, 50, 108, 924, 196, '#0f2c40'); g.fillStyle = '#c9d3d9'; g.beginPath(); g.roundRect(94, 142, 46, 74, 23); g.fill(); g.strokeStyle = '#c9d3d9'; g.lineWidth = 7; g.beginPath(); g.arc(117, 196, 38, 0.15, Math.PI - 0.15); g.stroke(); g.fillStyle = '#c9d3d9'; g.fillRect(113, 232, 8, 34); g.fillRect(92, 262, 50, 8);
+    if (q) {
+      lines(g, q.ask, 180, 172, 42, 770, '#fff', 3); q.answers.forEach((a, i) => { const y = 326 + i * 152; button('say:' + i, 50, y, 924, 138, false, C[a.tone]); left(g, TONES[a.tone], 78, y + 32, 27, 300, '#ffe9a8', 700); lines(g, `“${a.say}”`, 78, y + 78, 36, 868, '#fff', 2); });
+      fit(g, 'The fans, your coach and the next team will read it.', 512, 806, 29, 924); button('page:paper', 50, 850, 924, 126); text(g, 'No comment', 512, 914, 44, '#fff', 'center'); return;
+    }
+    const R = sumPress(P); left(g, 'Tomorrow in the paper:', 180, 146, 28, 770, SOFT, 400); lines(g, `“${R.quote}”`, 180, 200, 40, 770, YEL, 3); R.words.forEach((t, i) => { const y = 336 + i * 104; box(g, 50, y, 924, 90); fit(g, t, 512, y + 47, 38, 860, '#fff', 600); });
+    button('page:paper', 50, 850, 924, 126, false, RED); text(g, 'Read the paper', 512, 914, 48, '#fff', 'center');
   }
 
   /* ---------- All-Star weekend ---------- */
@@ -102,5 +112,5 @@ export function buildPlayPages({ text, fit, button, back, figure }) {
     if (!open(S)) { fit(g, endText(T), 512, 730, 54, 924, wonIt(T) ? YEL : '#fff', 800); if (wonIt(T)) fit(g, 'The trophy stands on your shelf, and the mask “All-Star” is yours.', 512, 790, 30, 924); return back(g, 'page:season'); }
     button(id ? 'star:contest' : 'star:play', 50, 724, 924, 132, false, RED); fit(g, id ? SKILLS.find(k => k.id === id).name : `Play the ${T.stage === 'semi' ? 'semifinal' : 'final'}`, 512, 774, 50, 880, '#fff', 600); fit(g, id ? SKILLS.find(k => k.id === id).note : 'Five minutes, three men each, lots of ice', 512, 824, 28, 880, '#ffd0d3'); back(g, 'page:season');
   }
-  return { moments, momentEnd, daily, routes, locker, paper, allstar, areaOf, REST };
+  return { moments, momentEnd, daily, routes, locker, paper, front, press, allstar, areaOf, REST };
 }

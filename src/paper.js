@@ -24,6 +24,20 @@ const LINE = {
 };
 const COACH = { good: ['"I will not say much. I will just smile," said the coach.', '"With a goalie like that you sleep well," said the coach.', '"I would like to frame this one," said the coach.'], fine: ['"We take it and move on," said the coach.', '"Not pretty, but nobody asks in the spring," said the coach.', '"There is more in this team," said the coach.'], bad: ['"We talk about it tomorrow. Not today," said the coach.', '"That one goes in the bin," said the coach.', '"Practice starts at seven," said the coach.'] };
 const SMALL = ['LOST: one mitten, left hand, behind the net. It misses its friend.', 'FOR SALE: skates, size 43, worn by a man who now plays chess.', 'WEATHER: cold inside, too.', 'WANTED: someone who can fold a goalie bag shut.', 'THE RINK CAFE: buns are back. Come before the juniors do.', 'FOUND: eleven pucks on the roof. Ask the caretaker.', 'CORRECTION: the ice was not "a bit wet". It was a pump.', 'TIP OF THE DAY: hang it up to dry. All of it.', 'CHESS CLUB meets on Tuesday. Helmets are not needed.'];
+// A game that belongs to no season: the same paper, with less in it. names: [the others, yours]; seed: anything, it chooses among the headlines.
+export function makeNote(names, seed, game) {
+  const [them, us] = names, n = numberOf(`${seed}`), one = (l, k) => l[Math.floor(n / k) % l.length], story = storyOf(game), won = game.us > game.them, pct = game.shots ? Math.round(100 * game.saves / game.shots) : null, words = { us: cap(us), them: cap(them), n: game.saves, shots: plural(game.shots, 'shot'), score: `${game.us}–${game.them}`, rscore: `${game.them}–${game.us}` }, put = (s, up) => s.replace(/\{(\w+)\}/g, (_, k) => (up && /us|them/.test(k) ? words[k].toUpperCase() : words[k]));
+  const body = [put(LINE[story])]; if (pct != null && game.shots >= 5 && !/zero|wall|alone/.test(story)) body.push(`The goalie stopped ${game.saves} of ${game.shots}, ${pct} percent.`); if (game.star) body.push('The goalie was one of the three stars.'); body.push(one(COACH[won ? (pct >= 88 ? 'good' : 'fine') : story === 'alone' ? 'good' : 'bad'], 7));
+  return { name: PAPER, no: 1 + n % 300, story, won, single: true, head: put(one(HEAD[story], 3), true), score: `${us} ${game.us}, ${them} ${game.them}${game.how ? `, ${game.how === 'overtime' ? 'overtime' : 'shootout'}` : ''}`, body, others: [], table: won ? 'a good evening' : 'better next time', next: 'Next: whenever you like', small: one(SMALL, 11), save: goodNight(story) };
+}
+// The last front page, as it hangs on the wall of your dressing room. picture: a small photo as text; club: whose logo stands there when there is none.
+export const FRONT = 'goalie-trainer-front';
+const TEXTS = ['name', 'story', 'head', 'score', 'table', 'next', 'small', 'us', 'caption'];
+export const frontOf = (P, club, photo, at = Date.now()) => ({ v: 1, at, ...Object.fromEntries(TEXTS.map(k => [k, P[k] ?? ''])), no: P.no, won: !!P.won, single: !!P.single, body: [...P.body], others: P.others.slice(0, 4), quote: P.quote ?? '', club: { name: club.name, paint: [...club.paint], ...(club.logo ? { logo: club.logo } : {}) }, photo: photo ?? '' });
+export function cleanFront(o) {
+  const fine = o?.v === 1 && Number.isFinite(o.at) && Number.isInteger(o.no) && TEXTS.every(k => typeof o[k] === 'string') && Array.isArray(o.body) && o.body.every(s => typeof s === 'string') && Array.isArray(o.others) && o.others.every(m => typeof m?.a === 'string' && m.a && typeof m.b === 'string' && m.b && Array.isArray(m.score)) && typeof o.club?.name === 'string' && Array.isArray(o.club.paint) && o.club.paint.length === 4 && o.club.paint.every(Number.isInteger); if (!fine) return null;
+  return { ...o, quote: typeof o.quote === 'string' ? o.quote : '', photo: /^data:image\/jpeg;base64,/.test(o.photo ?? '') ? o.photo : '' };
+}
 export const goodNight = story => /^(champion|zero|comeback|shootout|overtime|wall|big|playoff|close|win|pulledwon|alone)$/.test(story);
 // S: the season after the game. before: the season before it. game: what storyOf wants. Returns everything there is to print.
 export function makePaper(S, before, game) {

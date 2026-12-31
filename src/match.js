@@ -384,8 +384,9 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
     const top = tops[m.team], v = Math.hypot(m.vx, m.vz), face = m.face ?? P, puck = Math.atan2(face.x - m.x, face.z - m.z), run = Math.atan2(m.vx, m.vz), back = Math.abs(wrap(run - puck)), mine = M.owner === m, live = M.phase === 'live';
     const along = smooth((v - 1.2) / 2.2) * (mine ? 1 : back < 1.9 || v > top * 0.75 ? 1 : 0); let want = puck; if (mine && live) { const net = netOf(m.team), n = Math.atan2(net.x - m.x, net.z - m.z); want = up(m.team, m) > 6 ? n : up(m.team, m) > NET_U - 1 ? run : n; }
     turnTo(m, want + wrap(run - want) * along * (mine && up(m.team, m) > 12 ? 0.45 : 0.9), dt); const e = 1 - Math.exp(-dt * 7), c = Math.cos(m.yaw), s = Math.sin(m.yaw);
-    m.lean += (clamp((m.ax * -c + m.az * s) / 9.8, -0.4, 0.4) - m.lean) * e; m.pitch += (clamp((m.ax * s + m.az * c) / 9.8, -0.25, 0.3) - m.pitch) * e; const on = m.vx * s + m.vz * c, push = smooth((v - 0.6) / 2.4) * (on > 0 ? 1 : 0.45); m.stride += (push - m.stride) * e; m.phase += dt * (0.75 + 0.12 * Math.min(v, 9)) * (m.stride > 0.05 ? 1 : 0);
+    m.lean += (clamp((m.ax * -c + m.az * s) / 9.8, -0.4, 0.4) - m.lean) * e; m.pitch += ((bows(m) ? 0.34 : clamp((m.ax * s + m.az * c) / 9.8, -0.25, 0.3)) - m.pitch) * e; const on = m.vx * s + m.vz * c, push = smooth((v - 0.6) / 2.4) * (on > 0 ? 1 : 0.45); m.stride += (push - m.stride) * e; m.phase += dt * (0.75 + 0.12 * Math.min(v, 9)) * (m.stride > 0.05 ? 1 : 0);
   }
+  const bows = m => !!M.party && !M.party.done && M.party.t > 0 && M.party.order[M.party.i] === m; /* helmet to helmet: he leans in to you */
   function handsOf(m, dt) {
     if (m.keys) { m.keys.t += dt; const L = m.keys.list; m.h = readKeys(L, m.keys.t); delete m.h.t; if (m.keys.t >= L.at(-1).t) m.keys = null; return; }
     const w = M.t * 5.2 + m.beat, to = { ...CARRY, cr: 0.5 }; if (M.owner === m) { const q = Math.sin(w), side = clamp(q * 2.4, -1, 1); Object.assign(to, { a: 0.3 + 0.15 * q, b: 0.96, c: 0.045 * side, y: 0.04 * (1 - side * side), cr: 0.4 }); }
@@ -451,8 +452,8 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
     if (M.phase !== 'over' || !M.winner || M.out[1] || M.party) return false; const all = men.filter(m => m.team === 1 && m.on !== 'box'); for (const m of all) { m.act = m.keys = m.go = m.leave = null; m.off = false; if (m.on === 'bench') Object.assign(m, { on: 'ice', x: BENCH.x - 0.7, z: BENCH.us - 2 + m.slot * 0.8, vx: -1, vz: 0, yaw: -Math.PI / 2, no: m.slot > 4 ? SIXTH : m.no }); }
     all.sort((a, b) => dist(a, you) - dist(b, you)); M.party = { you, off, long, order: all, i: 0, t: 0, taps: 0, tapped: false, done: false, side: all[0].x > you.x ? 1 : -1 }; return true;
   };
-  // You touched him. Returns true when it was his turn.
-  M.tap = () => { const Y = M.party; if (!Y || Y.done || Y.tapped || Y.t < 0.12) return false; Y.tapped = true; Y.taps++; Y.t = Math.max(Y.t, Y.long - 0.45); later.push({ k: 'tap', no: Y.order[Y.i].no, n: Y.taps }); return true; };
+  // You touched him, or helmet touched helmet (how: 'mask'). Returns true when it was his turn.
+  M.tap = (how = 'glove') => { const Y = M.party; if (!Y || Y.done || Y.tapped || Y.t < 0.12) return false; Y.tapped = true; Y.taps++; Y.t = Math.max(Y.t, Y.long - 0.45); later.push({ k: 'tap', no: Y.order[Y.i].no, n: Y.taps, how }); return true; };
   function partyTo(m, dt) {
     const Y = M.party, k = Y.order.indexOf(m), n = k - Y.i, z = Y.you.z + Y.off; m.face = Y.you; if (n < 0) { m.slow = 3.4; const j = k - Y.order.length / 2 + 0.5; m.face = null; return { x: Y.you.x - Y.side * (2.6 + 0.5 * Math.abs(j)) , z: z - 2.2 - 1.6 * k }; }
     if (n) { m.slow = 3.2; return { x: Y.you.x + Y.side * (TAP.gap * n + 0.35), z: z - 0.5 * n }; } m.slow = Math.max(1, Math.min(3.6, dist(m, { x: Y.you.x, z }) * 2.2));

@@ -2,6 +2,24 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.35.0 (preview), 2026-12-31
+
+Before and after the game:
+
+- **Rituals:** tap both posts, scrape your crease until snow lies on it, and take the water bottle off the net with your catcher and drink. The linesman waits a little for you. What you did before a win is
+  your lucky ritual, and the board reminds you. A high goal sends the bottle flying. On a computer: W at a whistle.
+- **Win line:** your team comes by one by one and taps your mask, helmet to helmet if you lean in. A glove still works too. The mascot joins in.
+- **Interview:** when you are one of the three stars, a reporter with a microphone asks you two questions. Humble, proud or funny: it changes the crowd and the other team in your next game, what your coach
+  thinks of you, and what the paper quotes.
+- **Newspaper on the wall:** the front page about your last game hangs framed in the locker room, with the photo. Press it to read it. Every game gets a paper now, not only those of a season.
+
+Career and fun:
+
+- **The other goalie** has his own place in your locker room, with his pads, mask and number. Point at him to hear what he thinks of you.
+- **Hall of Fame:** end a career of at least one season and choose the number and name for your banner. The hall goes dark, the banner goes up, and it hangs there in every home game after that.
+- **Plays of the week:** your five best saves of the last seven days keep themselves. Under Extras they run as a show from 5 to 1, with the announcer.
+- **Mascots:** twelve animals and other creatures, one for each logo. Yours dances and bangs the glass. The one of a home team you visit teases you.
+
 ## 0.34.1 (preview), 2026-12-31
 
 - **Fixed:** your teammates in the locker room look up again when you turn to them.
