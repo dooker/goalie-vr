@@ -23,7 +23,8 @@ export function makeMates({ rnd = Math.random } = {}) {
         const way = m.way === 'talk' && Math.sin(m.t * 2.3) > 0.2 ? 'talk2' : m.way === 'clap' && Math.sin(m.t * 17) > 0 ? 'clap2' : m.way, W = WAYS[way], o = men[PARTNER[i]], speaks = /^talk/.test(way) || /^talk/.test(men[PARTNER[i]].way);
         const to = near[i] && mood >= 0 ? { x: you.x, y: you.y, z: you.z } : m.way === 'low' || m.way === 'rest' && !speaks ? { x: m.x * 0.7, y: 0.1, z: m.z } : speaks ? { x: o.x, y: 1.15, z: o.z } : { x: 0, y: 1.3, z: -1.6 };
         const k = 1 - Math.exp(-dt * (/^clap/.test(way) ? 22 : 5)), slow = 1 - Math.exp(-dt * 3); if (!m.now) { m.now = { bow: W.bow, L: [...W.L], R: [...W.R] }; m.look = { ...to }; }
-        m.now.bow += (W.bow - m.now.bow) * slow; for (const h of ['L', 'R']) { const by = W[h].map((v, j) => (v - m.now[h][j]) * k), far = Math.hypot(...by), most = Math.min(1, 2.2 * dt / (far || 1)); by.forEach((v, j) => { m.now[h][j] += v * most; }); } // no hand is faster than 2.2 m/s for (const j of ['x', 'y', 'z']) m.look[j] += (to[j] - m.look[j]) * slow;
+        m.now.bow += (W.bow - m.now.bow) * slow; for (const h of ['L', 'R']) { const by = W[h].map((v, j) => (v - m.now[h][j]) * k), far = Math.hypot(...by), most = Math.min(1, 2.2 * dt / (far || 1)); by.forEach((v, j) => { m.now[h][j] += v * most; }); } /* no hand is faster than 2.2 m/s */
+        for (const j of ['x', 'y', 'z']) m.look[j] += (to[j] - m.look[j]) * slow;
         const p = build(1, { x: m.x, z: m.z }, { yaw: m.yaw, lean: 0.02 * Math.sin(m.t * 0.4), pitch: m.now.bow, stride: 0, phase: 0 }, { ...CARRY, cr: 0.2 }), at = a => ({ x: a[0], y: a[1], z: a[2] });
         return { ...p, tall: 1, straight: 1, sit: 1, look: { ...m.look }, arms: { L: at(m.now.L), R: at(m.now.R) }, stick: null };
       });

@@ -14,4 +14,7 @@ test('they sit on their bench, feet on the floor, and nothing jumps', () => {
     }
   }
 });
-test('they look up when you turn to them', () => { const M = makeMates({ rnd: dice(3) }), s = SEATS[0], d = Math.hypot(s.x, s.z); let p; for (let i = 0; i < 300; i++) p = M.step(1 / 60, { ...you, dx: s.x / d, dz: s.z / d }); assert.ok(Math.abs(p[0].look.y - 1.6) < 0.05 && Math.abs(p[0].look.x) < 0.05); });
+test('they look up when you turn to them, and away again when you turn away', () => {
+  const M = makeMates({ rnd: dice(3) }), s = SEATS[0], d = Math.hypot(s.x, s.z), at = { ...you, dx: s.x / d, dz: s.z / d }, off = { ...you, dx: -s.x / d, dz: -s.z / d }, run = y => { let p; for (let i = 0; i < 300; i++) p = M.step(1 / 60, y); return Math.hypot(p[0].look.x - you.x, p[0].look.y - you.y, p[0].look.z - you.z); };
+  assert.ok(run(off) > 0.5, 'he minds his own business'); assert.ok(run(at) < 0.05, 'he looks at you'); assert.ok(run(off) > 0.5, 'and away again');
+});

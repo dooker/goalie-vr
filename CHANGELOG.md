@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.34.1 (preview), 2026-12-31
+
+- **Fixed:** your teammates in the locker room look up again when you turn to them.
+
 ## 0.34.0 (preview), 2026-12-31
 
 - **The main menu is a locker room now:** your team's logo on the carpet, your gear on its stand, the masks in their cabinet, and four teammates on the benches. They rest, talk, drink and look up when you turn to
