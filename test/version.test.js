@@ -22,3 +22,12 @@ test('the app icon opens an address that starts VR by itself, and its pictures e
   assert.ok(new URL(m.start_url, 'https://x/y/').searchParams.has('app')); assert.match(read('src/main.js').toString(), /has\('app'\)/);
   for (const i of m.icons) assert.equal(read(i.src).readUInt32BE(16), +i.sizes.split('x')[0], i.src);
 });
+test('an old package.json in the browser does not name the version when the code is newer', async () => {
+  const { running } = await import('../src/version.js'), was = [globalThis.location, globalThis.fetch], OLD = 'Wed, 30 Dec 2026 12:30:00 GMT', NEW = 'Thu, 31 Dec 2026 09:18:36 GMT', asked = [];
+  const file = (version, at) => ({ ok: true, headers: { get: () => at }, json: async () => ({ version }) });
+  try {
+    globalThis.location = { href: 'https://example.test/game/', hostname: 'example.test' }; let offline = false, stored = OLD;
+    globalThis.fetch = async (u, { cache }) => { asked.push(cache); if (!String(u).endsWith('json')) return file('', NEW); if (cache === 'reload') { if (offline) throw new Error('offline'); return file('0.23.0', NEW); } return file(stored === OLD ? '0.15.0' : '0.23.0', stored); };
+    assert.equal((await running()).number, '0.23.0'); offline = true; assert.equal((await running()).number, '0.15.0', 'no connection: still an answer'); stored = NEW; asked.length = 0; assert.equal((await running()).number, '0.23.0'); assert.ok(!asked.includes('reload'), 'nothing is fetched again when they belong together');
+  } finally { [globalThis.location, globalThis.fetch] = was; }
+});

@@ -11,7 +11,8 @@ export function label({ number, changed, host }) {
 }
 // "force-cache": ask for the copy this page is running, not for the newest one
 export async function running() {
-  const [pkg, code] = await Promise.all(['package.json', 'src/main.js'].map(f => fetch(new URL(f, page()), { cache: 'force-cache' })));
+  let [pkg, code] = await Promise.all(['package.json', 'src/main.js'].map(f => fetch(new URL(f, page()), { cache: 'force-cache' })));
+  if (stamp(pkg) < stamp(code)) pkg = await fetch(new URL('package.json', page()), { cache: 'reload' }).catch(() => pkg); // the browser renews the code by itself, but not this file: it would name a version from long ago
   if (!pkg.ok) throw new Error('no package.json');
   const v = { number: (await pkg.json()).version, changed: stamp(code), host: location.hostname }; v.label = label(v); return v;
 }
