@@ -34,7 +34,8 @@ button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
   <p>Stop the puck with your glove, blocker, stick and pads. 5 to 100 shots per round.</p>
   <div class="row"><button id="vr" class="main" hidden>Enter VR</button><button id="screen">Play on screen</button></div>
   <p id="msg" aria-live="polite">Loading the rink…</p>
-  <div class="row" id="files"><button id="keep" class="small">Save a backup</button><button id="load" class="small">Load a backup</button></div>
+  <p id="mine"></p>
+  <div class="row" id="files"><button id="fetch" class="small" hidden></button><button id="keep" class="small">Save a backup</button><button id="load" class="small">Load a backup</button></div>
   <div class="row" id="ask" hidden><button id="yes" class="main">Replace it</button><button id="no">Cancel</button></div>
   <input type="file" id="file" accept=".json,application/json" aria-label="Backup file" hidden>
   <button id="version"></button>

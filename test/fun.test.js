@@ -19,7 +19,7 @@ test('a goal of a drill comes back as the very same shot', () => {
 });
 test('a goal out of a game comes back with the same shot, a run-in and nothing that jumps', () => {
   let seen = 0, passed = 0;
-  for (let seed = 1; seed < 9; seed++) {
+  for (let seed = 14; seed < 24; seed++) { // one shot in twenty is a one-timer: enough games to see some
     const M = makeMatch({ minutes: 5, periods: 1, level: seed % 6, rnd: rng(seed) }); for (let i = 0; i < 60 * 60 * 14 && M.phase !== 'over'; i++) for (const e of M.step(1 / 60, null)) {
       if (e.k !== 'shot' || !e.shot.near) continue; assert.ok(e.shot.again, 'kept'); const s = e.shot, entry = plain({ id: ++seen, kind: 'game', stops: 0, kmh: s.kmh, type: s.type, zone: s.zone, place: 'HG', seed: s.again.seed, o: s.again.o, from: s.again.from }); assert.equal(cleanFix({ list: [entry] }).list.length, 1);
       const { P, men } = sceneOf(entry); near(P.shot.target, s.target, 0.01, 'target'); assert.ok(Math.abs(P.shot.kmh - s.kmh) < 0.1); assert.ok(Math.hypot(P.shot.from.x - s.from.x, P.shot.from.z - s.from.z) < 0.5, `from ${JSON.stringify(P.shot.from)} ${JSON.stringify(s.from)}`); assert.ok(P.tR > 1, 'time to see him'); if (men.length > 1) passed++;

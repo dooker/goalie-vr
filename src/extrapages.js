@@ -1,11 +1,14 @@
 // The menu pages for training and comfort: sound, quick training and what came of it, the coach after a game, progress over the weeks, the reaction trainer,
 // and the backup. board.js hands in the brushes, main.js what is on them.
+import { reach, wordsOf } from './vault.js';
 import { DRILLS, PLACES } from './logic.js';
 import { VOLUMES, STEP } from './volume.js';
 import { MINUTES, sessionFor } from './session.js';
 import { dayText, SOME, change } from './progress.js';
 import { LIGHTS, SPOTS, sumOf } from './react.js';
 import { PREPS, PREP_MINUTES, prepFor } from './prep.js';
+import { READ, CLIMB, sumRead, everRead, levelText, weekly } from './reader.js';
+import { LEVELS } from './play.js';
 import { wrap } from './notes.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
 const BAR = { x: 390, w: 440, y: i => 262 + i * 142 }; // the sliders for the sound
@@ -32,11 +35,11 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
   function training(g, s) {
     text(g, 'Quick training', 50, 56, 54); const k = s.streak; if (k.days) text(g, `${days(k.days)} in a row`, 974, 58, 30, YEL, 'right');
     MINUTES.forEach((m, i) => {
-      const y = 104 + i * 196, parts = sessionFor(m, { weak: s.you.weak, day: s.today }); button('train:' + m, 50, y, 924, 184, false, i ? DARK : '#1c4562'); box(g, 66, y + 16, 190, 152, RED); text(g, m, 161, y + 74, 84, '#fff', 'center', 800); text(g, 'minutes', 161, y + 138, 30, '#fff', 'center');
+      const y = 96 + i * 186, parts = sessionFor(m, { weak: s.you.weak, day: s.today }); button('train:' + m, 50, y, 924, 176, false, i ? DARK : '#1c4562'); box(g, 66, y + 12, 190, 152, RED); text(g, m, 161, y + 74, 84, '#fff', 'center', 800); text(g, 'minutes', 161, y + 138, 30, '#fff', 'center');
       const step = parts.length > 3 ? 38 : 48; parts.forEach((p, n) => { const Y = y + (parts.length > 3 ? 36 : 44) + n * step; text(g, clock(p.seconds), 350, Y, 28, YEL, 'right'); left(g, p.title, 370, Y, 30, 586, '#fff', 600); });
     });
-    fit(g, s.you.weak.length ? 'Press one and it starts. The middle part goes where you save least.' : `Press one and it starts. After ${Math.max(1, 20 - s.you.shots)} more shots it also knows your weak spot.`, 512, 716, 28, 924);
-    button('react', 50, 746, 924, 112, false, BLUE); text(g, 'Reaction lights', 80, 786, 40); const last = s.reacts.at(-1); left(g, last ? `Touch the lights as fast as you can. Last time ${last[1]} ms, best ${Math.min(...s.reacts.map(r => r[1]))} ms.` : `${LIGHTS} lights round you: touch each one as fast as you can. A good warm-up.`, 80, 830, 27, 864, SOFT, 400); back(g);
+    fit(g, s.you.weak.length ? 'Press one and it starts. The middle part goes where you save least.' : `Press one and it starts. After ${Math.max(1, 20 - s.you.shots)} more shots it also knows your weak spot.`, 512, 674, 27, 924);
+    const last = s.reacts.at(-1), rd = s.reads.at(-1), cl = s.climbs.at(-1); [['react', 'Reaction lights', `Touch ${LIGHTS} lights,`, 'as fast as you can.', last ? `Best: ${Math.min(...s.reacts.map(r => r[1]))} ms` : 'New to you'], ['page:read', 'Read the shot', 'The picture freezes:', 'where will it go?', rd ? `Last: ${rd[1]} of ${rd[2]}` : 'New to you'], ['page:climb', 'My level', 'Shots as hard as you', 'can take. One number.', cl ? `Your level: ${cl[1]}` : 'New to you']].forEach(([id, t, a, b, r], i) => { const x = 50 + i * 313; button(id, x, 698, 298, 168, false, BLUE); left(g, t, x + 22, 732, 38, 256, '#fff', 800); left(g, a, x + 22, 772, 26, 256, SOFT, 400); left(g, b, x + 22, 802, 26, 256, SOFT, 400); left(g, r, x + 22, 840, 28, 256, YEL); }); back(g);
   }
   // The warm-up before a game: how long, which one, and what is in it.
   function prep(g, s) {
@@ -86,10 +89,35 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
     button('react', 50, 850, 450, 126, false, RED); text(g, l ? 'Again' : 'Start', 275, 914, 48, '#fff', 'center'); button('page:training', 524, 850, 450, 126); text(g, 'Back', 749, 914, 48, '#fff', 'center');
   }
 
+  const starts = (g, id, again) => { button(id, 50, 850, 450, 126, false, RED); text(g, again ? 'Again' : 'Start', 275, 914, 48, '#fff', 'center'); button('page:training', 524, 850, 450, 126); text(g, 'Back', 749, 914, 48, '#fff', 'center'); };
+  /* Read the shot: the round you just played, and all of them together. */
+  function read(g, s) {
+    const l = s.lastRead, o = l?.length ? sumRead(l) : null, all = everRead(s.reads), levels = LEVELS.map((v, i) => [i, v.name]); text(g, 'Read the shot', 50, 56, 54);
+    if (o) { text(g, `${o.right} of ${o.shots}`, 50, 158, 104, YEL, 'left', 800); left(g, `You were ${o.cm} cm off on average. Within ${READ.near * 100} cm is right.`, 420, 136, 30, 554); const b = s.reads.slice(0, -1).filter(r => r[4] === s.level); left(g, !b.length ? 'Your first round in this league.' : `Your best in this league: ${Math.max(...b.map(r => Math.round(100 * r[1] / r[2])))}%`, 420, 180, 28, 554, SOFT, 400); }
+    else ['A shooter comes at you, and the picture freezes as the puck leaves his blade.', s.vr ? 'A glass net shows up: hold a hand where you think it goes in, and press its trigger.' : 'A glass net shows up: press where you think it goes in.', 'The blade tells you. The harder the league, the later it does.'].forEach((t, i) => fit(g, t, 512, 116 + i * 44, 31, 924));
+    levels.forEach(([i, n]) => { button('level:' + i, 50 + i * 155.6, 250, 146, 66, s.level === i); fit(g, n, 123 + i * 155.6, 284, 30, 130, '#fff', 600); });
+    text(g, 'How often you read it right', 50, 358, 28, SOFT, 'left', 400); text(g, o ? 'This round' : '', 760, 358, 26, SOFT, 'right', 400); text(g, 'All rounds', 974, 358, 26, SOFT, 'right', 400);
+    all.forEach((t, i) => { const y = 384 + i * 78, r = o?.types[i]; box(g, 50, y, 924, 68); left(g, t.name, 74, y + 36, 32, 240); g.fillStyle = '#0b2233'; g.fillRect(320, y + 20, 300, 28); if (t.percent != null) { g.fillStyle = t.percent >= 70 ? GREEN : t.percent >= 45 ? YEL : PINK; g.fillRect(320, y + 20, 3 * t.percent, 28); } if (r?.shots) text(g, `${r.right} of ${r.shots}`, 760, y + 36, 30, '#fff', 'right'); text(g, t.percent == null ? '–' : t.percent + '%', 950, y + 36, 38, '#fff', 'right', 800); });
+    const list = s.reads.slice(-12); if (list.length > 1) { text(g, 'Your last rounds: higher is better', 50, 716, 25, SOFT, 'left', 400); list.forEach((r, i) => { const k = r[1] / r[2], h = Math.max(3, 74 * k); g.fillStyle = i === list.length - 1 ? YEL : '#3f7aa3'; g.fillRect(50 + i * 77, 808 - h, 66, h); text(g, Math.round(k * 100), 83 + i * 77, 828, 22, '#fff', 'center', 400); }); } else fit(g, `${READ.shots} shots, about three minutes. Your shots in games and drills do not change this.`, 512, 768, 28, 924);
+    starts(g, 'spree:read', !!o);
+  }
+  /* My level: one number, and how it went week by week. */
+  function climb(g, s) {
+    const r = s.lastClimb, last = s.climbs.at(-1), v = last?.[1], W = weekly(s.climbs); text(g, 'My level', 50, 56, 54);
+    if (v == null) { fit(g, 'How hard can they shoot, and you still stop 85 of 100?', 512, 200, 40, 924, '#fff', 600); [`${CLIMB.shots} shots. After each save they come faster, after each goal slower.`, 'What you get is one number: the speed in km/h that you can handle.', 'Play it once a week, and see the number grow.'].forEach((t, i) => fit(g, t, 512, 280 + i * 50, 32, 924)); if (r && !r.whole) fit(g, `Too few shots for a number: play at least ${CLIMB.last}.`, 512, 470, 32, 924, YEL, 600); return starts(g, 'spree:climb', false); }
+    text(g, v, 50, 190, 190, YEL, 'left', 800); left(g, levelText(v), 400, 134, 44, 574); const d = r?.whole && r.was != null ? r.level - r.was : null; left(g, d == null ? 'You stop 85 of 100 shots at this speed.' : d > 0 ? `Up ${d} since last time` : d < 0 ? `Down ${-d} since last time` : 'The same as last time', 400, 190, 32, 574, d > 0 ? GREEN : SOFT); left(g, r && !r.whole ? `That was too short to count: play at least ${CLIMB.last}.` : r ? `This round: ${r.now} km/h, ${r.saves} saves of ${r.shots}` : `Your best: ${Math.max(...s.climbs.map(c => c[1]))}`, 400, 236, 28, 574, SOFT, 400);
+    const top = Math.max(110, ...W.map(w => w.level)), low = Math.min(40, ...W.map(w => w.level)), Y = n => 740 - 400 * (n - low) / (top - low); box(g, 50, 300, 924, 500, '#102c3f'); LEVELS.forEach(l => { const y = Y(l.kmh); g.fillStyle = 'rgba(219,232,240,.18)'; g.fillRect(230, y, 724, 2); text(g, l.name, 214, y, 25, SOFT, 'right', 400); });
+    const step = 700 / Math.max(6, W.length), X = i => 250 + step * (i + 0.5); g.strokeStyle = YEL; g.lineWidth = 5; g.beginPath(); W.forEach((w, i) => (i ? g.lineTo(X(i), Y(w.level)) : g.moveTo(X(i), Y(w.level)))); g.stroke(); W.forEach((w, i) => { g.fillStyle = YEL; g.beginPath(); g.arc(X(i), Y(w.level), 10, 0, 7); g.fill(); text(g, w.level, X(i), Y(w.level) - 30, 30, '#fff', 'center'); const D = new Date(w.at); text(g, `${D.getDate()}.${D.getMonth() + 1}.`, X(i), 772, 24, SOFT, 'center', 400); });
+    if (W.length < 2) fit(g, 'Next week there will be a second point here.', 512, 826, 26, 924); starts(g, 'spree:climb', !!r);
+  }
+
   /* ---------- backup ---------- */
   function backup(g, s) {
-    text(g, 'Backup and move', 50, 72, 56); fit(g, `In this browser: ${s.kept}.`, 512, 140, 30, 924, '#fff', 600); let y = 200; for (const [head, t] of [['It is only here', 'Clearing the data of the browser deletes it. The game from the web and the one from your computer each keep their own.'], ['Save it to a file', 'Leave VR. On the first page of the game press “Save a backup”. The file goes to the downloads.'], ['Put it somewhere else', 'Open the game there, press “Load a backup” on the first page and choose the file. It replaces what is there; the game asks first.']]) { box(g, 50, y, 924, 196); text(g, head, 80, y + 40, 38, YEL); lines(g, t, 80, y + 90, 29, 864, '#fff', 400, 3); y += 210; }
-    back(g, 'page:settings');
+    text(g, 'Backup and move', 50, 56, 54); text(g, `You play the ${s.at === 'Mac' ? 'Mac' : 'web'} version`, 974, 58, 30, YEL, 'right'); fit(g, s.say || (s.lost ? 'There is more in a copy than here. Press the yellow one to get it back.' : 'Saved after every game, and copied by itself. Press a copy to go back to it.'), 512, 122, 31, 924, s.lost ? YEL : '#fff', 600);
+    const list = s.lost && !s.copies.slice(0, 5).some(c => c.at === s.lost.at) ? [s.lost, ...s.copies.slice(0, 4)] : s.copies.slice(0, 5), when = at => { const d = new Date(at), two = n => String(n).padStart(2, '0'); return `${d.getDate()}.${d.getMonth() + 1}. ${two(d.getHours())}:${two(d.getMinutes())}`; };
+    if (!list.length) fit(g, 'No copies yet: the first comes after your next game or round.', 512, 370, 32, 924, SOFT, 400); list.forEach((c, i) => { const y = 160 + i * 94, id = 'copy:' + c.at, sure = s.sure === id, hot = c.at === s.lost?.at; button(id, 50, y, 924, 84, false, sure ? RED : hot ? YEL : undefined); const ink = hot && !sure ? NAVY : '#fff'; left(g, when(c.at), 76, y + 43, 34, 190, ink, 800); left(g, sure ? 'Sure? This replaces what is here. The game starts again' : wordsOf(reach(c.data)), 280, y + 43, 28, 670, ink, 600); });
+    let y = 640; for (const [head, t] of [['The web and the Mac each keep their own', `To bring it here, leave VR and press “Get progress from ${s.at === 'Mac' ? 'the web' : 'the Mac'}” on the first page.`], ['To another headset, or to be safe', '“Save a backup” on the first page makes a file, “Load a backup” reads it.']]) { box(g, 50, y, 924, 104); text(g, head, 76, y + 32, 30, YEL); fit(g, t, 512, y + 74, 26, 880, '#fff', 400); y += 112; }
+    if (s.lost) { button('copies:no', 518, 880, 456, 106); fit(g, 'It is fine as it is', 746, 935, 38, 420, '#fff', 600); button('page:settings', 50, 880, 456, 106); text(g, 'Back', 278, 935, 46, '#fff', 'center'); } else back(g, 'page:settings');
   }
-  return { sound, training, prep, session, coach, progress, react: reaction, backup };
+  return { sound, training, prep, session, coach, progress, react: reaction, backup, read, climb };
 }

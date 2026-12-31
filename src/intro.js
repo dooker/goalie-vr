@@ -8,6 +8,7 @@ import { RINK } from './logic.js';
 import { SQUAD, REFS, movePlayer } from './player.js';
 import { officialPose } from './show.js';
 import { around, AROUND, picture } from './arena.js';
+import { isOut } from './outdoors.js';
 import { bright, ink, lookOf } from './clubs.js';
 import { crest } from './crests.js';
 import { hex, css } from './paint.js';
@@ -78,9 +79,9 @@ export function buildIntro({ scene, hall, bodies, rig, camera, renderer, score }
     [us.name, away ? 'THEIR ICE, OUR GAME' : 'THIS IS OUR ICE', us.name, ''].forEach((s, i) => say(w, s, 256 + i * 512, 268, 104, no.fill, 440)); badge(us, 1792, 264, 200, w); set.wall.needsUpdate = true; set.ca = new T.Color(Cu); set.cb = new T.Color(Ct); set.led.color.copy(set.ca);
   }
   /* ---------- turning the hall down, and up again ---------- */
-  function keep() { const list = new Map(), lights = []; for (const top of hall) top.traverse(o => { if (o.isLight) lights.push([o, o.intensity]); else if (o.material?.color && !list.has(o.material)) list.set(o.material, { m: o.material, color: o.material.color.clone(), mirror: o.material.reflectivity, name: o.name }); }); return { list: [...list.values()], lights, seen: hall.filter(o => !o.isLight).map(o => [o, o.visible]) }; }
-  function light(k, players, beat) { for (const { m, color, mirror, name } of was.list) { if (name === 'ribbons') { m.color.copy(color).multiplyScalar(k > 0.9 ? k : 0.18 + 0.5 * beat); if (k <= 0.9) m.color.lerp(set.ca, 0.35 * beat); } else m.color.copy(color).multiplyScalar(k); if (mirror != null) m.reflectivity = mirror * Math.min(1, k * 1.4); } for (const [l, i] of was.lights) l.intensity = i * players; }
-  function back() { for (const { m, color, mirror } of was.list) { m.color.copy(color); if (mirror != null) m.reflectivity = mirror; } for (const [l, i] of was.lights) l.intensity = i; for (const [o, s] of was.seen) o.visible = s; was = null; }
+  function keep() { const list = new Map(), lights = []; for (const top of hall) top.traverse(o => { if (o.isLight) lights.push([o, o.intensity]); else if (o.material?.color && !list.has(o.material)) list.set(o.material, { m: o.material, color: o.material.color.clone(), mirror: o.material.reflectivity, name: o.name }); }); return { fog: scene.fog.color.clone(), air: scene.background?.clone?.(), open: isOut(), list: [...list.values()], lights, seen: hall.filter(o => !o.isLight).map(o => [o, o.visible]) }; }
+  function light(k, players, beat) { if (was.open) { const dark = set.tunnel.visible ? 0.06 : k = 0.3 + 0.7 * k; scene.fog.color.copy(was.fog).multiplyScalar(dark); if (was.air) scene.background.copy(was.air).multiplyScalar(dark); } for (const { m, color, mirror, name } of was.list) { if (name === 'ribbons') { m.color.copy(color).multiplyScalar(k > 0.9 ? k : 0.18 + 0.5 * beat); if (k <= 0.9) m.color.lerp(set.ca, 0.35 * beat); } else m.color.copy(color).multiplyScalar(k); if (mirror != null) m.reflectivity = mirror * Math.min(1, k * 1.4); } for (const [l, i] of was.lights) l.intensity = i * players; }
+  function back() { if (was.open) { scene.fog.color.copy(was.fog); if (was.air) scene.background.copy(was.air); } for (const { m, color, mirror } of was.list) { m.color.copy(color); if (mirror != null) m.reflectivity = mirror; } for (const [l, i] of was.lights) l.intensity = i; for (const [o, s] of was.seen) o.visible = s; was = null; }
 
   const api = {
     get on() { return on; }, get t() { return t; }, get homing() { return O.bars(t) > O.AT.lights; }, get inNet() { return O.bars(t) >= O.AT.arena; }, // you stand in your goal: in the headset yourself, on a screen the cameras see you there

@@ -47,6 +47,7 @@ export function buildMenu(scene) {
   }
   function menu(g, s) {
     if (s.update) { button('update', 50, 24, 924, 80, false, YEL); text(g, `${s.update} is ready: press to get it`, 512, 65, 42, NAVY, 'center'); }
+    else if (s.lost) { button('page:backup', 50, 24, 924, 80, false, YEL); text(g, 'Some progress is missing: press to get it back', 512, 65, 38, NAVY, 'center'); } else if (s.full) { button('page:keeps', 50, 24, 924, 80, false, RED); text(g, 'Not saved: the browser is full. Delete some saves', 512, 65, 38, '#fff', 'center'); }
     else { text(g, 'I Gooli!', 50, 66, 56); if (s.version) text(g, s.version, 974, 66, 26, '#dbe8f0', 'right', 400); }
     const now = DRILLS.find(d => d.id === s.drill), open = FOLDERS.find(f => f.id === s.folder); open ? drills(g, s, open) : folders(g, s, now);
     const about = FOLDERS.find(f => hover === 'folder:' + f.id) ?? DRILLS.find(d => hover === 'drill:' + d.id) ?? now, note = s.notes?.[about.id] ?? about.note; fit(g, about === now && !(open && now.in === open.id) ? `${now.name}: ${note}` : note, 512, 473, 32, 924);
@@ -95,7 +96,8 @@ export function buildMenu(scene) {
     row(g, 'Goal replay', 280, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']], 62);
     row(g, 'Save replay', 350, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']], 62); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 432, 28, 730);
     row(g, 'Pull me', 458, [['coach:off', 'Never', s.pulls === 'off'], ['coach:six', 'For a sixth man', s.pulls === 'six'], ['coach:on', 'Also on a bad day', s.pulls === 'on']], 62);
-    [['page:speeds', 'Speeds'], ['page:sound', 'Sound and commentator'], ['page:gear', 'Your gear'], ['page:cast', 'Show on another screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const x = 50 + i % 2 * 468, y = 546 + Math.floor(i / 2) * 104; button(id, x, y, 456, 92); fit(g, t, x + 228, y + 48, 38, 420, '#fff', 600); }); back(g);
+    row(g, 'My crease', 528, [['crease:on', 'They crowd and bump me', s.crease !== 'off'], ['crease:off', 'They stay out', s.crease === 'off']], 62);
+    [['page:speeds', 'Speeds'], ['page:sound', 'Sound and commentator'], ['page:gear', 'Your gear'], ['page:cast', 'Show on another screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const x = 50 + i % 2 * 468, y = 610 + Math.floor(i / 2) * 88; button(id, x, y, 456, 78); fit(g, t, x + 228, y + 41, 38, 420, '#fff', 600); }); back(g);
   }
   // How fast everything goes. A league sets all three; + and - change one.
   function speeds(g, s) {
@@ -192,7 +194,7 @@ export function buildMenu(scene) {
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover }));
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover }));
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,

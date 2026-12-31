@@ -9,7 +9,7 @@ import { bright, lookOf, selfOf } from './clubs.js';
 import { hallOf } from './halls.js';
 import { POWER, tacticOf } from './tactics.js';
 import { leaders } from './leaders.js';
-import { next, table, gamesOf } from './season.js';
+import { next, table, gamesOf, skyText } from './season.js';
 import { LENGTHS, ROSTER } from './match.js';
 import { STAR } from './stars.js';
 import { heatOf, whyRival, meetings } from './rivals.js';
@@ -47,7 +47,7 @@ export function buildGamePages({ text, fit, button, row, back, left, figure, bad
   }
   function scout(g, s) {
     const S = s.season, N = S && next(S); if (!N) return back(g, 'page:season'); const c = S.clubs[N.them], rows = table(S), r = rows.find(o => o.i === N.them), W = tacticOf(selfOf(c).style), po = N.stage !== 'season', why = whyRival(S, N.them, po), Y = s.you, aims = s.aims, met = meetings(S, N.them), all = gamesOf(S, false);
-    text(g, 'Scouting report', 50, 56, 52); text(g, `${N.what}, ${N.home ? 'at home' : 'away'}`, 974, 58, 30, YEL, 'right');
+    text(g, 'Scouting report', 50, 56, 52); text(g, `${N.what}, ${N.sky ? skyText(N.sky) : N.home ? 'at home' : 'away'}`, 974, 58, 30, YEL, 'right');
     box(g, 50, 92, 924, 180); figure(g, 70, 100, 164, c, '28'); badge(g, c, 262, 140, 82); left(g, c.name, 320, 134, 54, 370, bright(c.paint), 800); left(g, `${s.mode === 'career' ? capital(strongText(c.level - S.setup.level)) : LEVELS[c.level].name}${r.games ? `, ${th(r.place)}: ${r.won + r.extra} won, ${r.lost + r.late} lost` : ''}`, 320, 186, 29, 370); left(g, met.length ? `Against you: ${met.slice(-4).map(m => `${m.us}–${m.them}${m.how ? { overtime: ' OT', shootout: ' SO' }[m.how] : ''}`).join(', ')}` : 'You have not met this season.', 320, 228, 27, 370, SOFT, 400);
     if (why) { box(g, 716, 108, 240, 148, '#7a1420'); text(g, 'Rivals', 836, 144, 42, '#fff', 'center', 800); fit(g, why, 836, 184, 25, 216, '#fff'); fit(g, 'Loud, rough, more penalties', 836, 222, 22, 216, '#ffd0d3'); } else r.last.slice(-5).forEach((v, i) => { const x = 726 + i * 48; box(g, x, 158, 42, 42, v === 'W' ? '#1f7a4a' : '#7a2630'); text(g, v, x + 21, 181, 26, '#fff', 'center'); }); if (!why && r.last.length) text(g, 'Lately', 726, 136, 24, SOFT, 'left', 400);
     box(g, 50, 284, 456, 262); text(g, 'How they play', 70, 310, 24, SOFT, 'left', 400); text(g, W.name, 70, 346, 38, YEL, 'left', 800); let y = lines(g, W.about, 70, 385, 25, 416, '#fff', 400, 2); y = lines(g, `Power play: ${POWER[W.pp].name}.`, 70, y + 4, 25, 416, SOFT); lines(g, watchFor(W.id), 70, y + 4, 25, 416, '#fff', 600, 2);

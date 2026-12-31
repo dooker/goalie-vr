@@ -9,6 +9,7 @@ import { CLUBS, ink, selfOf, coloursOf, lookOf } from './clubs.js';
 import { crest } from './crests.js';
 import { hallOf } from './halls.js';
 import { hex, css } from './paint.js';
+import { outside, inside } from './outdoors.js';
 
 const { x: X, near: N, far: F, r: R } = RINK, Q = R * Math.PI / 2, WIDE = 2 * (X - R), LONG = N - F - 2 * R;
 const LINES = [[X - R, N, -1, 0, 0, 1, WIDE], [-X + R, N - R, 0], [-X, N - R, 0, -1, -1, 0, LONG], [-X + R, F + R, 1], [-X + R, F, 1, 0, 0, -1, WIDE], [X - R, F + R, 2], [X, F + R, 0, 1, 1, 0, LONG], [X - R, N - R, 3]];
@@ -28,7 +29,7 @@ const STOPS = []; { let s = 0; for (const l of LINES) { const n = l.length > 3 ?
 const RIGHT = 2 * WIDE + LONG + 3 * Q, OPEN = [BENCH.them, BENCH.us].map(z => [-0.5, 0.5].map(k => RIGHT + z + k * BENCH.long - (F + R))); for (const o of OPEN) STOPS.push(...o); STOPS.sort((a, b) => a - b);
 
 // A band all the way round. bands: [off, y] below, [off, y] above, colour, brightness below and above, and which part of the picture's height. per: metres for one picture.
-function sweep(bands, material, per = 1, skip = []) {
+export function sweep(bands, material, per = 1, skip = []) {
   const pos = [], uv = [], col = [], idx = [], c = new T.Color();
   for (const [lo, hi, color = 0xffffff, dark = 1, light = dark, v0 = 0, v1 = 1, slip = 0] of bands) {
     STOPS.forEach((s, i) => { // the last point is the first again
@@ -51,18 +52,21 @@ const KINDS = {
   barn: { rows: 6, top: 13.2, wall: 7.6, air: 0x140d07, step: 0x6b4a2c, lamp: [255, 226, 170] },
   small: { rows: 4, top: 11.4, wall: 6.6, air: 0x0d141a, step: 0x66747e, lamp: [240, 248, 255] },
   glass: { rows: 7, top: 15.5, wall: 11.5, air: 0x071018, step: 0x4a5a66, lamp: [225, 238, 255] },
+  // under the open sky (outdoors.js): people on a bank of snow, or a stadium around a field of it. front: how far from the boards they begin; lit: how much light there is
+  lake: { open: true, rows: 3, front: 3.2, top: 15.5, air: 0xc9cdd2, step: 0xe3ebf1, lit: 1.35 },
+  stadium: { open: true, rows: 6, front: 9.5, upper: true, top: 15.5, air: 0xb9c3cd, step: 0x8d9aa5, lit: 1.3 },
 };
-const RISE = 0.42, STEP = 0.85, FLOOR = 0.7, FRONT = 1.7; // the lower stand
-let K = KINDS.big, UP = 0, LOW = 0, TOP = 15.5, H = null; // the hall that is being built, where its lower stand ends, and whose it is
+const RISE = 0.42, STEP = 0.85, FLOOR = 0.7; // the lower stand
+let FRONT = 1.7, K = KINDS.big, UP = 0, LOW = 0, TOP = 15.5, H = null; // the hall that is being built, where its lower stand ends, and whose it is
 const mixed = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k).getHex();
 
 let place = null; const moves = { t: { value: 0 }, lift: { value: new T.Vector3(0, 0.06, 0) }, hop: { value: new T.Vector3() }, eager: { value: new T.Vector3(0.04, 1, 0.3) }, scarf: { value: new T.Vector3() } };
 export function buildArena(scene) { place = new T.Group(); scene.add(place); scene.background = new T.Color(0x050b12); scene.fog = new T.Fog(0x050b12, 30, 125); place.userData.scene = scene; }
 // The hall of a team. guest: the colours of those who came with the other team.
-export function dress(club, guest) {
+export function dress(club, guest, where = null) { // where: a place under the open sky
   for (const o of [...place.children]) { place.remove(o); o.geometry.dispose(); for (const m of new Set([o.material].flat())) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }
-  H = hallOf(club); K = KINDS[H.kind]; UP = FRONT + K.rows * STEP; LOW = FLOOR + K.rows * RISE; TOP = K.top; const { scene } = place.userData; scene.background.set(K.air); scene.fog.color.set(K.air);
-  const plain = new T.MeshBasicMaterial({ vertexColors: true }); place.add(boards(), kicks(plain), stands(plain), ...(K.upper ? [upper(), ribbons()] : [wall()]), roof(plain), lamps(), banners(), ...people(lookOf(guest)), ...fanGear(lookOf(guest)), glass()); benches(place); return H;
+  H = hallOf(club, where); K = KINDS[H.kind]; FRONT = K.front ?? 1.7; UP = FRONT + K.rows * STEP; LOW = FLOOR + K.rows * RISE; TOP = K.top; const { scene } = place.userData; scene.background.set(K.air); scene.fog.color.set(K.air); scene.fog.near = K.open ? 45 : 30; scene.fog.far = K.open ? 210 : 125; inside(); let sky = null; if (K.open) try { sky = outside(H.kind, H, new T.MeshBasicMaterial({ vertexColors: true })); } catch (e) { console.warn('sky:', e.message); }
+  const plain = new T.MeshBasicMaterial({ vertexColors: true }); place.add(boards(), kicks(plain), stands(plain), ...(K.upper ? [upper(), ribbons()] : K.open ? [] : [wall()]), ...(K.open ? sky ?? [] : [roof(plain), lamps(), banners()]), ...people(lookOf(guest)), ...fanGear(lookOf(guest)), glass()); benches(place); return H;
 }
 // F: from fans.js; t: seconds, for everything that sways.
 export function crowdMoves(F, t) { moves.t.value = t % 1000; for (const k of ['lift', 'hop', 'eager', 'scarf']) moves[k].value.fromArray(F[k]); }
@@ -97,9 +101,11 @@ function glass() { // hardly there: a little white, a post every 2.4 metres and 
   }) }), per, OPEN); m.renderOrder = -1; return m; // before the puck's shadow and the signs, which are nearer
 }
 function stands(m) { // steps with seats in the team's colour, and what is behind them, all the way up
+  if (H.kind === 'lake') { const bands = [[[0.14, 1.12], [0.14, 0], 0x6b4a2c, 1], [[0, 0.01], [1.9, 0.01], 0xd6e2ea, 1], [[1.9, 0.01], [2.5, 0.5], 0xc3d3df, 1, 1.05], [[2.5, 0.5], [FRONT, FLOOR], 0xdde8ef, 1]]; for (let r = 0; r < K.rows; r++) { const a = FRONT + r * STEP, y = FLOOR + r * RISE; bands.push([[a, y], [a + STEP, y], K.step, 1], [[a + STEP, y], [a + STEP, y + (r < K.rows - 1 ? RISE : 0.25)], 0xc6d5e0, 1]); } return sweep([...bands, [[UP, LOW - RISE + 0.25], [UP + 2.5, 0.5], 0xd9e4ec, 1, 0.95], [[UP + 2.5, 0.5], [UP + 5, 0], 0xd3e0ea, 1]], m); }
   const bands = [[[0.14, 1.12], [0.14, 0], 0x101c27, 1], [[0, 0], [FRONT, 0], 0x16232f, 1], [[FRONT, 0], [FRONT, FLOOR], mixed(0x22333f, K.step, 0.3), 1]], seats = mixed(H.main, 0x10202c, 0.45);
-  for (let r = 0; r < K.rows; r++) { const a = FRONT + r * STEP, y = FLOOR + r * RISE, k = 1 - 0.55 * r / K.rows; bands.push([[a, y], [a + STEP, y], K.step, k], [[a + STEP, y], [a + STEP, y + RISE], seats, k * 0.75, k]); }
-  if (K.upper) bands.push([[UP, LOW], [UP, LOW + 1.2], 0x0d1822, 1], [[UP, LOW + 1.9], [UP + 0.6, LOW + 1.9], 0x0a141d, 1], [[UP + 0.6, LOW + 1.9], [UP + 0.6, LOW + 3.5], 0x0c1620, 1], [[UP + 0.6, LOW + 3.5], [UP - 0.2, LOW + 3.5], 0x060d14, 1], [[UP + 4.2, LOW + 10.5], [UP + 4.2, 18.5], 0x070e15, 1], [[UP + 4.2, 18.5], [UP - 9, 19.5], 0x070e15, 1]);
+  for (let r = 0; r < K.rows; r++) { const a = FRONT + r * STEP, y = FLOOR + r * RISE, k = K.open ? 1.15 - 0.2 * r / K.rows : 1 - 0.55 * r / K.rows; bands.push([[a, y], [a + STEP, y], K.step, k], [[a + STEP, y], [a + STEP, y + RISE], seats, k * 0.75, k]); }
+  if (K.open) bands.push([[0, 0.012], [FRONT, 0.012], 0xdde7ee, 1], [[UP, LOW], [UP, LOW + 1.2], 0x5c6b78, 1], [[UP, LOW + 1.9], [UP, LOW + 3.5], 0x4a5864, 1], [[UP + 4.2, LOW + 10.6], [UP + 4.2, LOW + 12], H.main, 0.9, 1], [[UP + 4.2, LOW + 12], [UP + 5, LOW + 12], 0xeef3f7, 1]);
+  else if (K.upper) bands.push([[UP, LOW], [UP, LOW + 1.2], 0x0d1822, 1], [[UP, LOW + 1.9], [UP + 0.6, LOW + 1.9], 0x0a141d, 1], [[UP + 0.6, LOW + 1.9], [UP + 0.6, LOW + 3.5], 0x0c1620, 1], [[UP + 0.6, LOW + 3.5], [UP - 0.2, LOW + 3.5], 0x060d14, 1], [[UP + 4.2, LOW + 10.5], [UP + 4.2, 18.5], 0x070e15, 1], [[UP + 4.2, 18.5], [UP - 9, 19.5], 0x070e15, 1]);
   else { const c = { barn: 0x3a2716, small: 0x9aa7af, glass: 0x18242e }[H.kind], out = UP + 2.2; bands.push([[UP, LOW], [out, LOW], mixed(c, 0x101820, 0.5), 0.7], [[out + 0.05, K.wall], [out + 0.05, TOP + 0.4], c, 0.55, 0.3]); }
   return sweep(bands, m);
 }
@@ -135,7 +141,7 @@ const zoneOf = (s, r) => (Math.abs(s - ZONES.ultras[0]) < ZONES.ultras[1] ? 1 : 
 // The lower stand: a body and a head for everyone, two draw calls. Darker towards the back.
 function people(guest) {
   const list = [], home = [H.main, H.main, H.other], theirs = [guest.main, guest.main, guest.other];
-  for (let r = 0; r < K.rows; r++) { const off = FRONT + (r + 0.42) * STEP; for (let s = 0.3; s < AROUND;) { const p = around(s, off), who = zoneOf(s, r); s += (who === 1 ? 0.52 : 0.62) / p.k; if (s % 11.5 < 1.3 || Math.random() < (who ? 0.02 : 0.13)) continue; const k = (1 - 0.6 * r / 11) * (0.8 + Math.random() * 0.3); list.push({ p, r, who, y: FLOOR + r * RISE, up: who === 1 ? 0.3 : Math.random() < 0.06 ? 0.3 : Math.random() * 0.06, k, coat: who === 1 ? some([H.main, H.main, H.main, H.other]) : who === 2 ? some(theirs) : Math.random() < 0.3 ? some(home) : some(COATS) }); } }
+  for (let r = 0; r < K.rows; r++) { const off = FRONT + (r + 0.42) * STEP; for (let s = 0.3; s < AROUND;) { const p = around(s, off), who = zoneOf(s, r); s += (who === 1 ? 0.52 : 0.62) / p.k; if (s % 11.5 < 1.3 || Math.random() < (who ? 0.02 : 0.13)) continue; const k = (K.open ? K.lit : 1 - 0.6 * r / 11) * (0.8 + Math.random() * 0.3); list.push({ p, r, who, y: FLOOR + r * RISE, up: who === 1 ? 0.3 : Math.random() < 0.06 ? 0.3 : Math.random() * 0.06, k, coat: who === 1 ? some([H.main, H.main, H.main, H.other]) : who === 2 ? some(theirs) : Math.random() < 0.3 ? some(home) : some(COATS) }); } }
   const body = shape([[0.25, 0, 0.17], [0.27, 0.62, 0.13], [0.13, 0.76, 0.08]], [0.35, 0.95, 1.15]), head = shape([[0.06, -0.14, 0.09], [0.11, 0.02, 0.12], [0.115, 0.03, 0.13], [0.04, 0.15, 0.04]], [0.8, 1.1, 0.24, 0.2]);
   const plainBody = shape([[0.25, 0, 0.17], [0.24, 0.74, 0.1]], [0.45, 1.05]), plainHead = shape([[0.09, -0.14, 0.09], [0.115, 0.04, 0.13], [0.05, 0.15, 0.04]], [1, 0.75, 0.2]), part = (a, b) => list.filter(({ p }) => p.z > a && p.z <= b);
   return [seat(part(0, 99), body, head), seat(part(-20, 0), body, head), seat(part(-99, -20), plainBody, plainHead)].flat(); // behind the goalie, near and far: what nobody looks at costs nothing, and the far ones are simpler
@@ -179,16 +185,16 @@ function shape(rings, light) {
 // The upper stand is far away: a painted crowd on a slope.
 function upper() {
   // steeper than a real one: from the ice you would only see hats
-  const rows = 10, rise = 0.64, bands = Array.from({ length: rows }, (_, r) => [[UP + r * 0.42, LOW + 4.2 + r * rise], [UP + r * 0.42, LOW + 4.2 + (r + 1) * rise], 0xffffff, 1.1 - 0.07 * r, 1.1 - 0.07 * r, r / rows, (r + 1) / rows, 0]);
+  const rows = 10, rise = 0.64, bands = Array.from({ length: rows }, (_, r) => [[UP + r * 0.42, LOW + 4.2 + r * rise], [UP + r * 0.42, LOW + 4.2 + (r + 1) * rise], 0xffffff, (K.open ? 1.35 : 1.1) - 0.05 * r, (K.open ? 1.35 : 1.1) - 0.05 * r, r / rows, (r + 1) / rows, 0]);
   return sweep(bands, new T.MeshBasicMaterial({ vertexColors: true, map: picture(2048, 512, (g, w, h) => {
-    g.fillStyle = '#070d13'; g.fillRect(0, 0, w, h); const css = (hex, k) => { const c = new T.Color(hex); return `rgb(${[c.r, c.g, c.b].map(v => Math.round(255 * Math.sqrt(v) * k)).join()})`; };
-    for (let r = 0; r < rows; r++) { const y = r * h / rows, k = 0.55; g.save(); g.beginPath(); g.rect(0, y, w, h / rows); g.clip(); g.fillStyle = '#0d1f30'; g.fillRect(0, y + 22, w, 40); // one row of people, seen down to the chest
+    g.fillStyle = K.open ? '#33404c' : '#070d13'; g.fillRect(0, 0, w, h); const css = (hex, k) => { const c = new T.Color(hex); return `rgb(${[c.r, c.g, c.b].map(v => Math.round(255 * Math.sqrt(v) * k)).join()})`; };
+    for (let r = 0; r < rows; r++) { const y = r * h / rows, k = K.open ? 0.72 : 0.55; g.save(); g.beginPath(); g.rect(0, y, w, h / rows); g.clip(); g.fillStyle = K.open ? '#5b6b79' : '#0d1f30'; g.fillRect(0, y + 22, w, 40); // one row of people, seen down to the chest
       for (let x = 24; x < w - 24; x += 48) { if (x % 1024 < 90 || Math.random() < 0.14) continue; const a = x + (Math.random() - 0.5) * 10, d = Math.random() * 5; g.fillStyle = css(some(COATS), k); g.beginPath(); g.roundRect(a - 21, y + 24 + d, 42, 50, 13); g.fill(); g.fillStyle = css(some(SKIN), k * 0.9); g.beginPath(); g.ellipse(a, y + 15 + d, 9, 11, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(14,11,10,.85)'; g.beginPath(); g.ellipse(a, y + 9 + d, 9.6, 7, 0, 0, 7); g.fill(); if (Math.random() < 0.02) { g.fillStyle = '#dfeaf2'; g.fillRect(a + 12, y + 28, 5, 8); } }
       g.restore(); }
   }) }), AROUND / 8);
 }
 
-function sticks(list, color = 0x1c2831) { // thin beams from a to b in one mesh. list: [a, b, thickness, brightness, colour]
+export function sticks(list, color = 0x1c2831) { // thin beams from a to b in one mesh. list: [a, b, thickness, brightness, colour]
   const pos = [], col = [], idx = [], c = new T.Color(), u = new T.Vector3(), v = new T.Vector3(), d = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(1, 0, 0);
   for (const [a, b, w = 0.1, k = 1, own = color] of list) {
     d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); u.crossVectors(d, Math.abs(d.y) > 0.9 ? side : up).normalize().multiplyScalar(w / 2); v.crossVectors(u, d).normalize().multiplyScalar(w / 2);

@@ -9,6 +9,12 @@ export function murmur(rate) {
   const n = LOOP * rate, more = Math.round(rate * 0.6), all = new Float32Array(n + more); [[330, 1.6, 1, 3], [620, 2, 0.8, 4], [1050, 2.4, 0.45, 5], [190, 1.4, 0.6, 2]].forEach(([f, q, loud, k], j) => { const y = band(noise(n + more, 11 + j * 7), rate, f, q); for (let i = 0; i < y.length; i++) all[i] += y[i] * loud * (0.7 + 0.3 * Math.sin(TAU * k * i / n + j)); });
   const o = all.slice(0, n); for (let i = 0; i < more; i++) { const k = i / more; o[i] = all[i] * Math.sqrt(k) + all[n + i] * Math.sqrt(1 - k); } return even(o);
 }
+// Wind over open ice: low noise that swells and dies down, and goes round for ever.
+export const GUSTS = 8;
+export function wind(rate) {
+  const n = GUSTS * rate, more = rate, all = new Float32Array(n + more); [[140, 0.8, 1, 1, 0.5], [320, 2.4, 0.5, 2, 0.8], [610, 5, 0.16, 3, 0.9]].forEach(([f, q, loud, k, deep], j) => { const y = band(noise(n + more, 61 + j * 5), rate, f, q); for (let i = 0; i < y.length; i++) all[i] += y[i] * loud * (1 - deep * (0.5 + 0.5 * Math.sin(TAU * k * i / n + j * 2))); });
+  const o = all.slice(0, n); for (let i = 0; i < more; i++) { const k = i / more; o[i] = all[i] * Math.sqrt(k) + all[n + i] * Math.sqrt(1 - k); } return even(o);
+}
 // up: a goal for the home side; otherwise a groan that sinks.
 export function cheer(rate, up = true) {
   const n = Math.round(CHEER * (up ? 1 : 0.55) * rate), o = new Float32Array(n), x = noise(n, up ? 5 : 9); for (const [f, q, loud] of up ? [[520, 1.5, 1], [900, 1.8, 1], [1500, 2.2, 0.7], [2600, 2, 0.25]] : [[260, 2, 1], [420, 2.4, 0.9], [700, 2.4, 0.4]]) { const y = band(x, rate, f, q); for (let i = 0; i < n; i++) o[i] += y[i] * loud; }

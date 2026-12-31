@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.28.0 (preview), 2026-12-31
+
+- **Your progress is safe:** after every game and round the game makes a copy by itself, and keeps the one that got furthest in each season. When a season is gone, the menu offers
+  it back. Settings > Backup and move lists the copies. An old window of the game can no longer write over a newer season, and a full browser is reported instead of ignored.
+- **Bring it from the web to the Mac version and back** with one button on the first page. Those two each keep their own progress, and until now only a file could move it.
+- **Outdoor games:** a frozen lake in the woods or an open stadium, with a low sun, falling snow, wind and breath in the cold. Choose it under Game > Where. One home game of every
+  season of ten games or more is played outside.
+- **Play the puck:** stop a slow puck, look at a teammate and press the side button of the stick hand. A bad pass goes to them.
+- **Direct your defenders:** point the catcher at an attacker and press its side button. Your nearest defender takes him.
+- **Traffic in the crease:** they stand in your way and bump you; push them out with the blocker. If one hit you just before a goal, it does not count. Settings > My crease turns it off.
+- **Video review:** once a game you can have a goal looked at (B or Y while it is shown). Right: no goal. Wrong: two minutes for your team.
+- **Penalty shots** at both ends, for a foul on a player who is alone with the goalie.
+- **Read the shot** (Quick training): the picture freezes as the puck leaves the blade, and you touch where it will go. Scores for each kind of shot.
+- **My level** (Quick training): 20 shots that get faster and slower until you stop about 85 of 100. One number, week by week.
+
 ## 0.27.0 (preview), 2026-12-31
 
 - **Your coach can pull you:** one to three goals behind and late, he waves you out for a sixth attacker. On a bad day, when you are behind and let in too much, he sends in

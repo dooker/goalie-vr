@@ -16,3 +16,14 @@ export function buildLights(scene) {
     close() { if (discs) discs.visible = rims.visible = false; },
   };
 }
+// The glass of "read the shot" (reader.js): a picture of the goal, a dot for each hand, and where the puck really goes. Four draw calls, only there.
+export function buildGlass(scene) {
+  let G = null; const flat = (g, color, o = 0.9) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ color, transparent: true, opacity: o, depthTest: false, fog: false, side: T.DoubleSide })); m.renderOrder = 30; m.visible = false; scene.add(m); return m; };
+  const make = () => { G = { pane: flat(new T.BufferGeometry(), 0x1d5fb8, 0.3), rim: new T.Line(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0xffd447, depthTest: false, fog: false })), dots: [0, 1].map(() => flat(new T.CircleGeometry(0.035, 20), 0xffffff)), ring: flat(new T.RingGeometry(0.075, 0.1, 28), 0x5fd38a) }; G.rim.renderOrder = 31; G.rim.frustumCulled = G.pane.frustumCulled = false; G.rim.visible = false; scene.add(G.rim); };
+  return {
+    open(m) { if (!G) make(); const p = m.flatMap(q => [q.x, q.y, q.z]); G.pane.geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.pane.geometry.setIndex([0, 1, 2, 0, 2, 3]); G.rim.geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.pane.visible = G.rim.visible = true; G.ring.visible = false; },
+    dots(list, color = 0xffffff) { G?.dots.forEach((d, i) => { const p = list[i]; d.visible = !!p; if (p) { d.position.set(p.x, p.y, p.z + 0.004); d.material.color.setHex(color); } }); },
+    answer(p, ok) { if (!G) return; G.ring.visible = true; G.ring.position.set(p.x, p.y, p.z + 0.006); G.ring.material.color.setHex(ok ? 0x5fd38a : 0xff6b74); },
+    close() { if (G) [G.pane, G.rim, G.ring, ...G.dots].forEach(o => { o.visible = false; }); },
+  };
+}

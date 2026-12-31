@@ -48,9 +48,12 @@ function settle(S) {
   }
   return S;
 }
+// One home game near the middle of a long enough season is played outside: on a lake one season, in a stadium another.
+export function skyOf(S, day = S.day) { if (S.rounds.length < 10) return null; const mid = S.rounds.length / 2, home = S.rounds.map((r, i) => i).filter(i => S.rounds[i].some(m => m.a === 0)).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b); return home[0] === day ? (S.seed % 2 ? 'lake' : 'stadium') : null; }
+export const skyText = id => (id === 'lake' ? 'on the frozen lake' : 'in the open stadium');
 // Your next game: whom, and what for. null when the season is over for you.
 export function next(S) {
-  if (S.champion != null) return null; if (S.day < S.rounds.length) { const m = S.rounds[S.day].find(m => m.a === 0 || m.b === 0); return { them: m.a === 0 ? m.b : m.a, home: m.a === 0, what: `Game ${S.day + 1} of ${S.rounds.length}`, stage: 'season' }; }
+  if (S.champion != null) return null; if (S.day < S.rounds.length) { const m = S.rounds[S.day].find(m => m.a === 0 || m.b === 0); return { them: m.a === 0 ? m.b : m.a, home: m.a === 0, what: `Game ${S.day + 1} of ${S.rounds.length}`, stage: 'season', ...(m.a === 0 && skyOf(S) ? { sky: skyOf(S) } : {}) }; }
   const s = live(S).find(mine); if (!s) return null; const k = s.a === 0 ? 0 : 1; return { them: k ? s.a : s.b, home: (s.games.length + k) % 2 === 0, what: `${S.playoff.final ? 'Final' : 'Semifinal'}, game ${s.games.length + 1}`, won: [s.won[k], s.won[1 - k]], need: need(S), stage: S.playoff.final ? 'final' : 'semi' };
 }
 // Your game is over: us, them: goals. more: shots on you, saves, who scored for you, whether you were one of the three stars, and whether you did what the coach asked. Without a result it is worked out like the others.

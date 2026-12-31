@@ -25,6 +25,12 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Your coach pulls you: late for a sixth attacker, or for the other goalie; the others do it when a penalty is coming; and the setting](docs/coach.jpg)
 
+![Outdoor games: on a frozen lake and in an open stadium](docs/outdoors.jpg)
+
+![In your crease: a man who bumps you, a puck to play, a goal under video review and a penalty shot](docs/crease.jpg)
+
+![Read the shot, and your level week by week](docs/reader.jpg)
+
 ![Quick training, the coach after a game, a save percentage week by week, and the reaction lights](docs/training.jpg)
 
 ![The four kinds of hall: a big arena, an old barn, a small hall and a glass hall](docs/halls.jpg)
@@ -175,6 +181,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
 - Same shot again: A or X while a goal of a drill is shown. It is for practice and does not count. In the results, B or Y (Enter on screen) starts the same again.
 - Settings > Sound and commentator: how loud the crowd, the music, the shots and the commentator are.
+- Side button of the stick hand, in a game: pass the puck in front of you to where you look; a quick sweep of the stick does it too. Side button of the catcher hand: point at an
+  attacker, and your nearest defender takes him. On screen the right mouse button does both, on a phone "Pass it".
+- B or Y while a goal against you is shown in a game: ask for a video review, once a game.
 - A or X: leave the round. In a game: pause, and once more to leave; you can carry on with it later
 - B or Y in a game: play on after a pause, start the next period, or see your last save again after a whistle
 - In Tips and rebounds, Behind the net, 3 on 1 and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
@@ -190,13 +199,18 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   others wear a second jersey. Each team has its own level: the better one has the puck more and shoots more.
 - **Logo, arena and playstyle** (a button on the team's page): twelve logos, four kinds of hall with their own made-up sponsors, and six ways to play. The playstyle sets
   how much they shoot, pass and hit, how they defend and how their power play stands: the picture on the page shows it.
-- **Where:** your ice or theirs. The crowd is for the home team: it cheers, boos and sings, and the ultras stand behind the far net.
+- **Where:** your ice, theirs, a frozen lake or an open stadium. It snows outside, the sun is low, and it is your ice. The crowd is for the home team: it cheers, boos and sings, and the ultras stand behind the far net.
 - **Show first:** the tunnel, the dark arena and the line-ups with music (45 seconds), only the end of it (10), or none. B or Y skips it, on screen the button or Enter.
 - **Length:** periods of 5, 10, 15 or 20 minutes, one or three of them. The clock stops at every whistle, so three times 5 minutes takes about 20.
 - **Rules:** offside, icing, and two minutes for a penalty: the referee's arm goes up, and he blows once the other team loses the puck. A goal
   against the smaller team ends its penalty. Never fewer than three players.
 - **Your part:** close the catcher on the puck and hold it for a second for a whistle, or open it and play goes on. Cover a puck that lies still
   in front of you. Your stick can poke it away from an attacker who comes too close.
+- **Playing the puck:** a slow puck near your stick gets a green ring: pass it to a teammate, or cover it. A pass they can reach is theirs, and your net is open.
+- **Your crease:** attackers stand in your way and bump you. Push them out with the blocker. When one hit you up to three seconds before a goal, the referee may wave it off, and
+  otherwise a review will. Settings > My crease: "They stay out" ends all of it.
+- **Video review:** they look for a man in your crease and for offside, while you see the goal again. Right: no goal. Wrong: two minutes for your team, and no second time.
+- **Penalty shots:** a foul on a player who is alone with the goalie. One man against you, or one of yours against theirs.
 - **An empty net:** one to three goals behind in the last two and a half minutes, B or Y takes you to the bench and a sixth attacker comes on. Press it again
   to go back. Goals in the empty net do not count in your save percentage. The others do the same when they are behind.
 - **Your coach** does it for you: behind and late he waves you out, and on a bad day he sends in the other goalie for the rest of the game. Settings > Pull me: never, for a
@@ -223,7 +237,7 @@ Shots, saves and places count in Stats, under Games.
 "Season" in the menu. Choose 4 to 10 teams, 5 to 44 games, the periods, the level and the playoffs, and change any team you like. Then play the games
 one by one, or skip those you have no time for: the game works out a result from both levels. A win gives 3 points, after overtime or a shootout 2, and losing there 1.
 The first four play semifinals and a final. "Leaders" shows the best of the league in points, goals, save percentage and penalty minutes; press a list to see all of it. Games you
-did not play are worked out, scorers too, and those you skip do not count for your own save percentage. The season stays in this browser; a game you leave halfway waits at its last whistle, until you skip it.
+did not play are worked out, scorers too, and those you skip do not count for your own save percentage. In a season of ten games or more, one home game near the middle is played outside. The season stays in this browser; a game you leave halfway waits at its last whistle, until you skip it.
 
 Before each game, also in a career:
 
@@ -253,6 +267,12 @@ what you saved at your weak spot before.
 **Reaction lights**, on the same page: 20 lights, one at a time, round you. Touch each with the catcher or the blocker. They can all be seen when you look a little down, and
 each is heard from its side. The results show milliseconds for each hand and place, and your last rounds.
 
+**Read the shot:** a shooter comes, and the picture freezes as the puck leaves the blade. A glass net shows up: touch it where you think the puck goes. Within 30 cm is right. Twelve
+shots, and a score for wrist, snap, slap and backhand shots.
+
+**My level:** 20 shots. Each save makes the next one a little faster, each goal a good deal slower, until you stop about 85 of 100. That speed is your level; the page shows it
+week by week, and which league shoots like that.
+
 **Week by week**, a button in Stats: twelve weeks of save percentages, for all shots or for one place in the net, your records, and your days in a row.
 
 ## Extras
@@ -268,7 +288,15 @@ each is heard from its side. The results show milliseconds for each hand and pla
 
 ## Backup
 
-Everything is kept in the browser you play in, and the web version and the one from your computer each have their own. On the first page, outside VR, "Save a backup" writes
+Everything is saved by itself after every game and round, in the browser you play in.
+
+- **Copies:** the game keeps copies as well: the newest five, one for each of the last ten days, and the one that got furthest in each season and career. When a season is gone,
+  the menu offers it back. Settings > Backup and move shows them all; press one to go back to it.
+- **The web and the Mac version each have their own progress.** The top right corner of the menu says which one you play. To bring it over, leave VR and press "Get progress from
+  the web" (or "from the Mac") on the first page. For the Mac, `npm start` must be running.
+- Clearing the browser's data deletes all of it, copies too. Only a file is safe from that.
+
+On the first page, outside VR, "Save a backup" writes
 all of it to a file, and "Load a backup" puts it in place of what is there, after asking. A backup is read before anything changes; a broken one changes nothing.
 
 ## Drills
@@ -360,6 +388,8 @@ No real brands are included. What you type stays in the headset.
 - `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
 - `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies and the benches
 - `src/brain.js`: what a player sees and decides: which pass is safe, where the free ice is, how to get open, when to take risks
+- `src/outdoors.js`: the open sky: sun, snow, woods, masts and breath
+- `src/reader.js`: reading the shot, and my level; `src/vault.js`: which copies of your progress are kept, `src/shelf.js`: where
 - `src/clubs.js`: the teams: names, colours, ready sets, the second jersey; `src/season.js`: fixtures, table, playoffs, results of skipped games; `src/leaders.js`: who scored, helped, sat and saved
 - `src/tactics.js`: the playstyles (`TACTICS`) and the power plays (`POWER`); `src/halls.js`: halls and sponsors; `src/crests.js`: the logos; `src/fans.js`: what the crowd does and sings
 - `src/career.js`: what the scouts think (`ratingOf`) and who makes an offer (`offersOf`); `src/scout.js`: your weak spots and how much more they shoot there (`aimAt`); `src/rivals.js`: who is a rival and how rough it gets
