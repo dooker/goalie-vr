@@ -16,6 +16,12 @@ test('after a win each of your men comes to you, one after the other, and leaves
     assert.ok(done > 0 && done < 32, `done after ${done} s`); assert.equal(met.length, n); assert.equal(new Set(met).size, n); assert.ok(tapped >= 2); assert.equal(M.party.taps, tapped);
   } assert.ok(games >= 4);
 });
+test('wherever you stand in the crease, he comes within reach and stays there', () => {
+  for (const you of [{ x: 0, z: 0 }, { x: 0.4, z: 0.45 }, { x: -0.6, z: 0.2 }, { x: 0, z: -0.8 }]) {
+    const M = makeMatch({ minutes: 5, periods: 1, level: [0, 4], rnd: rng(2) }); for (let i = 0; i < 600; i++) M.step(1 / 60, null); M.score[0] = 0; M.score[1] = 9; for (let i = 0; i < 60 * 60 * 20 && M.phase !== 'over'; i++) M.step(1 / 60, null); assert.equal(M.winner, 1); assert.ok(M.celebrate({ ...you }, undefined, 4)); let close = 0; const Y = M.party;
+    for (let i = 0; i < 60 * 70 && !Y.done; i++) { M.step(1 / 60, null); const m = Y.order[Y.i]; if (!m || Y.t < 1) continue; const d = Math.hypot(m.x - you.x, m.z - you.z); assert.ok(d > 0.6 && d < 0.95, `${d.toFixed(2)} m away, you at ${you.x} ${you.z}`); close = Math.max(close, Y.i + 1); } assert.ok(Y.done); assert.equal(close, Y.order.length);
+  }
+});
 test('the catcher covers a loose puck, and only a loose one', () => {
   const M = makeMatch({ minutes: 5, periods: 1, level: 2, rnd: rng(3) }), far = { name: 'x', c: { x: 0, y: -9, z: 0 }, r: 0.01 }, hands = (p, shut) => ({ before: [far], now: [far], pocket: p, open: false, shut }); for (let i = 0; i < 9e4 && M.phase !== 'live'; i++) M.step(1 / 60, null); const P = M.puck;
   const put = () => { M.owner = null; Object.assign(P, { x: 0.5, z: -0.5, y: 0.045, vx: 1, vy: 0, vz: 0, to: null, by: null, shot: null, held: 0, hold: 0 }); for (const m of M.men) if (m.on === 'ice') { m.x = 9 - m.slot; m.z = MID - m.team * 3; } }; put();

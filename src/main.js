@@ -849,9 +849,11 @@ const CHEERS = ['great game!', 'what a wall!', 'you won us that one!', 'nothing 
 // After a win your men come to you, one after the other: touch his helmet or his gloves with either hand. On a flat screen it goes by itself.
 const partying = () => !!game.match?.party && !game.match.party.done, tapAt = new T.Vector3(), UPWARD = new T.Vector3(0, 1, 0);
 function afterWin(M) {
-  if (!game.party) return; const xr = renderer.xr.isPresenting, Y = M.party; if (!Y) { if (clock < game.party.at) return; const h = xr ? headPos() : { x: 0, z: 0 }; if (!M.celebrate({ x: h.x, z: h.z }, xr ? undefined : -1.75)) game.party = null; else say2(xr ? 'Your team is coming: tap gloves with them' : 'Your team is coming to you', YELLOW); return; }
-  if (Y.done) { if (!game.party.over) { game.party.over = true; game.end = Math.max(game.end ?? 0, clock + 1.6); } return; } game.end = Math.max(game.end ?? 0, clock + 1); if (Y.tapped || !Y.t) return; if (!xr) { if (Y.t > 0.7) M.tap(); return; }
-  const m = team[M.men.indexOf(Y.order[Y.i])], hands = [inGear(gear.glove, POCKET), inGear(gear.blocker, BOARD)]; for (const n of ['head', 'handL', 'handR']) { tapAt.copy(m.body.rig.pos[n]).applyAxisAngle(UPWARD, m.pose.yaw); tapAt.x += m.pose.x; tapAt.z += m.pose.z; if (hands.some(h => Math.hypot(h.x - tapAt.x, h.y - tapAt.y, h.z - tapAt.z) < 0.34)) { M.tap(); break; } }
+  if (!game.party) return; const xr = renderer.xr.isPresenting, Y = M.party; if (!Y) { if (clock < game.party.at) return; const h = xr ? headPos() : { x: 0, z: 0 }; if (!M.celebrate({ x: h.x, z: h.z }, xr ? undefined : -1.75, xr ? 4 : undefined)) game.party = null; else say2(xr ? 'Your team is coming: tap gloves with them' : 'Your team is coming to you', YELLOW); return; }
+  if (Y.done) { if (!game.party.over) { game.party.over = true; game.end = Math.max(game.end ?? 0, clock + 1.6); } return; } game.end = Math.max(game.end ?? 0, clock + 1); if (xr && !Y.t) { const h = headPos(); Y.you.x = h.x; Y.you.z = h.z; } if (Y.tapped || !Y.t) return; // he comes to where you are now, and stays when you reach for him
+  if (!xr) { if (Y.t > 0.7) M.tap(); return; }
+  // a hand held out to him counts, one that hangs down does not
+  const m = team[M.men.indexOf(Y.order[Y.i])], me = headPos(), hands = [inGear(gear.glove, POCKET), inGear(gear.blocker, BOARD)].filter(h => Math.hypot(h.x - me.x, h.z - me.z) > 0.3 && h.z < me.z); for (const n of ['head', 'handL', 'handR']) { tapAt.copy(m.body.rig.pos[n]).applyAxisAngle(UPWARD, m.pose.yaw); tapAt.x += m.pose.x; tapAt.z += m.pose.z; if (hands.some(h => Math.hypot(h.x - tapAt.x, h.y - tapAt.y, h.z - tapAt.z) < 0.3)) { M.tap(); break; } }
 }
 // In a career, on a really bad night: at the next faceoff the coach sends in the other goalie. You see it from the bench, and the rest is worked out.
 function coachLooks(M) {

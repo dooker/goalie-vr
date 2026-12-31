@@ -2,6 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.26.1 (preview), 2026-12-31
+
+- **Glove taps after a win are within reach:** your men come right up to you, also when you stand deep in the crease, and to where you stand at that moment. Each waits
+  four seconds for you, before it was two. A hand held out counts; one that hangs down does not.
+
 ## 0.26.0 (preview), 2026-12-31
 
 - **Win and they come to you:** after a win your team skates to your net one by one. Hold out the catcher or the blocker and tap gloves and helmets. B or Y is enough.
