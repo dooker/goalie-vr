@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.34.0 (preview), 2026-12-31
+
+- **The main menu is a locker room now:** your team's logo on the carpet, your gear on its stand, the masks in their cabinet, and four teammates on the benches. They rest, talk, drink and look up when you turn to
+  them. After a win they clap, after a loss they hang their heads.
+- **Point at things and press:** a mask to wear it, your gear to change it, a picture on the wall to watch that save, or the door behind you to go to the ice and start the chosen drill. A small sign says what it is.
+- The pages where you choose what you see on the ice (players, colors, logo and arena) still show the rink. The locker room is lighter for the headset than the rink was.
+
 ## 0.33.1 (preview), 2026-12-31
 
 - **Fixed:** the update button said "Not all of 0.33.0 is online yet" and never finished, although all of it was there. The web host had written the files two seconds apart, and the check asked for the very same second.

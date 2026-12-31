@@ -77,6 +77,7 @@ function pose(r, S, clock) {
 
   // hips: low and behind the feet, swaying over the gliding leg
   pos.hips.set(rock * 0.07 + lean * -0.12, rest.hips.y - deep + Math.abs(Math.cos(ph)) * 0.02 * st + breathe, (-0.1 - 0.06 * S.cr - 0.04 * st) * (1 - 0.85 * straight)); // straight: legs and back of somebody who only stands there (the goalie coach)
+  const sit = S.sit ?? 0; if (sit) { pos.hips.y = lerp(pos.hips.y, 0.61 + breathe, sit); pos.hips.z = lerp(pos.hips.z, -0.42, sit); } // on a bench, with his feet on the floor ahead of him
   const tw = S.tw, bend = (HOLD.bend + 0.3 * S.cr + 0.2 * st) * tall + S.pitch * 0.5, yaw = -s * tw;
   euler(rot.hips, (0.22 + 0.1 * S.cr) * (1 - 0.9 * straight), yaw * 0.3 + rock * 0.1, lean * 0.35 - rock * 0.05);
   r.now.t = clock; r.now.push.copy(r.was.push).lerp(push, ease); pos.hips.add(r.now.push);
@@ -93,9 +94,9 @@ function pose(r, S, clock) {
   /* legs: push out and back on one skate while the other glides under the body */
   for (const [n, sg, off] of [['L', 1, 0], ['R', -1, 0.5]]) {
     const u = (((S.phase + off) % 1) + 1) % 1, push = u < 0.52 ? sm(u / 0.52) : 1 - sm((u - 0.52) / 0.48), lift = u > 0.52 ? Math.sin((u - 0.52) / 0.48 * Math.PI) : 0;
-    const wide = lerp(0.2 + 0.05 * S.cr - 0.06 * straight, 0.13 + 0.33 * push, st), fore = lerp(sg * s * 0.09 - 0.02, 0.12 - 0.5 * push, st), out = lerp(0.12, 0.18 + 0.5 * push, st);
+    const wide = lerp(0.2 + 0.05 * S.cr - 0.06 * straight + 0.07 * sit, 0.13 + 0.33 * push, st), fore = lerp(sg * s * 0.09 - 0.02, 0.12 - 0.5 * push, st), out = lerp(0.12, 0.18 + 0.5 * push, st);
     const foot = 'foot' + n; goal.set(sg * wide, rest[foot].y + 0.1 * lift * st, fore + rest[foot].z);
-    child(r, 'thigh' + n, 'hips'); pole.set(sg * (0.22 + out * 0.5), 0.1, 1);
+    child(r, 'thigh' + n, 'hips'); pole.set(sg * (0.22 + out * 0.5), 0.1 + 0.9 * sit, 1);
     reach(r, 'thigh' + n, 'shin' + n, foot, goal, pole, FRONT);
     euler(rot[foot], lift * 0.45 * st, sg * out, -lean * 0.5 + sg * -0.22 * push * st);
   }

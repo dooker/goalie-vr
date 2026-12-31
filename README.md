@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.34: the main menu is a locker room, with your teammates on the benches and a door to the ice](docs/locker.jpg)
+
 ![New in 0.33: the goalie coach off to the side, shapes for your own mask, and the slider for the second puck](docs/shapes.jpg)
 
 ![Your coach pulls you: late for a sixth attacker, or for the other goalie; the others do it when a penalty is coming; and the setting](docs/coach.jpg)
@@ -316,8 +318,8 @@ shots: your angle, being still, high shots, low shots. On a screen he judges onl
   stopped each one twice. A goal from a game comes back with the shooter and the man who passed to him. Rebounds, and tips in games, are not kept.
 - **Puck storm:** every shot a little faster, and every 8 saves from somewhere new. Saves in a row count up to five times. Three goals and it is over.
 - **Skills night:** eight breakaways, the hardest shot you can stop, and as many saves as you can in 60 seconds. Bronze, silver and gold in each league.
-- **Your dressing room:** what you wear on a stand, twelve masks in the cabinet (dark: not won yet; the last one you paint yourself), cups and medals, and your four hardest kept saves on the wall. Point at a mask
-  and press to wear it, or at a save to watch it.
+- **Your dressing room**, where the main menu hangs: four teammates on the benches, a door to the ice (it starts the chosen drill), what you wear on a stand, twelve masks in the cabinet (dark: not won yet; the last one you paint yourself), cups and medals, and your four hardest kept saves on the wall. Point at a mask
+  and press to wear it, at your gear to change it, or at a save to watch it.
 
 ## Backup
 
@@ -431,6 +433,7 @@ No real brands are included. What you type stays in the headset.
 - `src/tasks.js`: the coach's challenges and the prizes (`PRIZES`); `src/masks.js`: the masks; `src/stars.js`: the three stars and the order of the highlights; `src/gamepages.js`: the pages of all these
 - `src/opening.js`: the show before a game: who, what and where at each beat; `src/intro.js` draws it; `src/anthem.js`: its music
 - `src/snipers.js`: the star of each team and his trick; `src/lesson.js`: the goalie coach; `src/juggle.js`: two pucks; `src/coachpages.js`: the pages of these two
+- `src/room.js`: the locker room with the menu, `src/mates.js`: the teammates in it
 - `src/brushes.js`: the mask you paint yourself, `src/easel.js`: the big helmet you paint on; `src/money.js`: contract, pay and shop, `src/moneypage.js`: its page
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands

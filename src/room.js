@@ -5,6 +5,9 @@ import { MASKS, artCount } from './masks.js';
 import { PLACES } from './logic.js';
 import { hex } from './paint.js';
 import { buildHead } from './head.js';
+import { SEATS } from './mates.js';
+import { crest } from './crests.js';
+import { lookOf } from './clubs.js';
 export const STAND = { x: -1.72, z: -1.9, yaw: 2.35 }; // where your gear stands, turned to you
 const W = 3.1, BACK = -2.62, FRONT = 2.2, HIGH = 3.1, WOOD = 0x8a6242, DARKER = 0x5f4029, SHELF = { x: 0.94, w: 1.94, z: BACK + 0.2, masks: [1.36, 0.94], cups: 1.78, hooks: 0.84 }, METAL = [0xb87542, 0xc7d0d6, 0xf0b92e];
 const FRAMES = [[-2.35, 2.52], [-1.58, 2.52], [1.52, 2.6, 0.3], [2.3, 2.6, 0.3]];
@@ -20,16 +23,38 @@ function pile() {
 }
 // The walls, the places of the others with their jerseys, the bench and the cabinet, in the colours of your team.
 // goods: what you bought for the room (money.js)
-function walls(paint, goods = []) {
+function walls(paint, goods = [], mates = false) {
   const has = id => goods.includes(id), GOLD = 0xe2ad28;
   const P = pile(), [a, b, c] = paint.map(hex), D = FRONT - BACK, mid = (FRONT + BACK) / 2;
   P.box(has('wood') ? 0x7a5333 : 0x2b3136, 2 * W, 0.04, D, 0, -0.02, mid); if (has('wood')) for (let i = 0; i < 31; i++) for (let k = 0; k < 3; k++) P.box([0xa9784c, 0xb98556, 0x9c6d43, 0xb27d50][(i * 7 + k * 5) % 4], 0.19, 0.008, D / 3 - 0.012, -W + 0.1 + i * 0.2, 0.001, BACK + D * (k + 0.5) / 3 + (i % 2 ? 0.12 : -0.12)); P.box(c, 2.5, 0.012, 1.7, 0, 0.006, -0.2); P.box(a, 2.3, 0.014, 1.5, 0, 0.007, -0.2); P.box(0x39424a, 2 * W, 0.04, D, 0, HIGH + 0.02, mid);
   for (const [w, x, z, turn] of [[2 * W, 0, BACK, 0], [2 * W, 0, FRONT, 0], [D, -W, mid, Math.PI / 2], [D, W, mid, Math.PI / 2]]) { P.box(0xc9d3d9, w, HIGH, 0.05, x, HIGH / 2, z, turn); P.box(a, w, 0.12, 0.062, x, 2.12, z, turn); P.box(b, w, 0.03, 0.064, x, 2.03, z, turn); }
   // a place on the bench: two sides, a shelf, the seat and a jersey on its hook. x, z: the middle at the wall; turn: which way it looks
-  const place = (x, z, turn, w, jersey, gold = false) => { const WOOD = gold ? GOLD : 0x8a6242, DARKER = gold ? 0x3a2a12 : 0x5f4029, s = Math.sin(turn), k = Math.cos(turn), at = (u, y, d, bw, bh, bd, color) => P.box(color, bw, bh, bd, x + u * k + d * s, y, z - u * s + d * k, turn); at(0, 0.95, 0.04, w, 1.9, 0.03, DARKER); for (const q of [-1, 1]) at(q * w / 2, 0.95, 0.24, 0.04, 1.9, 0.44, WOOD); at(0, 1.9, 0.24, w + 0.04, 0.04, 0.46, WOOD); at(0, 0.44, 0.24, w - 0.03, 0.05, 0.42, WOOD); at(0, 0.2, 0.42, w - 0.03, 0.4, 0.03, DARKER);
-    if (jersey) { at(0, 1.3, 0.13, 0.44, 0.62, 0.09, a); at(0, 1.1, 0.13, 0.45, 0.07, 0.1, b); for (const q of [-1, 1]) { at(q * 0.28, 1.36, 0.13, 0.14, 0.46, 0.08, a); at(q * 0.28, 1.2, 0.13, 0.15, 0.06, 0.09, b); } at(0, 1.98, 0.22, 0.24, 0.17, 0.27, c); at(0.05, 0.53, 0.26, 0.26, 0.13, 0.2, 0x1c2227); } };
-  place(STAND.x - 0.1, BACK + 0.02, 0, 1.36, false, has('throne')); for (let i = 0; i < 4; i++) { if (!(i === 2 && has('arcade'))) place(-W + 0.02, -1.4 + i * 0.92, Math.PI / 2, 0.88, true); if (!((i === 1 || i === 2) && has('sofa'))) place(W - 0.02, -1.0 + i * 0.92, -Math.PI / 2, 0.88, true); } things(P, has, paint); for (let i = 0; i < 6; i++) place(-2.3 + i * 0.92, FRONT - 0.02, Math.PI, 0.88, true);
+  const place = (x, z, turn, w, jersey, gold = false, taken = false) => { const WOOD = gold ? GOLD : 0x8a6242, DARKER = gold ? 0x3a2a12 : 0x5f4029, s = Math.sin(turn), k = Math.cos(turn), at = (u, y, d, bw, bh, bd, color) => P.box(color, bw, bh, bd, x + u * k + d * s, y, z - u * s + d * k, turn); at(0, 0.95, 0.04, w, 1.9, 0.03, DARKER); for (const q of [-1, 1]) at(q * w / 2, 0.95, 0.24, 0.04, 1.9, 0.44, WOOD); at(0, 1.9, 0.24, w + 0.04, 0.04, 0.46, WOOD); at(0, 0.44, 0.24, w - 0.03, 0.05, 0.42, WOOD); at(0, 0.2, 0.42, w - 0.03, 0.4, 0.03, DARKER);
+    if (jersey) at(0, 1.98, 0.22, 0.24, 0.17, 0.27, c); if (jersey && !taken) { at(0, 1.3, 0.13, 0.44, 0.62, 0.09, a); at(0, 1.1, 0.13, 0.45, 0.07, 0.1, b); for (const q of [-1, 1]) { at(q * 0.28, 1.36, 0.13, 0.14, 0.46, 0.08, a); at(q * 0.28, 1.2, 0.13, 0.15, 0.06, 0.09, b); } at(0.05, 0.53, 0.26, 0.26, 0.13, 0.2, 0x1c2227); } };
+  const sits = (wall, no) => mates && SEATS.some(s => s.wall === wall && s.no === no); place(STAND.x - 0.1, BACK + 0.02, 0, 1.36, false, has('throne')); for (let i = 0; i < 4; i++) { if (!(i === 2 && has('arcade'))) place(-W + 0.02, -1.4 + i * 0.92, Math.PI / 2, 0.88, true, false, sits('left', i)); if (!((i === 1 || i === 2) && has('sofa'))) place(W - 0.02, -1.0 + i * 0.92, -Math.PI / 2, 0.88, true, false, sits('right', i)); } things(P, has, paint); for (const i of [0, 1, 4, 5]) place(-2.3 + i * 0.92, FRONT - 0.02, Math.PI, 0.88, true); door(P, a, b); clutter(P, a, b, mates);
   const { x, w, z } = SHELF, m = x + w / 2; P.box(DARKER, w, 1.9, 0.03, m, 0.95, BACK + 0.04); for (const q of [x, x + w]) P.box(WOOD, 0.045, 2.32, 0.42, q, 1.16, z); for (const y of [...SHELF.masks, SHELF.cups, 2.32]) P.box(WOOD, w, 0.035, 0.42, m, y, z); P.box(WOOD, w, 0.5, 0.4, m, 0.25, z); for (const q of [-1, 1]) P.box(DARKER, w / 2 - 0.05, 0.4, 0.02, m + q * w / 4, 0.25, z + 0.21); return P.done();
+}
+// The way to the ice: two doors with windows behind you, and a rubber mat up to them.
+const DOOR = { w: 1.62, h: 2.0 };
+function door(P, a, b) {
+  const z = FRONT - 0.05; P.box(0x39424a, DOOR.w + 0.16, DOOR.h + 0.08, 0.06, 0, DOOR.h / 2 + 0.04, z); for (const q of [-1, 1]) { const x = q * DOOR.w / 4; P.box(a, DOOR.w / 2 - 0.02, DOOR.h - 0.02, 0.05, x, DOOR.h / 2, z - 0.02); P.box(0xdff2fb, 0.34, 0.62, 0.012, x, 1.42, z - 0.05); P.box(0x9fc6da, 0.34, 0.2, 0.014, x, 1.21, z - 0.051); P.box(b, DOOR.w / 2 - 0.02, 0.1, 0.012, x, 0.8, z - 0.05); P.box(0xb9c4cb, DOOR.w / 2 - 0.1, 0.26, 0.012, x, 0.16, z - 0.05); P.box(0xc9d3d9, 0.03, 0.34, 0.05, q * 0.07, 1.0, z - 0.08); }
+  P.box(0x15191d, 1.3, 0.012, 1.5, 0, 0.004, 1.42); for (let i = 0; i < 9; i++) P.box(0x2b3136, 1.3, 0.008, 0.03, 0, 0.012, 0.78 + i * 0.16);
+}
+// What lies about in every locker room: sticks, bags, bottles, towels, tape, and pipes under the roof.
+function clutter(P, a, b, mates) {
+  const spot = (x, z, turn, u, d) => [x + u * Math.cos(turn) + d * Math.sin(turn), z - u * Math.sin(turn) + d * Math.cos(turn)], put = (geo, color, [x, z], y, turn = 0) => P.put(geo, color, x, y, z, turn), bottle = (at, y, c) => { put(new T.CylinderGeometry(0.034, 0.036, 0.17, 12), c, at, y + 0.085); put(new T.CylinderGeometry(0.014, 0.03, 0.05, 10), 0x15191d, at, y + 0.195); };
+  const stick = (x, z, turn, u, tape) => { const g = [[new T.BoxGeometry(0.03, 1.42, 0.02).translate(0, 0.73, 0), 0x23282d], [new T.BoxGeometry(0.034, 0.14, 0.024).translate(0, 1.38, 0), 0xe9edf0], [new T.BoxGeometry(0.29, 0.075, 0.014).translate(0.13, 0.045, 0), tape]]; for (const [o, c] of g) put(o.rotateX(-0.13), c, spot(x, z, turn, u, 0.6), 0, turn); };
+  const L = -W + 0.02, R = W - 0.02, F = FRONT - 0.02, H = Math.PI / 2; stick(L, -1.4, H, 0.3, 0xe9edf0); stick(L, 0.44 + 0.46, H, 0, 0x15191d); stick(-2.3, F, Math.PI, -0.3, 0xe9edf0); stick(2.3, F, Math.PI, 0.3, 0xd8212f); stick(1.38, F, Math.PI, 0.32, 0x15191d);
+  for (const [x, z, turn, u, c] of [[-1.38, F, Math.PI, -0.26, 0xb4e02c], [2.3, F, Math.PI, -0.24, 0xf3f5f6], [L, -1.4, H, -0.26, 0xf3f5f6], [1.38, F, Math.PI, -0.28, 0xee7623]]) bottle(spot(x, z, turn, u, 0.3), 0.465, c); if (mates) for (const s of SEATS) bottle(spot(s.wall === 'left' ? L : R, s.z, s.yaw, s.no % 2 ? 0.36 : -0.36, 0.34), 0.465, s.no % 2 ? 0xb4e02c : 0xf3f5f6);
+  for (const [x, z, turn, u, c] of [[-2.3, F, Math.PI, 0.27, 0xf3f5f6], [2.3, F, Math.PI, 0.08, b], [L, -1.4, H, 0.02, 0xf3f5f6]]) { const [X, Z] = spot(x, z, turn, u, 0.455); P.box(c, 0.2, 0.26, 0.02, X, 0.37, Z, turn); const at = spot(x, z, turn, u, 0.35); P.box(c, 0.2, 0.02, 0.2, at[0], 0.478, at[1], turn); }
+  for (const [x, z, turn] of [[-1.42, 1.32, 0.25], [1.5, 1.3, -0.4]]) { const roll = (r, w, c, u = 0) => { const [X, Z] = spot(x, z, turn, u, 0); P.put(new T.CylinderGeometry(r, r, w, 20).rotateZ(H).scale(1, 0.86, 1.08), c, X, r * 0.86, Z, turn); }; roll(0.2, 0.86, 0x1c2733); for (const q of [-1, 1]) { roll(0.203, 0.05, a, q * 0.2); roll(0.17, 0.9, 0x141c25); } P.box(b, 0.6, 0.012, 0.02, x, 0.347, z, turn); for (const q of [-1, 1]) { const [X, Z] = spot(x, z, turn, 0, q * 0.1); P.put(new T.TorusGeometry(0.15, 0.013, 6, 18, Math.PI), a, X, 0.3, Z, turn); } }
+  for (const [u, c] of [[0, 0xe9edf0], [0.09, 0x15191d], [0.05, 0xd8212f]]) put(new T.TorusGeometry(0.03, 0.014, 8, 16).rotateX(H), c, spot(-1.38, F, Math.PI, 0.2 + u, c === 0xd8212f ? 0.26 : 0.34), 0.48);
+  for (const [x, r, c] of [[-2.75, 0.06, 0x8d9aa3], [-2.58, 0.035, 0xb4552b], [2.72, 0.08, 0x8d9aa3]]) P.put(new T.CylinderGeometry(r, r, FRONT - BACK, 14).rotateX(H), c, x, HIGH - 0.13, (FRONT + BACK) / 2); P.box(0x8d9aa3, 0.62, 0.05, 0.62, 0, HIGH - 0.02, 0.9); for (let i = 0; i < 5; i++) P.box(0x4b5660, 0.54, 0.02, 0.04, 0, HIGH - 0.045, 0.68 + i * 0.11);
+}
+// The logo on the carpet, and the sign over the door.
+function prints(g, club) {
+  const { paint } = club, css = i => '#' + hex(i).toString(16).padStart(6, '0'), look = lookOf(club); g.clearRect(0, 0, 1024, 512); g.fillStyle = css(paint[0]); g.fillRect(0, 0, 512, 512); crest(g, look.logo, 256, 256, 440, look, club.name);
+  g.fillStyle = '#10161c'; g.fillRect(512, 0, 512, 128); g.strokeStyle = '#ffd447'; g.lineWidth = 6; g.strokeRect(522, 10, 492, 108); g.fillStyle = '#ffd447'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 66px system-ui, sans-serif'; g.fillText('TO THE ICE', 768, 68);
 }
 // What stands in the room because you bought it.
 function things(P, has, paint) {
@@ -60,7 +85,13 @@ function glow(g, name, paint) {
   const c = paint.map(hex).find(v => Math.max(v >> 16, v >> 8 & 255, v & 255) > 150 && Math.min(v >> 16, v >> 8 & 255, v & 255) < 120) ?? 0x35d0ff, css = '#' + c.toString(16).padStart(6, '0'); g.clearRect(0, 0, 1024, 192); g.fillStyle = '#10161c'; g.beginPath(); g.roundRect(8, 8, 1008, 176, 26); g.fill(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; let s = 128; const font = () => { g.font = `italic 800 ${s}px system-ui, sans-serif`; }; font(); s = Math.min(s, s * 920 / g.measureText(name).width); font();
   g.shadowColor = css; g.strokeStyle = css; for (const [blur, w] of [[44, 9], [22, 7]]) { g.shadowBlur = blur; g.lineWidth = w; g.strokeText(name, 512, 98); } g.shadowBlur = 5; g.lineWidth = 4; g.strokeStyle = '#ffffff'; g.strokeText(name, 512, 98); g.shadowBlur = 0;
 }
-export function buildRoom(scene) {
+// A small sign over what you point at, turned to your eyes.
+function signs() {
+  const c = document.createElement('canvas'); c.width = 768; c.height = 144; const g = c.getContext('2d'), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(0.88, 0.165), new T.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, fog: false })); m.renderOrder = 9; m.raycast = () => {}; m.visible = false; let was = '';
+  return { m, say([a, b]) { if (was === a + b) return; was = a + b; g.clearRect(0, 0, 768, 144); g.fillStyle = 'rgba(11,34,51,.94)'; g.beginPath(); g.roundRect(4, 4, 760, 136, 24); g.fill(); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, y, size, color, w] of [[a, b ? 48 : 72, 50, '#ffffff', 700], [b ?? '', 104, 36, '#ffd447', 500]]) { g.font = `${w} ${size}px system-ui, sans-serif`; const k = Math.min(1, 720 / (g.measureText(t).width || 1)); g.font = `${w} ${size * k}px system-ui, sans-serif`; g.fillStyle = color; g.fillText(t, 384, y); } tex.needsUpdate = true; } };
+}
+// tell: what the sign says about something you can press
+export function buildRoom(scene, tell = () => null) {
   let made = null, open = false, hot = null, was = '';
   function make() {
     const group = new T.Group(), hall = new T.Mesh(new T.BufferGeometry(), new T.MeshLambertMaterial({ vertexColors: true })), gold = new T.Mesh(new T.BufferGeometry(), new T.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x9a9a9a, side: T.DoubleSide })), c = document.createElement('canvas'); c.width = 1024; c.height = 768; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
@@ -71,22 +102,24 @@ export function buildRoom(scene) {
     const own = new T.Group(), H = buildHead(own, true); H.head.visible = true; const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.34, 12), new T.MeshLambertMaterial({ color: WOOD })); // the neon sign on the left wall, and the lights round your own place
     const nc = document.createElement('canvas'); nc.width = 1024; nc.height = 192; const nt = new T.CanvasTexture(nc); nt.colorSpace = T.SRGBColorSpace; const neon = new T.Mesh(new T.PlaneGeometry(2.6, 0.4875), new T.MeshBasicMaterial({ map: nt, transparent: true, depthWrite: false, fog: false })); neon.position.set(-W + 0.05, 2.55, -0.5); neon.rotation.y = Math.PI / 2; neon.raycast = () => {};
     const bulbs = new T.Mesh((() => { const P = pile(), x = STAND.x - 0.1, z = BACK + 0.5; for (let i = 0; i < 9; i++) P.put(new T.SphereGeometry(0.022, 10, 8), 0xffffff, x - 0.6 + i * 0.15, 1.93, z); for (const q of [-1, 1]) for (let i = 0; i < 9; i++) P.put(new T.SphereGeometry(0.018, 10, 8), 0xffffff, x + q * 0.68, 0.35 + i * 0.18, z - 0.02); return P.done(); })(), new T.MeshBasicMaterial({ color: 0xffe9b0, fog: false }));
-    group.add(own, pole, hall, gold, lamps, neon, bulbs, ...frames); scene.add(group); return { group, hall, gold, frames, heads, own, H, pole, c, tex, nc, nt, neon, bulbs };
+    const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 512; const pt = new T.CanvasTexture(pc); pt.colorSpace = T.SRGBColorSpace; pt.anisotropy = 8; const print = (() => { const rug = new T.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2).translate(0, 0.016, -0.2), over = new T.PlaneGeometry(1.0, 0.25).rotateY(Math.PI).translate(0, 2.3, FRONT - 0.06), g = new T.BufferGeometry(), at = [[rug, 0, 0, 0.5, 1], [over, 0.5, 0.75, 0.5, 0.25]], all = { position: [], normal: [], uv: [] }; for (const [o, u, v, w, h] of at) { const n = o.toNonIndexed(), q = n.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, u + q.getX(i) * w, v + q.getY(i) * h); for (const k in all) all[k].push(...n.attributes[k].array); } for (const k in all) g.setAttribute(k, new T.Float32BufferAttribute(all[k], k === 'uv' ? 2 : 3)); return new T.Mesh(g, new T.MeshLambertMaterial({ map: pt })); })();
+    const sign = signs(); group.add(print, sign.m, own, pole, hall, gold, lamps, neon, bulbs, ...frames); scene.add(group); return { pc, pt, sign, group, hall, gold, frames, heads, own, H, pole, c, tex, nc, nt, neon, bulbs };
   }
-  const ball = new T.Sphere(), hit = new T.Vector3();
+  const way = new T.Box3(new T.Vector3(-DOOR.w / 2, 0, FRONT - 0.15), new T.Vector3(DOOR.w / 2, 2.45, FRONT)), ball = new T.Sphere(), hit = new T.Vector3();
   return {
     get on() { return open; }, get group() { return made?.group; },
     // paint: your team's colours, gear and mask: what you wear, has: whether a mask is yours, prizes: trophies.js, saves: the ones for the wall
-    open({ paint, gear, mask, has, trophies, saves, left, goods = [], team = '' }) {
-      made ??= make(); const R = made; open = true; R.group.visible = true; R.saves = saves; const key = JSON.stringify([paint, goods, team, gear.cage, gear.jersey, mask, trophies, saves.map(o => o.id), left, artCount(), MASKS.map(m => has(m.id))]); if (key === was) return; was = key;
-      R.hall.geometry.dispose(); R.hall.geometry = walls(paint, goods); R.neon.visible = goods.includes('neon'); R.bulbs.visible = goods.includes('throne'); if (R.neon.visible) glow(R.nc.getContext('2d'), team, paint); R.nt.needsUpdate = true; R.gold.geometry.dispose(); R.gold.geometry = prizes(trophies); R.gold.visible = trophies.length > 0; const g = R.c.getContext('2d'); FRAMES.forEach((_, i) => picture(g, i % 2 * 512, Math.floor(i / 2) * 384, 512, 384, saves[i], left)); R.tex.needsUpdate = true;
+    open({ gear, mask, has, trophies, saves, left, goods = [], club, mates = false }) {
+      made ??= make(); const R = made, { paint } = club; open = true; R.group.visible = true; R.saves = saves; const key = JSON.stringify([club, goods, mates, gear.cage, gear.jersey, mask, trophies, saves.map(o => o.id), left, artCount(), MASKS.map(m => has(m.id))]); if (key === was) return; was = key;
+      R.hall.geometry.dispose(); R.hall.geometry = walls(paint, goods, mates); R.neon.visible = goods.includes('neon'); R.bulbs.visible = goods.includes('throne'); if (R.neon.visible) glow(R.nc.getContext('2d'), club.name, paint); prints(R.pc.getContext('2d'), club); R.pt.needsUpdate = true; R.nt.needsUpdate = true; R.gold.geometry.dispose(); R.gold.geometry = prizes(trophies); R.gold.visible = trophies.length > 0; const g = R.c.getContext('2d'); FRAMES.forEach((_, i) => picture(g, i % 2 * 512, Math.floor(i / 2) * 384, 512, 384, saves[i], left)); R.tex.needsUpdate = true;
       for (const o of R.heads) { o.H.wear(gear, o.id); const k = has(o.id) ? 1 : 0.09; o.H.head.children.forEach(m => m.material.color.setScalar(k)); } R.H.wear(gear, mask);
     },
     // where the mask goes on the stand. at: where the eyes would be, q: which way they look, neck: the top of the chest
     stand(at, q, neck) { const { own, pole } = made; own.position.copy(at); own.quaternion.copy(q); pole.position.set((neck.x * 2 + at.x) / 3, neck.y + 0.1, (neck.z * 2 + at.z) / 3); },
     close() { open = false; hot = null; if (made) made.group.visible = false; },
     // what a ray points at: a mask to wear or a save to watch
-    at(ray) { if (!open) return null; for (const o of made.heads) { ball.center.copy(o.g.position); ball.radius = 0.17; if (ray.ray.intersectSphere(ball, hit)) return 'mask:' + o.id; } const f = ray.intersectObjects(made.frames)[0], i = f ? made.frames.indexOf(f.object) : -1; return i >= 0 && made.saves[i] ? 'watch:' + made.saves[i].id : null; },
-    hover(id) { if (!open || id === hot) return; hot = id; for (const o of made.heads) o.g.scale.setScalar(id === 'mask:' + o.id ? 1.16 : 1); made.frames.forEach((f, i) => f.scale.setScalar(id && made.saves[i] && id === 'watch:' + made.saves[i].id ? 1.07 : 1)); },
+    at(ray) { if (!open) return null; for (const o of made.heads) { ball.center.copy(o.g.position); ball.radius = 0.17; if (ray.ray.intersectSphere(ball, hit)) return 'mask:' + o.id; } const f = ray.intersectObjects(made.frames)[0], i = f ? made.frames.indexOf(f.object) : -1; if (i >= 0) return made.saves[i] ? 'watch:' + made.saves[i].id : null; ball.radius = 0.36; for (const y of [0.55, 1.05, 1.5]) { ball.center.set(STAND.x, y, STAND.z); if (ray.ray.intersectSphere(ball, hit)) return 'page:gear'; } return ray.ray.intersectBox(way, hit) ? 'start' : null; },
+    // eyes: where you look from
+    hover(id, eyes) { if (!open || id === hot) return; hot = id; const { m, say } = made.sign, head = made.heads.find(o => id === 'mask:' + o.id), pic = made.saves.findIndex(s => id === 'watch:' + s.id), at = head ? head.g.position : pic >= 0 && /^watch/.test(id) ? made.frames[pic].position : id === 'page:gear' ? made.own.position : id === 'start' ? way.max : null, words = at && tell(id); m.visible = !!words; if (words) { say(words); m.position.copy(at); m.position.y += head ? 0.27 : id === 'page:gear' ? 0.3 : -0.33; m.position.z += 0.2; if (id === 'start') m.position.set(0, 1.75, FRONT - 0.3); if (eyes) m.lookAt(eyes.x, eyes.y, eyes.z); } for (const o of made.heads) o.g.scale.setScalar(id === 'mask:' + o.id ? 1.16 : 1); made.frames.forEach((f, i) => f.scale.setScalar(id && made.saves[i] && id === 'watch:' + made.saves[i].id ? 1.07 : 1)); },
   };
 }
