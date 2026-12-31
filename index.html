@@ -42,6 +42,13 @@ button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
 </div>
 <div id="play"><button id="again" hidden>Watch it again</button><button id="stop" hidden>Stop round</button></div>
 <textarea id="say" aria-hidden="true" tabindex="-1"></textarea>
-<script type="module" src="./src/main.js"></script>
+<script type="module">
+// When the game cannot even load, some files are from an older version: get them all again, once.
+import('./src/main.js').catch(async e => {
+  console.error(e); const msg = document.getElementById('msg'), here = new URL('./', location.href).href; let last = 0; try { last = +sessionStorage.getItem('goalie-mend') || 0; sessionStorage.setItem('goalie-mend', Date.now()); } catch {}
+  if (Date.now() - last < 6e4) { msg.textContent = 'The game did not load. Wait a minute, then open it again.'; return; }
+  msg.textContent = 'Getting the newest files…'; await Promise.allSettled([here, ...performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(here))].map(u => fetch(u, { cache: 'reload' }))); location.reload();
+});
+</script>
 </body>
 </html>

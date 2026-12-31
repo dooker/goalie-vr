@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.31.1 (preview), 2026-12-31
+
+- **Fixed:** Big moments and Shot of the day did not open after an update. The headset had got a few files of the old version among the new ones, because the web host still handed them out just after publishing.
+  The update button now checks that every file belongs to the new version, and waits for those that are late (up to 30 seconds).
+- A game that is already made of two versions mends itself when it starts, or offers a button in VR.
+
 ## 0.31.0 (preview), 2026-12-31
 
 In a game:

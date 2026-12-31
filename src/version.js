@@ -24,9 +24,24 @@ export async function newer(v) {
     const pkg = await fetch(new URL('package.json', page()), { cache: 'no-store' }); return pkg.ok ? { number: (await pkg.json()).version, changed: stamp(r) } : null;
   } catch { return null; } // no connection: play on
 }
-// Fetch every file anew, so the browser cannot mix old and new ones, then start over.
-export async function update() {
-  const files = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(page().href));
-  await Promise.allSettled([page().href, location.href, new URL('package.json', page()).href, ...files].map(u => fetch(u, { cache: 'reload' })));
-  location.reload();
+// The files of the game this page has loaded.
+const loaded = () => [...new Set(performance.getEntriesByType('resource').map(e => e.name.split(/[?#]/)[0]).filter(u => u.startsWith(page().href)))];
+// Right after a new version is published the web host may still hand out some old files, and one old file among new ones breaks the game in odd places (0.31.0: two menu pages did not open).
+// All files of one version carry the same time. So: fetch, compare, and fetch those that are behind once more, until they all belong together. true: they do.
+export async function gather(files, { want = 0, tries = 20, pause = 1500 } = {}) {
+  const at = new Map(files.map(f => [f, -1])); for (let n = 0; n < tries; n++) {
+    if (n) await new Promise(r => setTimeout(r, pause)); const old = files.filter(f => at.get(f) < want || at.get(f) < 0);
+    await Promise.all(old.map(async f => { try { const r = await fetch(f, { cache: 'reload' }); await r.arrayBuffer(); at.set(f, r.ok ? stamp(r) : r.status === 404 ? Infinity : -1); } catch { /* once more */ } })); // 404: the new version has no such file
+    want = Math.max(want, ...[...at.values()].filter(Number.isFinite)); if ([...at.values()].every(t => t >= want)) return true;
+  } return false;
+}
+// Get the newer version, then start over. false: the host does not have all of it yet, and nothing happens.
+export async function update(o) {
+  const r = await fetch(new URL('src/main.js', page()), { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+  if (!r?.ok || !await gather([...new Set([page().href, location.href.split('#')[0], new URL('package.json', page()).href, ...loaded()])], { want: stamp(r), ...o })) return false; location.reload(); return true;
+}
+// Does this page run files of two versions? Then get the ones that are behind. true: they are different now, so the page has to start over.
+export async function repair(o) {
+  if (local(location.hostname)) return false; const code = loaded().filter(f => /\/src\/[^/]+\.js$/.test(f)), copy = f => fetch(f, { cache: 'force-cache' }).then(async r => ({ f, at: stamp(r), text: await r.text() }));
+  try { const all = await Promise.all(code.map(copy)), want = Math.max(...all.map(c => c.at)), old = all.filter(c => c.at < want); if (!old.length || !await gather(old.map(c => c.f), { want, ...o })) return false; const now = await Promise.all(old.map(c => copy(c.f))); return now.some((c, i) => c.text !== old[i].text); } catch { return false; } // no connection: play on
 }

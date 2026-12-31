@@ -353,7 +353,7 @@ function press(id) {
   if (id.startsWith('place:')) app.place = id.slice(6);
   if (id.startsWith('len:')) set.game.minutes = +id.slice(4); if (id.startsWith('per:')) set.game.periods = +id.slice(4); if (id.startsWith('where:')) { set.game.away = id === 'where:away'; set.game.sky = outsideOf(id.slice(6)); }
   if (id.startsWith('prepmin:')) set.prep = cleanPrep({ ...set.prep, minutes: +id.slice(8) }); if (id.startsWith('prep:')) set.prep = cleanPrep({ minutes: set.prep.minutes || 5, kind: id.slice(5) });
-  if (id === 'update') return V.update();
+  if (id === 'update') return getNew();
   const sure = app.sure; app.sure = false; app.say = ''; if (/^(club|team|clevel|kit|karea|kpaint|logo|arena|way|lead|lmine|lpo|intro|[sc]\.\w+|season|stab|go|career|offer|aims|mask|duel|cup|nation|star):|^to(season|cup|star)$/.test(id)) { if (leaguePress(id, sure)) return; }
   if (id.startsWith('page:')) { const to = id.slice(5); if (to === 'speeds') app.from = ['settings', 'game'].includes(app.page) ? app.page : 'main'; if (to === 'notes') readNotes(); if (to === 'prep') app.from = app.page; app.home = to !== 'room' && (app.page === 'room' || app.home && /^(gear|masks|keeps)$/.test(to)); app.page = to; app.dirty = true; app.tryMask = null; if (to === 'masks') app.part = 'all'; }
   if (id === 'note:new') type('What is wrong or missing?', '', NOTE_MAX, keepNote);
@@ -1158,10 +1158,13 @@ for (const [w, k] of [[document, 'visibilitychange'], [window, 'focus'], [window
 lookBack().catch(e => console.warn('copies:', e.message)); // a browser without a database: the game goes on without copies
 setMode('start'); score.draw('I Gooli!', 'Pick a drill to begin');
 V.running().then(v => { app.info = v; app.version = $('version').textContent = v.label; if (game.mode === 'menu') redraw(); }, () => { $('version').textContent = 'Version unknown'; });
-$('version').onclick = () => { if (app.update) V.update(); };
+$('version').onclick = () => { if (app.update) getNew(); };
+async function getNew() { if (app.getting) return; app.getting = 'Getting the new version'; $('version').textContent = app.getting; redraw(); let ok = false; try { ok = await V.update(); } catch (e) { console.warn('update:', e.message); } if (ok) return; app.getting = ''; app.halfway = true; $('version').textContent = `Not all of ${app.update} is online yet: press here to try again`; if (game.mode === 'menu') redraw(); }
+// A copy made of two versions (version.js) mends itself: at once when nothing is going on, else with the button. Not twice in a minute: it must never go round in circles.
+V.repair?.().then(changed => { if (!changed) return; let last = 0; try { last = +sessionStorage.getItem('goalie-mend') || 0; sessionStorage.setItem('goalie-mend', Date.now()); } catch {} if (game.mode !== 'play' && !renderer.xr.isPresenting && Date.now() - last > 6e4) return location.reload(); app.update = 'The rest of this version'; $('version').textContent = `${app.update} is ready: press here to get it`; if (game.mode === 'menu') redraw(); }, () => {});
 async function lookForUpdate() { // never during a round
-  if (!app.info || game.mode === 'play') return; const next = await V.newer(app.info), name = next && V.offer(app.info, next); if (!next || name === app.update) return;
-  app.update = name; $('version').textContent = `${app.version}. ${name} is ready: press here to get it`; if (game.mode === 'menu') { redraw(); sound('news'); inHands('both', h => pulse(h, 0.6, 200)); }
+  if (!app.info || app.getting || game.mode === 'play') return; const next = await V.newer(app.info), name = next && V.offer(app.info, next); if (!next || name === app.update) return;
+  app.update = name; app.halfway = false; $('version').textContent = `${app.version}. ${name} is ready: press here to get it`; if (game.mode === 'menu') { redraw(); sound('news'); inHands('both', h => pulse(h, 0.6, 200)); }
 }
 setInterval(lookForUpdate, 15000);
 $('screen').onclick = () => { wakeSound(); holdOn(); $('start').hidden = true; toMenu(); };

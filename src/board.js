@@ -48,7 +48,7 @@ export function buildMenu(scene) {
     api.covered = !!(state.space || state.result); p.tex.needsUpdate = true;
   }
   function menu(g, s) {
-    if (s.update) { button('update', 50, 24, 924, 80, false, YEL); text(g, `${s.update} is ready: press to get it`, 512, 65, 42, NAVY, 'center'); }
+    if (s.getting) { g.fillStyle = YEL; g.fillRect(50, 24, 924, 80); fit(g, `${s.getting}. This takes up to 30 seconds`, 512, 65, 42, 890, NAVY, 600); } else if (s.update) { button('update', 50, 24, 924, 80, false, YEL); fit(g, s.halfway ? `Not all of ${s.update} is online yet: try again` : `${s.update} is ready: press to get it`, 512, 65, 42, 890, NAVY, 600); }
     else if (s.lost) { button('page:backup', 50, 24, 924, 80, false, YEL); text(g, 'Some progress is missing: press to get it back', 512, 65, 38, NAVY, 'center'); } else if (s.full) { button('page:keeps', 50, 24, 924, 80, false, RED); text(g, 'Not saved: the browser is full. Delete some saves', 512, 65, 38, '#fff', 'center'); }
     else { text(g, 'I Gooli!', 50, 66, 56); if (s.version) text(g, s.version, 974, 66, 26, '#dbe8f0', 'right', 400); }
     const now = DRILLS.find(d => d.id === s.drill), open = FOLDERS.find(f => f.id === s.folder); open ? drills(g, s, open) : folders(g, s, now);

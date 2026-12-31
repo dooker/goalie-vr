@@ -31,3 +31,20 @@ test('an old package.json in the browser does not name the version when the code
     assert.equal((await running()).number, '0.23.0'); offline = true; assert.equal((await running()).number, '0.15.0', 'no connection: still an answer'); stored = NEW; asked.length = 0; assert.equal((await running()).number, '0.23.0'); assert.ok(!asked.includes('reload'), 'nothing is fetched again when they belong together');
   } finally { [globalThis.location, globalThis.fetch] = was; }
 });
+// A web host that has a new version, but hands out the old copy of some files for the first `late` times.
+async function onWeb(cached, late, f) {
+  const was = ['location', 'fetch', 'performance'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]), OLD = 'Thu, 31 Dec 2026 17:47:54 GMT', NEW = 'Thu, 31 Dec 2026 18:33:15 GMT', AT = 'https://example.test/game/', disk = new Map(cached.map(([n, v]) => [AT + n, v])), seen = { reloads: 0, asked: [] };
+  const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }), answer = v => ({ ok: true, status: 200, headers: { get: () => (v === 'old' ? OLD : NEW) }, text: async () => v, arrayBuffer: async () => null });
+  put('location', { href: AT + '?app', hostname: 'example.test', reload: () => { seen.reloads++; } }); put('performance', { getEntriesByType: () => [...disk.keys()].map(name => ({ name })) });
+  put('fetch', async (u, { cache, method }) => { u = String(u); if (method === 'HEAD') return answer('new'); if (cache === 'force-cache') return answer(disk.get(u)); seen.asked.push(u.slice(AT.length)); const v = (late[u.slice(AT.length)] ?? 0) > 0 ? 'old' : 'new'; if (v === 'old') late[u.slice(AT.length)]--; if (disk.has(u)) disk.set(u, v); return answer(v); });
+  try { await f(await import('../src/version.js'), seen, disk); } finally { for (const [k, d] of was) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+}
+test('an update waits until every file belongs to the new version', async () => {
+  const all = [['src/main.js', 'old'], ['src/board.js', 'old'], ['src/tasks.js', 'old'], ['assets/logo.webp', 'old']];
+  await onWeb(all, { 'src/board.js': 3, 'src/tasks.js': 1 }, async (V, seen, disk) => { assert.equal(await V.update({ pause: 1 }), true); assert.equal(seen.reloads, 1); assert.deepEqual([...disk.values()], ['new', 'new', 'new', 'new']); assert.equal(seen.asked.filter(f => f === 'assets/logo.webp').length, 1, 'what is right is not fetched again'); });
+  await onWeb(all, { 'src/board.js': 99 }, async (V, seen) => { assert.equal(await V.update({ pause: 1, tries: 4 }), false); assert.equal(seen.reloads, 0, 'half a version is never started'); });
+});
+test('a page made of two versions mends itself, and a whole one is left alone', async () => {
+  await onWeb([['src/main.js', 'new'], ['src/board.js', 'old'], ['assets/logo.webp', 'old']], { 'src/board.js': 2 }, async (V, seen, disk) => { assert.equal(await V.repair({ pause: 1 }), true); assert.equal(disk.get('https://example.test/game/src/board.js'), 'new'); assert.equal(await V.repair({ pause: 1 }), false); });
+  await onWeb([['src/main.js', 'new'], ['src/board.js', 'new']], {}, async (V, seen) => { assert.equal(await V.repair(), false); assert.equal(seen.asked.length, 0); });
+});
