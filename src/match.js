@@ -136,7 +136,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
     if (low && Math.abs(p.l) < 2.2 && p.u < -23) p.l = 2.2 * Math.sign(p.l || 1); return spot(m.team, Math.max(-23.6, p.u), p.l);
   }
   function drop() {
-    for (const m of men) if (m.leave) out(m); M.phase = 'live'; M.zone = 0; M.undo = M.bump = M.crowd = null; M.entry = [null, null]; const cs = [0, 1].map(t => mates(t).find(m => m.role === 'C') ?? mates(t)[0]), n = [0, 1].map(t => mates(t).length), win = rnd() < 0.5 + 0.06 * (n[0] - n[1]) ? 0 : 1, back = mates(win).filter(m => m !== cs[win]).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 4), to = back.find(m => /D/.test(m.role)) ?? back[0] ?? cs[win];
+    for (const m of men) if (m.leave) out(m); M.phase = 'live'; M.zone = 0; M.u0 = pu(0); M.u1 = pu(1); /* the puck did not come over a blue line, it was dropped here */ M.undo = M.bump = M.crowd = null; M.entry = [null, null]; const cs = [0, 1].map(t => mates(t).find(m => m.role === 'C') ?? mates(t)[0]), n = [0, 1].map(t => mates(t).length), win = rnd() < 0.5 + 0.06 * (n[0] - n[1]) ? 0 : 1, back = mates(win).filter(m => m !== cs[win]).sort((a, b) => dist(a, P) - dist(b, P)).slice(0, 4), to = back.find(m => /D/.test(m.role)) ?? back[0] ?? cs[win];
     M.faces[win]++; Object.assign(P, { x: M.at.x, z: M.at.z, y: PUCK_R, vy: 0 }); send(to, 6.5, cs[win]); M.last = cs[win]; tell('drop', { win }); for (const m of men) { m.think = between(0.2, 0.6); m.mark = null; }
   }
 

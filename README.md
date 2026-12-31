@@ -183,7 +183,7 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
 - Same shot again: A or X while a goal of a drill is shown. It is for practice and does not count. In the results, B or Y (Enter on screen) starts the same again.
-- Settings > Sound: how loud the crowd, the music, the shots and the commentator are.
+- Settings > Sound: how loud the crowd, the music, the shots and the announcer are.
 - Side button of the stick hand, in a game: pass the puck in front of you to where you look; a quick sweep of the stick does it too. Side button of the catcher hand: point at an
   attacker, and your nearest defender takes him. On screen the right mouse button does both, on a phone "Pass it".
 - B or Y while a goal against you is shown in a game: ask for a video review, once a game.
@@ -228,7 +228,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - **Three stars** at the end, on the scoreboard and in the results. "Watch the highlights" there shows the goals at both ends and your best saves.
 
 - **The coach** in the results: one thing that went well, one to work on, and a button that starts 20 shots of the drill for it.
-- **The commentator** calls goals, big saves, penalties and the stars, loud and excited. His lines are recorded, so he sounds the same on the headset and on a computer. He knows the 30 teams of the game; a team with a name you typed is "the home team" or "the visitors".
+- **The announcer** of the hall calls the game: Mike in a big arena, Old Eddie in an old barn (he loves the home team), Benny in a small hall, Stella in a glass hall, Arthur on the frozen lake, Rex in the stadium.
+  A routine save gets two quiet words, a great one is screamed, and a winner in overtime gets the works. The lines are recorded, so they sound the same on the headset and on a computer. They know the 30 teams of the game; a team
+  with a name you typed is "the home team" or "the visitors".
 - **A warm-up before it**, if you like: 5, 7 or 10 minutes, the way a goalie coach, a team or a college does it. Your own team shoots at you, a new line in each part, and all the others are on the ice too: both teams warm up, each in its own half. Nothing counts, and B or Y starts the game at once. Choose it on the page of the game, or in the scouting report before a game of a season.
 - **Loose puck?** Put the catcher down on it and close it: a whistle, and a face-off. Your stick can knock the puck off an attacker who comes close.
 - **You won:** your team skates to you one by one. Hold out a hand and tap gloves and helmets. B or Y ends it; on a computer the taps go by themselves.

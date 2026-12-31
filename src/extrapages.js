@@ -26,7 +26,7 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
     VOLUMES.forEach(([id, name, about], i) => {
       const y = BAR.y(i), v = s.vol[id], dumb = id === 'voice' && !s.talks, off = dumb || s.sounds === 'few' && id !== 'play', at = BAR.x + BAR.w * v / 100, on = hovered() === 'slide:' + id; if (!dumb) area('slide:' + id, BAR.x - 40, y - 44, BAR.w + 80, 88);
       left(g, name, 50, y, 38, 300, off ? '#7d93a3' : '#fff'); g.fillStyle = DARK; g.beginPath(); g.roundRect(BAR.x - 10, y - 10, BAR.w + 20, 20, 10); g.fill(); g.fillStyle = off ? '#3a5870' : BLUE; g.beginPath(); g.roundRect(BAR.x - 10, y - 10, at - BAR.x + 20, 20, 10); g.fill();
-      g.fillStyle = off ? '#7d93a3' : '#fff'; g.beginPath(); g.arc(at, y, 27, 0, 7); g.fill(); if (on) { g.lineWidth = 7; g.strokeStyle = YEL; g.stroke(); } text(g, dumb ? '–' : v ? v + '%' : 'off', 974, y, 40, off ? '#7d93a3' : '#fff', 'right'); left(g, dumb ? 'His recordings could not be loaded. Open this page again to try once more.' : about, 50, y + 58, 27, 924, dumb ? YEL : SOFT, 400);
+      g.fillStyle = off ? '#7d93a3' : '#fff'; g.beginPath(); g.arc(at, y, 27, 0, 7); g.fill(); if (on) { g.lineWidth = 7; g.strokeStyle = YEL; g.stroke(); } text(g, dumb ? '–' : v ? v + '%' : 'off', 974, y, 40, off ? '#7d93a3' : '#fff', 'right'); left(g, dumb ? 'The recordings could not be loaded. Open this page again to try once more.' : id === 'voice' && s.mic ? `In this hall: ${s.mic.name}, ${s.mic.about}.` : about, 50, y + 58, 27, 924, dumb ? YEL : SOFT, 400);
     });
     fit(g, s.sounds === 'few' ? 'Only shots and saves: the crowd, the music and the commentator are silent.' : 'Drag a slider. When you let go, you hear how loud it is.', 512, 838, 28, 924); back(g, 'page:settings');
   }

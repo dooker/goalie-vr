@@ -1,38 +1,49 @@
-// Records the commentator: every piece in BITS (src/caller.js), into assets/voice.bin. Run it again after changing a piece.
-//   node tools/bake-voice.mjs <folder>
+// Records the announcers: every piece in bitsOf (src/caller.js) for everybody in ANNOUNCERS (src/announcers.js), into assets/voices/<id>.bin. Run it again after changing a line.
+//   node tools/bake-voice.mjs <folder> [id,id...] [only pieces with this text: for listening, nothing is written to the project]
 // The folder is outside the project and holds what makes the sound; nothing of it goes into the game:
 //   node_modules/   npm install kokoro-js@1.2.1
 //   models/onnx-community/Kokoro-82M-v1.0-ONNX/   config.json, tokenizer.json, tokenizer_config.json and onnx/model.onnx from Hugging Face
-// Also needs ffmpeg. The voice is Kokoro's "Michael" (Apache 2.0). He is a calm man: the sound stays his, the rhythm and the melody come from livelier voices.
-import { createRequire } from 'node:module'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { resolve } from 'node:path';
-import { BITS } from '../src/caller.js'; import { CLUBS, MEN, TOP } from '../src/clubs.js';
-const at = resolve(process.argv[2] ?? '.') + '/', only = process.argv[3], from = createRequire(at + 'x.js'), run = promisify(execFile), RATE = 24000;
+// Also needs ffmpeg. The voices are Kokoro's (Apache 2.0). They are calm people: shout.mjs makes them loud. What was recorded before with the same settings is not made again.
+import { createRequire } from 'node:module'; import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { resolve } from 'node:path'; import { createHash } from 'node:crypto';
+import { bitsOf } from '../src/caller.js'; import { ANNOUNCERS } from '../src/announcers.js'; import { CLUBS, MEN, TOP } from '../src/clubs.js'; import { shout, bite } from './shout.mjs';
+const at = resolve(process.argv[2] ?? '.') + '/', who = process.argv[3]?.split(',') ?? Object.keys(ANNOUNCERS), only = process.argv[4], from = createRequire(at + 'x.js'), run = promisify(execFile), RATE = 24000;
 const { KokoroTTS } = from('kokoro-js'), { env, Tensor } = from('@huggingface/transformers'), { phonemize } = from('phonemizer');
 env.localModelPath = at + 'models/'; env.allowRemoteModels = false; const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'fp32', device: 'cpu' });
-const styles = Object.fromEntries(['michael', 'fenrir', 'santa'].map(n => { const b = readFileSync(`${at}node_modules/kokoro-js/voices/am_${n}.bin`); return [n, new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))]; }));
-// How loud and how fast each mood is, and whose melody it has.
-const MOODS = { 1: { melody: { michael: 0.1, fenrir: 0.7, santa: 0.2 }, speed: 1.14, rms: 0.13 }, 2: { melody: { michael: -0.1, fenrir: 0.8, santa: 0.3 }, speed: 1.06, rms: 0.17 } };
+const loaded = {}, styleOf = n => (loaded[n] ??= (b => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(readFileSync(`${at}node_modules/kokoro-js/voices/${n}.bin`)));
+// The five sizes of a play, as on television: in passing, short and low; then higher, louder and with a wider melody; at the top the vowels are drawn out instead of being said faster. up, range, long, rasp: see shout.mjs.
+const SIZES = [
+  { pace: 0.95, up: 0.97, range: 0.95, drive: 0, rms: 0.075 }, { pace: 1.02, up: 1.09, range: 1.15, drive: 0.2, rms: 0.115 }, { pace: 0.98, up: 1.3, range: 1.3, long: 1.15, rasp: 0.07, drive: 0.6, rms: 0.165 },
+  { pace: 0.92, up: 1.52, range: 1.35, long: 1.6, rasp: 0.13, drive: 1.1, rms: 0.21 }, { pace: 0.85, up: 1.75, range: 1.4, long: 2.3, rasp: 0.17, drive: 1.6, rms: 0.25 },
+];
+// What the voice is heard through. No rumble and more bite near a microphone; an old radio has neither lows nor highs; loudspeakers under the open sky answer late.
+const AIR = { tv: 'highpass=f=110,equalizer=f=2800:t=q:w=1:g=3.5,equalizer=f=5200:t=q:w=1.2:g=2', radio: 'highpass=f=280,highpass=f=280,lowpass=f=3900,equalizer=f=1700:t=q:w=0.9:g=5', open: 'highpass=f=130,equalizer=f=2600:t=q:w=1:g=3', stadium: 'highpass=f=150,equalizer=f=2300:t=q:w=0.9:g=4,aecho=0.9:0.9:95|170:0.2|0.1' };
 // Finnish is written as it is said: one letter a sound, the same letter twice a long one, the first syllable the strong one. English rules would make Tunchuri of Tunturi.
 const SOUNDS = { a: 'ɑ', y: 'y', ä: 'æ', ö: 'ø', r: 'ɾ', v: 'ʋ', g: 'ɡ' }, names = new Set([...CLUBS, ...MEN, ...TOP].map(c => c.name.toLowerCase()));
 const finnish = w => { let out = ''; const l = [...w.toLowerCase()]; for (let i = 0; i < l.length; i++) { const long = l[i + 1] === l[i]; out += (l[i] === 'n' && l[i + 1] === 'k' ? 'ŋ' : SOUNDS[l[i]] ?? l[i]) + (long ? 'ː' : ''); if (long) i++; } return out.replace(/[ɑeiouyæø]/, 'ˈ$&'); };
-const LONG = [[/skˈoːɹz/g, 'skˈoːːːɹz'], [/mˈeɪdeɪ/g, 'mˈeɪːdeɪ']]; // the vowels he hangs on to
-async function sounds(text, mood) {
-  let out = ''; for (const p of text.split(/([!?,.:])/)) out += /^[!?,.:]$/.test(p) ? (p === ':' ? ',' : p) : !p.trim() ? p : (p.startsWith(' ') ? ' ' : '') + (names.has(p.trim().toLowerCase()) ? finnish(p.trim()) : (await phonemize(p.trim(), 'en-us')).join(' '));
-  if (mood > 1) for (const [a, b] of LONG) out = out.replace(a, b); return /[!?,.]$/.test(out) ? out : out + ','; // no end yet: the next piece follows
+async function sounds(text, tongue) {
+  let out = ''; for (const p of text.split(/([!?,.:])/)) out += /^[!?,.:]$/.test(p) ? (p === ':' ? ',' : p) : !p.trim() ? p : (p.startsWith(' ') ? ' ' : '') + (names.has(p.trim().toLowerCase()) ? finnish(p.trim()) : (await phonemize(p.trim(), tongue)).join(' '));
+  return /[!?,.]$/.test(out) ? out : out + ','; // no end yet: the next piece follows
 }
-async function say(text, mood) {
-  const { melody, speed, rms } = MOODS[mood], { input_ids } = tts.tokenizer(await sounds(text, mood), { truncation: true }), row = Math.min(Math.max(input_ids.dims.at(-1) - 2, 0), 509) * 256, style = new Float32Array(256);
-  for (let i = 0; i < 256; i++) style[i] = i < 128 ? styles.michael[row + i] : Object.entries(melody).reduce((s, [n, k]) => s + k * styles[n][row + i], 0); // the first half is the sound of the voice, the second how it moves
-  const a = (await tts.model({ input_ids, style: new Tensor('float32', style, [1, 256]), speed: new Tensor('float32', [speed], [1]) })).waveform.data;
-  let i = 0, j = a.length - 1; while (i < j && Math.abs(a[i]) < 0.012) i++; while (j > i && Math.abs(a[j]) < 0.012) j--; const cut = a.slice(Math.max(0, i - 300), Math.min(a.length, j + 900)), loud = [...cut].filter(v => Math.abs(v) > 0.02), now = Math.sqrt(loud.reduce((s, v) => s + v * v, 0) / loud.length);
-  return cut.map((v, k) => v * rms / now * Math.min(1, k / 100, (cut.length - 1 - k) / 300));
+const mix = (shares, i) => Object.entries(shares).reduce((s, [n, k]) => s + k * styleOf(n)[i], 0);
+async function say(A, text, size) {
+  const Z = SIZES[size], { input_ids } = tts.tokenizer(await sounds(text, Object.keys(A.voice)[0].startsWith('b') ? 'en' : 'en-us'), { truncation: true }), row = Math.min(Math.max(input_ids.dims.at(-1) - 2, 0), 509) * 256, style = new Float32Array(256);
+  for (let i = 0; i < 256; i++) style[i] = i < 128 || !size ? mix(A.voice, row + i) : mix(A.melody, row + i); // the first half is the sound of the voice, the second how it moves
+  const a = (await tts.model({ input_ids, style: new Tensor('float32', style, [1, 256]), speed: new Tensor('float32', [A.pace * Z.pace], [1]) })).waveform.data, high = 1 + (Z.up - 1) * A.lift, b = bite(shout(a, RATE, { ...Z, up: high }), Z.drive);
+  let i = 0, j = b.length - 1, top = 0; for (const v of b) top = Math.max(top, Math.abs(v)); while (i < j && Math.abs(b[i]) < 0.006 * top) i++; while (j > i && Math.abs(b[j]) < 0.02 * top) j--; const cut = b.slice(Math.max(0, i - 500), Math.min(b.length, j + 900)); return cut.map((v, k) => v / top * 0.8 * Math.min(1, k / 100, (cut.length - 1 - k) / 300));
 }
-const dir = at + 'pieces/'; mkdirSync(dir, { recursive: true }); const made = [];
-for (const [i, [text, mood]] of BITS.entries()) { if (only && !text.includes(only)) continue; const a = await say(text, mood); writeFileSync(`${dir}${i}.f32`, Buffer.from(a.buffer, a.byteOffset, a.byteLength)); made.push(i); }
-// Like a microphone close to a loud man: no rumble, more bite, and evened out.
-const TV = 'highpass=f=110,equalizer=f=2800:t=q:w=1:g=3.5,equalizer=f=5200:t=q:w=1.2:g=2,acompressor=threshold=0.12:ratio=3.5:attack=4:release=90:makeup=1.8,alimiter=limit=0.93:level=false';
-for (let k = 0; k < made.length; k += 8) await Promise.all(made.slice(k, k + 8).map(i => run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'f32le', '-ar', RATE, '-ac', '1', '-i', `${dir}${i}.f32`, '-af', TV, '-b:a', '48k', '-map_metadata', '-1', '-id3v2_version', '0', `${dir}${i}.mp3`])));
-if (only) process.exit(console.log(made.length, 'pieces, for listening only'));
-// The file: how long the list is (4 bytes), the list { piece: [start, bytes] }, then the recordings one after the other.
-const list = {}, all = []; let n = 0; for (const [i, [text]] of BITS.entries()) { const b = readFileSync(`${dir}${i}.mp3`); list[text] = [n, b.length]; all.push(b); n += b.length; }
-const head = Buffer.from(JSON.stringify(list)), size = Buffer.alloc(4); size.writeUInt32LE(head.length); writeFileSync(new URL('../assets/voice.bin', import.meta.url), Buffer.concat([size, head, ...all])); console.log(`${BITS.length} pieces, ${((n + head.length) / 1e6).toFixed(2)} MB`);
+const raw = async (file, filter) => { const { stdout } = await run('ffmpeg', ['-loglevel', 'error', '-f', 'f32le', '-ar', RATE, '-ac', '1', '-i', file, '-af', filter + ',acompressor=threshold=0.12:ratio=3.5:attack=4:release=90', '-f', 'f32le', '-ac', '1', '-ar', RATE, '-'], { encoding: 'buffer', maxBuffer: 1e8 }); return new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.length)); };
+// As loud as its size asks for; the highest peaks are rounded off, not cut.
+const level = (a, rms) => { let top = 0; for (const v of a) top = Math.max(top, Math.abs(v)); const l = a.filter(v => Math.abs(v) > 0.06 * top), k = rms / Math.sqrt(l.reduce((s, v) => s + v * v, 0) / l.length); return a.map(v => { const x = v * k; return Math.abs(x) < 0.7 ? x : Math.sign(x) * (0.7 + 0.24 * Math.tanh((Math.abs(x) - 0.7) / 0.24)); }); };
+const dir = at + 'takes/'; mkdirSync(dir, { recursive: true });
+for (const id of who) {
+  const A = ANNOUNCERS[id], bits = bitsOf(id).filter(b => !only || b[0].includes(only)), files = {}, t0 = Date.now(), air = AIR[id] ?? AIR[A.air]; let fresh = 0;
+  for (const [text, size] of bits) {
+    const f = files[text] = `${dir}${id}-${createHash('sha1').update(JSON.stringify([text, size, SIZES[size], A.voice, A.melody, A.pace, A.lift, air, 1])).digest('hex').slice(0, 16)}`; if (existsSync(f + '.mp3')) continue; fresh++;
+    const a = await say(A, text, size); writeFileSync(f + '.f32', Buffer.from(a.buffer, a.byteOffset, a.byteLength)); const b = level(await raw(f + '.f32', air), SIZES[size].rms); writeFileSync(f + '.f32', Buffer.from(b.buffer, b.byteOffset, b.byteLength));
+    await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'f32le', '-ar', RATE, '-ac', '1', '-i', f + '.f32', '-b:a', '48k', '-map_metadata', '-1', '-id3v2_version', '0', f + '.mp3']);
+  }
+  writeFileSync(`${at}takes-${id}.json`, JSON.stringify(Object.fromEntries(bits.map(([t, size]) => [t, { size, file: files[t] + '.mp3' }])))); if (only) { console.log(id, bits.length, 'pieces, for listening only'); continue; }
+  // The file: how long the list is (4 bytes), the list { piece: [start, bytes] }, then the recordings one after the other.
+  const list = {}, all = []; let n = 0; for (const [text] of bits) { const b = readFileSync(files[text] + '.mp3'); list[text] = [n, b.length]; all.push(b); n += b.length; }
+  const head = Buffer.from(JSON.stringify(list)), len = Buffer.alloc(4); len.writeUInt32LE(head.length); mkdirSync(new URL('../assets/voices/', import.meta.url), { recursive: true }); writeFileSync(new URL(`../assets/voices/${id}.bin`, import.meta.url), Buffer.concat([len, head, ...all])); console.log(`${A.name}: ${bits.length} pieces (${fresh} new), ${((n + head.length) / 1e6).toFixed(2)} MB, ${Math.round((Date.now() - t0) / 1000)} s`);
+}

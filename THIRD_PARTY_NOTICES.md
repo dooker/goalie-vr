@@ -28,11 +28,11 @@ CC0 asks for no credit; it is given with thanks.
 The shooters' jersey is drawn in code in the colours of the Finnish hockey club Kiekko-Vantaa. It uses no club
 logo, sponsor logo or photo. This project is not connected to or endorsed by the club.
 
-## Included: the commentator's voice (`assets/voice.bin`)
+## Included: the announcers' voices (`assets/voices`)
 
 | Model | License | What it is |
 |---|---|---|
-| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 by hexgrad, with [kokoro-js](https://www.npmjs.com/package/kokoro-js) 1.2.1 | Apache-2.0 | A speech model. Only recordings made with it are in this repository, not the model: `tools/bake-voice.mjs` reads our own lines with its voice "Michael", with the melody of its voices "Fenrir" and "Santa". |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 by hexgrad, with [kokoro-js](https://www.npmjs.com/package/kokoro-js) 1.2.1 | Apache-2.0 | A speech model. Only recordings made with it are in this repository, not the model: `tools/bake-voice.mjs` reads our own lines with mixes of its voices "Michael", "Fenrir", "Santa", "Onyx", "Puck", "Bella", "Heart", "George" and "Fable". |
 
 No real commentator's voice was used or imitated. Kokoro's training data includes the CC BY recordings [Koniwa](https://github.com/koniwa/koniwa) (CC BY 3.0) and
 [SIWIS](https://datashare.ed.ac.uk/handle/10283/2353) (CC BY 4.0).

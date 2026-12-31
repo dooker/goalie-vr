@@ -8,6 +8,7 @@ import { hex, css } from './paint.js';
 import { KIT, KITS, alike, bright, ink, selfOf, lookOf } from './clubs.js';
 import { LOGOS, crest } from './crests.js';
 import { HALLS, hallOf, OUTSIDE } from './halls.js';
+import { ANNOUNCERS, announcerOf } from './announcers.js';
 import { TACTICS, POWER, tacticOf } from './tactics.js';
 import { SORTS, leaders } from './leaders.js';
 import { TEAMS, GAMES, SERIES, skyText, next, table, ending, gamesOf } from './season.js';
@@ -62,7 +63,7 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
   function look(g, s) {
     const { i, league } = s.club, c = (league ? s.league : s.clubs)[i], own = selfOf(c), W = tacticOf(own.style), H = hallOf(c); text(g, c.name, 50, 56, 52, bright(c.paint), 'left', 800);
     LOGOS.forEach((l, k) => { const w = 154, x = 50 + k % 6 * w, y = 98 + Math.floor(k / 6) * 128; button('logo:' + l.id, x, y, w - 8, 120, l.id === own.logo, DARK); badge(g, { ...c, logo: l.id }, x + (w - 8) / 2, y + 60, 92); if (l.id === own.logo) { g.lineWidth = 6; g.strokeStyle = YEL; g.beginPath(); g.roundRect(x + 3, y + 3, w - 14, 114, 12); g.stroke(); } });
-    row(g, 'Arena', 364, HALLS.map((h, k) => ['arena:' + k, h.name, k === own.arena]), 66); fit(g, `${H.name}, with ${H.ads.map(a => a[0]).join(', ')}`, 512, 454, 26, 924, SOFT, 400);
+    row(g, 'Arena', 364, HALLS.map((h, k) => ['arena:' + k, h.name, k === own.arena]), 66); fit(g, `${H.name}. ${ANNOUNCERS[announcerOf(H.kind)].name} calls the games: ${ANNOUNCERS[announcerOf(H.kind)].about}.`, 512, 454, 26, 924, SOFT, 400);
     TACTICS.forEach((t, k) => { const x = 50 + k % 3 * 311, y = 484 + Math.floor(k / 3) * 80; button('way:' + t.id, x, y, 302, 72, t === W); fit(g, t.name, x + 151, y + 38, 32, 280, '#fff', 600); });
     // the power play, seen from above: the net they shoot at is on the right
     const X = 50, Y = 660, k = 11.5, at = ([u, l]) => [X + (u - 7) * k + 40, Y + 100 - l * 6.6]; g.fillStyle = '#e4eff5'; g.beginPath(); g.roundRect(X, Y, 270, 200, [8, 60, 60, 8]); g.fill(); g.fillStyle = BLUE; g.fillRect(X + 34, Y, 6, 200); g.fillStyle = RED; g.fillRect(X + 234, Y + 4, 3, 192); g.fillRect(X + 237, Y + 91, 12, 18);

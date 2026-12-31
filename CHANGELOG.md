@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.30.0 (preview), 2026-12-31
+
+- **Six announcers, one for each kind of arena:** Mike (big arena), Old Eddie on local radio (old barn), Benny with too much coffee (small hall), Stella (glass hall), Arthur with his tea
+  (frozen lake) and Rex (stadium). Each has a voice and words of their own. Old Eddie loves the home team and suffers when the others score. The page of a team's arena says who calls there.
+- **The bigger the play, the bigger the call,** in five steps. A routine save gets two quiet words in passing. A hard one is shouted, one for the highlight reel is screamed, and a
+  winner in overtime stops everything: a scream, a breath for the crowd, the name, and one more line. What counts: how hard the save was, rebounds, breakaways, the score and the time left; for goals
+  also hat tricks, short-handed goals and one-timers. The fifth goal of a rout is just one more.
+- They also mention blocks, hits, shots that go wide, offsides and saves at the other end, when it is quiet.
+- **Fixed:** a face-off in the offensive zone was often called offside at once and moved out to the blue line.
+
 ## 0.29.0 (preview), 2026-12-31
 
 - **A sharper picture:** Settings > Picture. Smooth, sharp (44 % more points) or finest (twice as many). Automatic, the usual choice, watches how many pictures come late in your headset
