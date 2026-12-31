@@ -17,7 +17,7 @@ export function hePlayed(D, { shots, goals = null }, seed) {
 }
 // Twenty shots for the coach: once before each game.
 export function earned(D, saves) { const ok = saves >= EARN.saves; return ok ? { ...D, trust: Math.max(D.trust, BACK), turn: 'you', row: 0, tried: true } : { ...D, tried: true }; }
-// Does the coach take you out? left: how much of the game there is, 0 to 1.
-export const pullNow = ({ shots, goals, left }) => goals >= 5 && left > 0.25 && 100 * (shots - goals) / Math.max(1, shots) < 62;
+// Does the coach take you out, in any game? left: how much of the game there is, 0 to 1. behind: he does not touch a team that wins.
+export const pullNow = ({ shots, goals, left, behind = true }) => { const pct = 100 * (shots - goals) / Math.max(1, shots); return behind && left > 0.25 && (goals >= 5 && pct < 65 || goals >= 4 && pct < 50 || goals >= 3 && pct < 35); };
 export const coachSays = D => (D.turn === 'him' ? `${D.name} starts the next game.` : D.trust >= 80 ? 'The net is yours. Nobody else is close.' : D.trust >= 60 ? 'You are his number one.' : D.trust >= LOW + 12 ? `He has an eye on ${D.name} too.` : `One more bad night and ${D.name} plays.`);
 export function cleanDuel(o) { const n = v => Number.isInteger(v) && v >= 0; if (!o || typeof o.name !== 'string' || !n(o.no) || !n(o.good) || !n(o.trust) || o.trust > 100 || !['you', 'him'].includes(o.turn) || !Array.isArray(o.his) || o.his.length !== 3 || !o.his.every(n)) return null; return { name: o.name.slice(0, 10), no: o.no, good: o.good, trust: o.trust, turn: o.turn, row: n(o.row) ? o.row : 0, tried: !!o.tried, his: [...o.his], last: Array.isArray(o.last) && o.last.length === 2 && o.last.every(n) ? [...o.last] : null, on: o.on !== false }; }

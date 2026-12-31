@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.27.0 (preview), 2026-12-31
+
+- **Your coach can pull you:** one to three goals behind and late, he waves you out for a sixth attacker. On a bad day, when you are behind and let in too much, he sends in
+  the other goalie, now in every game and not only in a career. B or Y still takes you back from an empty net. Settings > Pull me: never, for a sixth man, also on a bad day.
+- **A penalty coming, a goalie going:** when the referee's arm is up, the other team takes out its goalie for a sixth attacker until the whistle. Theirs and yours.
+- **Smarter players:** they look for the open man and the free ice, stay onside, turn away from trouble and wait a moment before they pass. Behind late, they take risks; ahead,
+  they sit back. Attackers see when you stand off your angle. The better the league, the more they see.
+- **More passes are cut off:** a player next to a pass reaches for it more often and more often keeps it. Defenders stand in the lane.
+- A whistle while you skate back to your net no longer keeps you on the bench.
+
 ## 0.26.1 (preview), 2026-12-31
 
 - **Glove taps after a win are within reach:** your men come right up to you, also when you stand deep in the crease, and to where you stand at that moment. Each waits

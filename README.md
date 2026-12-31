@@ -23,6 +23,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Your team comes to you after a win, puck storm, goals to fix, and the national team](docs/extras.jpg)
 
+![Your coach pulls you: late for a sixth attacker, or for the other goalie; the others do it when a penalty is coming; and the setting](docs/coach.jpg)
+
 ![Quick training, the coach after a game, a save percentage week by week, and the reaction lights](docs/training.jpg)
 
 ![The four kinds of hall: a big arena, an old barn, a small hall and a glass hall](docs/halls.jpg)
@@ -197,6 +199,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   in front of you. Your stick can poke it away from an attacker who comes too close.
 - **An empty net:** one to three goals behind in the last two and a half minutes, B or Y takes you to the bench and a sixth attacker comes on. Press it again
   to go back. Goals in the empty net do not count in your save percentage. The others do the same when they are behind.
+- **Your coach** does it for you: behind and late he waves you out, and on a bad day he sends in the other goalie for the rest of the game. Settings > Pull me: never, for a
+  sixth man, also on a bad day.
+- **A penalty coming:** the team that gets the power play takes out its goalie until the whistle. It cannot go wrong: play stops as soon as the others have the puck.
 - **A tie:** 5 minutes of three against three, the next goal wins, then a shootout: three shots each, and on until one scores and the other does not.
   "Only a shootout" goes straight there.
 - The level sets how fast they skate, pass and shoot and how well they do it; Speeds changes the first three. Drill formations play no part.
@@ -354,6 +359,7 @@ No real brands are included. What you type stays in the headset.
 - `src/play.js`: how shooters skate, deke, fake and shoot, the levels (`LEVELS`) and shooting early or late (`STYLES`)
 - `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
 - `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies and the benches
+- `src/brain.js`: what a player sees and decides: which pass is safe, where the free ice is, how to get open, when to take risks
 - `src/clubs.js`: the teams: names, colours, ready sets, the second jersey; `src/season.js`: fixtures, table, playoffs, results of skipped games; `src/leaders.js`: who scored, helped, sat and saved
 - `src/tactics.js`: the playstyles (`TACTICS`) and the power plays (`POWER`); `src/halls.js`: halls and sponsors; `src/crests.js`: the logos; `src/fans.js`: what the crowd does and sings
 - `src/career.js`: what the scouts think (`ratingOf`) and who makes an offer (`offersOf`); `src/scout.js`: your weak spots and how much more they shoot there (`aimAt`); `src/rivals.js`: who is a rival and how rough it gets

@@ -90,10 +90,11 @@ export function buildMenu(scene) {
   const row = (g, title, y, list, h = 70) => { text(g, title, 50, y + h / 2, 32, '#dbe8f0', 'left', 400); const w = (730 - 14 * (list.length - 1)) / list.length; list.forEach(([id, t, on], i) => { button(id, 244 + i * (w + 14), y, w, h, on); fit(g, t, 244 + i * (w + 14) + w / 2, y + h / 2 + 1, 34, w - 24, '#fff', 600); }); };
   function settings(g, s) {
     text(g, 'Settings', 50, 72, 56);
-    row(g, 'Glove on', 112, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]]);
-    row(g, 'Go down', 192, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 284, 28, '#dbe8f0', 'left', 400);
-    row(g, 'Goal replay', 326, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']]);
-    row(g, 'Save replay', 406, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']]); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 498, 28, 730);
+    row(g, 'Glove on', 104, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]], 62);
+    row(g, 'Go down', 174, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]], 62); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 256, 28, '#dbe8f0', 'left', 400);
+    row(g, 'Goal replay', 280, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']], 62);
+    row(g, 'Save replay', 350, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']], 62); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 432, 28, 730);
+    row(g, 'Pull me', 458, [['coach:off', 'Never', s.pulls === 'off'], ['coach:six', 'For a sixth man', s.pulls === 'six'], ['coach:on', 'Also on a bad day', s.pulls === 'on']], 62);
     [['page:speeds', 'Speeds'], ['page:sound', 'Sound and commentator'], ['page:gear', 'Your gear'], ['page:cast', 'Show on another screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const x = 50 + i % 2 * 468, y = 546 + Math.floor(i / 2) * 104; button(id, x, y, 456, 92); fit(g, t, x + 228, y + 48, 38, 420, '#fff', 600); }); back(g);
   }
   // How fast everything goes. A league sets all three; + and - change one.
