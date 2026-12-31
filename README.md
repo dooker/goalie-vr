@@ -59,12 +59,17 @@ browsers allow VR only on https or localhost, so your computer's Wi-Fi address w
 
 ### Without the cable
 
+The easiest way needs no computer at all: [play it from the web](#play-it-from-the-web). When a new version is out, the menu there shows a yellow button that gets it.
+Its results are its own; bring yours along once with a [backup](#backup).
+
+To open the version on your computer over Wi-Fi instead:
+
     npm run quest:wifi
 
 Run it once with the cable in; the Mac and the headset must be on the same Wi-Fi. Take the cable off when it says so.
 From then on `npm run quest` works over Wi-Fi. After a restart of the headset, run it with the cable once more.
 It opens the headset's debugging port on your network (only computers you allowed can use it), so do this at
-home, not on a public network. Restarting the headset closes it.
+home, not on a public network. Restarting the headset closes it. All worktrees of the project use the same saved address.
 
 ## Watch what the goalie sees
 

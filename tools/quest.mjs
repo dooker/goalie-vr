@@ -1,11 +1,13 @@
 // Talks to the headset with adb. npm run quest | quest:wifi | quest:view | quest:tv | versions | feedback
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const root = fileURLToPath(new URL('..', import.meta.url)), SAVED = root + '.quest-wifi', PORT = 8137, HERE = `http://localhost:${PORT}/`;
+const root = fileURLToPath(new URL('..', import.meta.url)), PORT = 8137, HERE = `http://localhost:${PORT}/`;
 const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const quiet = (...a) => { try { return run(...a); } catch { return ''; } }, wait = ms => new Promise(r => setTimeout(r, ms));
+// The headset's Wi-Fi address, in the main folder of the project: every worktree has to find the same one.
+const common = quiet('git', 'rev-parse', '--git-common-dir'), SAVED = join(common ? dirname(resolve(root, common)) : root, '.quest-wifi');
 const get = (u, o) => fetch(u, { signal: AbortSignal.timeout(6000), ...o });
 
 // Every Quest adb knows, the cable first. Emulators and phones are left alone.
@@ -21,7 +23,7 @@ function find() {
   for (const { id } of q) quiet('adb', '-s', id, 'reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   return q[0];
 }
-const missing = () => { console.log(/unauthorized/.test(quiet('adb', 'devices')) ? 'The headset is there but has not allowed this computer: put it on and choose Allow.' : 'No Quest found. Wake it and connect the cable. After a restart of the headset, run "npm run quest:wifi" with the cable once.'); process.exit(1); };
+const missing = () => { console.log(/unauthorized/.test(quiet('adb', 'devices')) ? 'The headset is there but has not allowed this computer: put it on and choose Allow.' : 'No Quest found. Wake it and connect the cable. After a restart of the headset, run "npm run quest:wifi" with the cable once.\nWithout any cable: open https://dooker.github.io/goalie-vr/ in the headset. It updates itself.'); process.exit(1); };
 
 async function open(q = find()) {
   if (!q) missing();

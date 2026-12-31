@@ -14,6 +14,7 @@ Versions follow [semantic versioning](https://semver.org). The version lives in 
 - **A slider for each sound:** crowd, music, shots and saves, commentator (Settings > Sound and commentator).
 - **A commentator** in games: goals, big saves, penalties, the score and the three stars. He uses a voice of the device itself; a browser without one stays silent, and the page says so.
 - **Backup:** save everything to a file on the first page, and load it on another headset, on the computer or in the web version.
+- `npm run quest` finds the headset over Wi-Fi from every worktree, not only from the folder where `quest:wifi` was run.
 
 ## 0.22.0 (preview), 2026-12-31
 
