@@ -1,6 +1,9 @@
 // The menu pages round a game: the scouting report before it, its three stars after it, your career with the offers, and the masks and other prizes.
 // pages.js hands in the brushes; stars.js, scout.js, tasks.js, career.js and masks.js have what is on them.
 import { LEVELS } from './play.js';
+import { coachSays, sits } from './duel.js';
+import { NATIONS, cupName, cupMedal, kindOf, endText, group, nextCup, overCup, placeOf, today } from './cup.js';
+import { textOf } from './resume.js';
 import { PAINTS, SETS, hex, css } from './paint.js';
 import { bright, lookOf, selfOf } from './clubs.js';
 import { hallOf } from './halls.js';
@@ -13,7 +16,7 @@ import { heatOf, whyRival, meetings } from './rivals.js';
 import { nameOf, tipFor, watchFor } from './scout.js';
 import { PRIZES, owns, howToGet, nextPrize, maskName } from './tasks.js';
 import { MASKS } from './masks.js';
-import { PLANS, ageOf, ratingOf, saysOf, offersOf, lineOf, strongText } from './career.js';
+import { PLANS, ageOf, invited, ratingOf, saysOf, offersOf, lineOf, strongText } from './career.js';
 import { wrap } from './notes.js';
 import { prepText } from './prep.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
@@ -69,12 +72,37 @@ export function buildGamePages({ text, fit, button, row, back, left, figure, bad
     if (list.length < 4) history(g, C, 50, 214 + list.length * (h + 10), 924, Math.floor((860 - 250 - list.length * (h + 10)) / 38)); back(g);
   }
   function history(g, C, x, y, w, most) {
-    const l = C.past.slice(-most).reverse(); text(g, 'Seasons before', x, y, 24, SOFT, 'left', 400); if (!l.length) return text(g, 'This is your first.', x, y + 36, 27, '#fff', 'left', 400); l.forEach((p, i) => { const m = y + 36 + i * 38; text(g, p.age ?? '', x, m, 25, SOFT, 'left', 400); left(g, `${LEVELS[p.level].name}, ${p.name}`, x + 42, m, 27, w - 210); text(g, `${th(p.place)}${p.percent == null ? '' : `  ${p.percent}%`}`, x + w, m, 26, p.champion ? YEL : '#fff', 'right', 600); if (p.champion) starAt(g, x + w - 148, m - 2, 12, YEL); });
+    const l = C.past.slice(-most).reverse(); text(g, 'Seasons before', x, y, 24, SOFT, 'left', 400); if (!l.length) return text(g, 'This is your first.', x, y + 36, 27, '#fff', 'left', 400); l.forEach((p, i) => { const m = y + 36 + i * 38; text(g, p.age ?? '', x, m, 25, SOFT, 'left', 400); left(g, `${LEVELS[p.level].name}, ${p.name}`, x + 42, m, 27, w - 210); text(g, `${th(p.place)}${p.percent == null ? '' : `  ${p.percent}%`}`, x + w, m, 26, p.champion ? YEL : '#fff', 'right', 600); if (p.champion) starAt(g, x + w - 148, m - 2, 12, YEL); const c = C.medals.find(o => o.year === p.year && o.place <= 3); if (c) { g.fillStyle = ['#ffcf3f', '#d3dce2', '#c98a55'][c.place - 1]; g.beginPath(); g.arc(x + w - 176, m - 2, 10, 0, 7); g.fill(); } });
   }
   // The tab on the page of the season that runs: what the scouts think.
   function careerTab(g, S, rows, C) {
     const R = ratingOf(S); text(g, `Season ${C.year}, ${ageOf(C)} years old`, 50, 502, 26, SOFT, 'left', 400); text(g, 'What the scouts think', 50, 546, 32); for (let i = 0; i < 5; i++) { starAt(g, 76 + i * 62, 600, 27, '#2b506a'); if (R.stars >= i + 1) starAt(g, 76 + i * 62, 600, 27, YEL); else if (R.stars >= i + 0.5) starAt(g, 76 + i * 62, 600, 27, YEL, true); } lines(g, saysOf(R, C.level), 50, 656, 28, 430, '#fff', 400, 3);
-    text(g, R.percent == null ? 'No games played yet' : `${R.percent}% saved in ${R.games} ${R.games === 1 ? 'game' : 'games'}, a star ${S.me.stars} ${S.me.stars === 1 ? 'time' : 'times'}`, 50, 782, 25, SOFT, 'left', 400); history(g, C, 520, 502, 454, 7);
+    text(g, R.percent == null ? 'No games played yet' : `${R.percent}% saved in ${R.games} ${R.games === 1 ? 'game' : 'games'}, a star ${S.me.stars} ${S.me.stars === 1 ? 'time' : 'times'}`, 50, 782, 25, SOFT, 'left', 400); history(g, C, 520, 502, 454, 2); duel(g, C.duel);
+  }
+
+  // The other goalie of your team, and what the coach thinks of the two of you.
+  function duel(g, D) {
+    const x = 520, y = 630, w = 454; box(g, x, y, w, 176, '#24506e'); left(g, `You or #${D.no} ${D.name}`, x + 18, y + 27, 30, 290, '#fff', 800); button('duel:' + (D.on ? 'off' : 'on'), x + w - 122, y + 8, 114, 40, D.on); text(g, D.on ? 'Duel on' : 'Duel off', x + w - 65, y + 29, 24, '#fff', 'center');
+    if (!D.on) { lines(g, 'You play every game, however it goes.', x + 18, y + 84, 27, w - 36, SOFT); return; }
+    const X = x + 18, W = w - 36; g.fillStyle = NAVY; g.fillRect(X, y + 60, W, 22); g.fillStyle = sits(D) ? PINK : D.trust < 47 ? YEL : GREEN; g.fillRect(X, y + 60, W * D.trust / 100, 22); g.fillStyle = '#fff'; g.fillRect(X + W * 0.35 - 1.5, y + 54, 3, 34); text(g, "The coach's trust", X, y + 102, 22, SOFT, 'left', 400); if (D.his[0]) text(g, `He: ${D.his[0]} ${D.his[0] === 1 ? 'game' : 'games'}, ${Math.round(100 * D.his[2] / D.his[1])}%`, X + W, y + 102, 22, SOFT, 'right', 400);
+    left(g, coachSays(D), X, y + 142, 28, W, sits(D) ? YEL : '#fff');
+  }
+
+  /* ---------- the national team ---------- */
+  function cup(g, s) {
+    const C = s.career; if (!C) return begin(g, s); const T = C.cup?.v ? C.cup : null; if (!T) return invited(C) ? call(g, C) : back(g, 'page:season'); const N = nextCup(T), P = s.paused.cup, us = T.clubs[0], end = overCup(T);
+    text(g, cupName(T.kind), 50, 56, 54); text(g, `${us.name}, season ${C.year}`, 974, 58, 30, YEL, 'right');
+    if (end) { const p = placeOf(T); box(g, 50, 98, 924, 190); badge(g, us, 150, 193, 130); starAt(g, 874, 193, 62, ['#ffcf3f', '#d3dce2', '#c98a55'][p - 1] ?? '#2b506a'); fit(g, endText(T), 512, 168, 56, 560, p < 4 ? YEL : '#fff', 800); fit(g, p < 4 ? `${cupMedal(p)} for your shelf` : 'There is another one after a good season.', 512, 236, 32, 560); button('page:career', 50, 302, 924, 92, false, RED); text(g, 'Who wants you now?', 512, 350, 48, '#fff', 'center'); }
+    else if (N) { const c = T.clubs[N.them]; box(g, 50, 98, 924, 190); badge(g, us, 150, 193, 130); badge(g, c, 874, 193, 130); fit(g, N.what, 512, 132, 32, 560, N.stage === 'group' ? SOFT : YEL, 600); fit(g, `${us.name} – ${c.name}`, 512, 192, 54, 560, '#fff', 800); fit(g, `${LEVELS[us.level].name} against ${LEVELS[c.level].name}`, 512, 248, 30, 560); button(P ? 'resume' : 'cup:play', 50, 302, 590, 92, false, RED); fit(g, P ? `Carry on: ${textOf(P)}` : 'Play', 345, 350, 48, 550, '#fff', 600); button('cup:skip', 654, 302, 320, 92); fit(g, 'Skip this game', 814, 350, 36, 290, '#fff', 600); }
+    [0, 1].forEach(n => { const x = 50 + n * 468; text(g, `Group ${'AB'[n]}`, x + 4, 424, 26, SOFT, 'left', 400); text(g, 'Goals', x + 372, 424, 22, SOFT, 'right', 400); text(g, 'Points', x + 446, 424, 22, SOFT, 'right', 400); group(T, n).forEach((r, i) => { const y = 442 + i * 46, c = T.clubs[r.i]; g.fillStyle = r.i === 0 ? BLUE : DARK; g.fillRect(x, y, 456, 42); badge(g, c, x + 26, y + 21, 34); left(g, c.name, x + 54, y + 22, 29, 210, '#fff', r.i ? 600 : 800); text(g, `${r.for}–${r.against}`, x + 372, y + 22, 26, SOFT, 'right', 400); text(g, r.points, x + 440, y + 22, 30, YEL, 'right', 700); if (i === 1) { g.fillStyle = YEL; g.fillRect(x, y + 42, 456, 2); } }); });
+    const line = (m, x, y, w, name) => { const [a, b] = [T.clubs[m.a], T.clubs[m.b]], mine = m.a === 0 || m.b === 0; box(g, x, y, w, 40, mine ? '#24506e' : DARK); left(g, `${name ? name + ': ' : ''}${a.name} – ${b.name}`, x + 14, y + 21, 25, w - 110); text(g, m.score ? `${m.score[0]}–${m.score[1]}${m.how ? { overtime: ' OT', shootout: ' SO' }[m.how] ?? '' : ''}` : 'next', x + w - 12, y + 21, 24, m.score ? '#fff' : YEL, 'right'); };
+    const NAME = { semi: 'Semifinal', final: 'Final', bronze: 'Bronze' }, list = [...T.games.filter(m => m.stage !== 'group'), ...(T.day >= 3 ? today(T) : [])], shown = list.length ? list : [...T.games.slice(-4), ...today(T)].slice(-8); text(g, list.length ? 'The medals' : 'The first two of each group play on', 54, 652, 24, SOFT, 'left', 400); shown.forEach((m, i) => line(m, 50 + i % 2 * 468, 670 + Math.floor(i / 2) * 46, 456, NAME[m.stage]));
+    if (T.me.games) fit(g, `You: ${T.me.saves} saves of ${T.me.shots} shots in ${T.me.games} ${T.me.games === 1 ? 'game' : 'games'}`, 512, 862, 25, 924); back(g, 'page:season');
+  }
+  function call(g, C) {
+    const k = cupName(kindOf(ageOf(C))); text(g, 'The national team', 50, 56, 54); text(g, `${ageOf(C)} years old`, 974, 58, 30, YEL, 'right'); fit(g, `They want you in goal at the ${k}`, 512, 122, 44, 924, '#fff', 800); fit(g, 'Three games in the group. The first two play a semifinal, and then for a medal.', 512, 172, 30, 924);
+    text(g, 'You play for', 50, 226, 28, SOFT, 'left', 400); NATIONS.forEach((n, i) => { const x = 50 + i % 2 * 468, y = 248 + Math.floor(i / 2) * 104; button('nation:' + i, x, y, 456, 94, C.nation === n.name); badge(g, { ...n, arena: 0 }, x + 58, y + 47, 74); left(g, n.name, x + 118, y + 49, 40, 310, '#fff', 800); });
+    button('cup:go', 50, 690, 924, 100, false, RED); text(g, 'I am in', 512, 742, 50, '#fff', 'center'); button('cup:no', 50, 802, 924, 66); text(g, 'Stay at home this time', 512, 837, 34, '#fff', 'center'); back(g, 'page:season');
   }
 
   /* ---------- masks and other prizes ---------- */
@@ -87,5 +115,5 @@ export function buildGamePages({ text, fit, button, row, back, left, figure, bad
     text(g, 'Full sets', 50, 756, 28, SOFT, 'left', 400); SETS.filter(p => p.prize).forEach((p, i) => { const x = 180 + i * 267, mine = owns(o, 'set', p.id); if (mine) button('set:' + p.id, x, 720, 257, 72); else box(g, x, 720, 257, 72, '#10293a'); p.pads.forEach((c, k) => { g.fillStyle = css(hex(c)); g.fillRect(x + 14 + k * 22, 738, 22, 36); }); fit(g, p.name, x + 166, mine ? 758 : 744, 28, 150, mine ? '#fff' : SOFT, 600); if (!mine) fit(g, howToGet(o, 'set', p.id), x + 166, 772, 20, 150); });
     fit(g, s.say || (next_ ? `Next: ${prizeText(next_)}. Every game of a season or a career has a challenge from your coach.` : 'You have won every prize of the coach.'), 512, 836, 28, 924, s.say ? YEL : SOFT); back(g, 'page:gear', 'Back to your gear');
   }
-  return { stars, scout, career, careerTab, masks };
+  return { stars, scout, career, careerTab, cup, masks };
 }

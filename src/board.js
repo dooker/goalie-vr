@@ -5,6 +5,7 @@ import { byPlace, byAngle, SOME } from './stats.js';
 import { LEVELS, STYLES, SPEEDS } from './play.js';
 import { buildPages } from './pages.js';
 import { buildExtraPages, volumeAt } from './extrapages.js';
+import { buildFunPages } from './funpages.js';
 import { textOf } from './resume.js';
 import { hangCube } from './arena.js';
 const FONT = 'system-ui, sans-serif', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447';
@@ -41,7 +42,7 @@ export function buildMenu(scene) {
   function draw(state) {
     last = state; buttons = []; const { g } = p;
     g.fillStyle = NAVY; g.fillRect(0, 0, W, H); g.fillStyle = RED; g.fillRect(0, 0, W, 14);
-    const page = { settings, speeds, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
+    const page = { settings, speeds, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? state.result.fun ? pages.funend(g, state) : results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
     api.covered = !!(state.space || state.result); p.tex.needsUpdate = true;
   }
   function menu(g, s) {
@@ -54,8 +55,8 @@ export function buildMenu(scene) {
     button('more:speed', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
     button('page:speeds', 146, 582, 274, 66); fit(g, `average ${s.speed} km/h`, 283, 616, 34, 254, '#fff', 600);
     [['stats', 'Stats'], ['keeps', 'Saves'], ['settings', 'Settings']].forEach(([id, t], i) => { button('page:' + id, 532 + i * 150, 582, 142, 66); fit(g, t, 603 + i * 150, 616, 34, 124, '#fff', 600); });
-    button('page:team', 50, 664, 456, 72); const F = s.forms.find(f => f.id === s.form), all = new Set(s.men.map(m => m.style)); // one line says what is set
-    fit(g, `Players: ${F ? F.name + ', ' : ''}${all.size > 1 ? 'each his own way' : STYLES.find(x => x.id === [...all][0]).name.toLowerCase()}`, 278, 701, 34, 420, '#fff', 600); button('page:training', 518, 664, 456, 72, false, '#1f7a4a'); fit(g, 'Quick training', 746, 701, 36, 420, '#fff', 600);
+    button('page:team', 50, 664, 300, 72); const F = s.forms.find(f => f.id === s.form), all = new Set(s.men.map(m => m.style)); // one line says what is set
+    text(g, 'Players', 200, 688, 34, '#fff', 'center'); fit(g, `${F ? F.name + ', ' : ''}${all.size > 1 ? 'each his own way' : STYLES.find(x => x.id === [...all][0]).name.toLowerCase()}`, 200, 718, 24, 280); button('page:training', 362, 664, 300, 72, false, '#1f7a4a'); fit(g, 'Quick training', 512, 701, 36, 270, '#fff', 600); button('page:extras', 674, 664, 300, 72, false, '#7a4a1f'); fit(g, 'Extras', 824, 701, 36, 270, '#fff', 600);
     // slider: press or drag anywhere on the row
     const at = BAR.x + BAR.w * (s.shots - SHOTS.min) / (SHOTS.max - SHOTS.min), on = hover === 'shots';
     buttons.push({ id: 'shots', x: 200, y: BAR.y - 41, w: 660, h: 82 }); text(g, 'Shots', 50, BAR.y, 32, '#dbe8f0', 'left', 400);
@@ -84,6 +85,7 @@ export function buildMenu(scene) {
       text(g, '', 0, 0, 36); text(g, d.name, x + 24, y + 40, Math.min(36, 36 * room / g.measureText(d.name).width)); if (saved != null) text(g, saved + '%', x + 434, y + 40, 32, YEL, 'right');
     });
   }
+  const fit2 = (g, s, x, y, size, w, color) => { text(g, '', 0, 0, size); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color); };
   const back = (g, to = 'page:main', name = 'Back') => { button(to, 50, 880, 924, 106); text(g, name, 512, 935, 46, '#fff', 'center'); };
   const row = (g, title, y, list, h = 70) => { text(g, title, 50, y + h / 2, 32, '#dbe8f0', 'left', 400); const w = (730 - 14 * (list.length - 1)) / list.length; list.forEach(([id, t, on], i) => { button(id, 244 + i * (w + 14), y, w, h, on); fit(g, t, 244 + i * (w + 14) + w / 2, y + h / 2 + 1, 34, w - 24, '#fff', 600); }); };
   function settings(g, s) {
@@ -180,16 +182,16 @@ export function buildMenu(scene) {
   function results(g, s) {
     const r = s.result, posts = r.log.filter(e => e.post).length, on = r.log.length - posts, pct = on ? Math.round(100 * r.saves / on) : 0; // off the post is not a shot on goal
     if (s.update) { button('update', 594, 44, 380, 90, false, YEL); text(g, `Get ${s.update}`, 784, 90, s.update.length > 8 ? 32 : 40, NAVY, 'center'); }
-    const G = r.match; if (G) text(g, `${G.winner ? 'Won' : 'Lost'} ${G.score[1]}–${G.score[0]}${G.how ? ', ' + G.how : ''}`, 50, 95, G.how ? 66 : 84, G.winner ? '#5fd38a' : '#ff8a91'); else text(g, `${pct}% saved`, 50, 95, 84); { const t = `${G ? `${pct}% saved, ` : ''}${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, average ${r.speed} km/h, ${r.level}${r.seen == null ? '' : `, puck seen ${Math.round(r.seen * 100)}%`}`, size = G ? 29 : r.seen == null ? 36 : 32; text(g, '', 0, 0, size, '#fff', 'left', 400); text(g, t, 50, 175, G ? Math.min(size, size * 715 / g.measureText(t).width) : size, '#dbe8f0', 'left', 400); }
+    const G = r.match; if (G) text(g, `${G.winner ? 'Won' : 'Lost'} ${G.score[1]}–${G.score[0]}${G.how ? ', ' + G.how : ''}`, 50, 95, G.how ? 66 : 84, G.winner ? '#5fd38a' : '#ff8a91'); else fit2(g, r.earn || `${pct}% saved`, 50, 95, 84, s.update ? 530 : 924, r.earn ? YEL : '#fff'); { const t = `${G ? `${pct}% saved, ` : ''}${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, average ${r.speed} km/h, ${r.level}${r.seen == null ? '' : `, puck seen ${Math.round(r.seen * 100)}%`}`, size = G ? 29 : r.seen == null ? 36 : 32; text(g, '', 0, 0, size, '#fff', 'left', 400); text(g, t, 50, 175, G ? Math.min(size, size * 715 / g.measureText(t).width) : size, '#dbe8f0', 'left', 400); }
     const wide = G ? 924 : 730, tabs = [...(G ? [['stars', 'Stars'], ['coach', 'Coach'], ['sheet', 'Game']] : r.session ? [['session', 'Parts']] : []), ['main', 'Save %'], ['goals', 'Goals'], ['where', G || r.session ? 'Angle' : 'Position'], ['map', G || r.session ? 'Map' : 'Shot map'], ['bests', 'Saves']], step = wide / tabs.length, page = tabs.some(t => t[0] === s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); tabs.forEach(([id, t], i) => { button('page:' + id, 50 + i * step, 210, step - 8, 62, page === id); fit(g, t, 46 + (i + 0.5) * step, 242, 30, step - 22, '#fff', 600); });
     if (!['map', 'bests', 'sheet', 'stars', 'coach', 'session'].includes(page)) { const y = G ? 142 : 210, h = G ? 56 : 62; button(every ? 'span:round' : 'span:all', 784, y, 190, h, every); fit(g, 'All my rounds', 879, y + h / 2 + 1, 30, 170, '#fff', 600); }
     if (page === 'stars') pages.stars(g, s); else if (page === 'coach' || page === 'session') extra[page](g, s); else if (page === 'sheet') pages.sheet(g, s); else if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
     else goals(g, every ? s.places : r.log.reduce((n, e) => { if (e.place) n[e.place] = (n[e.place] ?? 0) + 1; return n; }, {}), r.gloveLeft);
-    button('again', 50, 850, 450, 126, false, RED); fit(g, G?.season ? G.career ? 'On with your career' : 'On with the season' : 'Again', 275, s.vr ? 898 : 914, 48, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 275, 948, 28, '#ffd0d3', 'center', 400);
+    button('again', 50, 850, 450, 126, false, RED); fit(g, G?.cup ? 'On with the World Cup' : G?.season ? G.career ? 'On with your career' : 'On with the season' : r.earn ? 'On with your career' : 'Again', 275, s.vr ? 898 : 914, 48, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 275, 948, 28, '#ffd0d3', 'center', 400);
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep });
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover }));
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,

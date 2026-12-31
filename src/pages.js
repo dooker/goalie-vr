@@ -95,7 +95,7 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
     const free = area >= FIXED, on = of(o => o.paint[area]), n = s.paints.length + (free ? 1 : 0), w = 924 / n, y = 784;
     if (free) { button('paint:auto', 50, y, w - 8, 76, on === null); fit(g, 'Auto', 50 + (w - 8) / 2, y + 39, 28, w - 18, '#fff', 600); }
     s.paints.forEach((i, k) => { button('paint:' + i, 50 + (k + (free ? 1 : 0)) * w, y, w - 8, 76, on === i, css(hex(i))); g.lineWidth = 2; g.strokeStyle = 'rgba(219,232,240,.55)'; g.stroke(); if (on === i) { g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = NAVY; g.stroke(); } });
-    back(g, 'page:settings');
+    s.home ? back(g, 'page:room', 'Back to the dressing room') : back(g, 'page:settings');
   }
 
   /* ---------- feedback ---------- */
@@ -130,7 +130,7 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
     if (s.say) fit(g, s.say, 512, 780, 28, 924, YEL);
     if (all.length > 1) { button('reel', 50, 798, 456, 70, false, BLUE); text(g, '▶  Watch all', 278, 835, 34, '#fff', 'center'); }
     if (all.length > ROWS) { const n = Math.floor((all.length - 1) / ROWS) + 1, p = from / ROWS; button('from:' + Math.max(0, from - ROWS), 530, 798, 120, 70); text(g, '‹', 590, 832, 48, '#fff', 'center'); text(g, `${p + 1} / ${n}`, 752, 835, 34, '#fff', 'center'); button('from:' + Math.min((n - 1) * ROWS, from + ROWS), 854, 798, 120, 70); text(g, '›', 914, 832, 48, '#fff', 'center'); }
-    back(g);
+    s.home ? back(g, 'page:room', 'Back to the dressing room') : back(g);
   }
   // the best saves of the round that just ended
   function bests(g, s) {

@@ -5,6 +5,8 @@ import { CLUBS, MEN, TOP, cleanClub } from './clubs.js';
 import { newSeason, cleanSeason, cleanSetup, table, next, gamesOf } from './season.js';
 import { rng } from './dice.js';
 import { percent } from './stats.js';
+import { newDuel, cleanDuel } from './duel.js';
+import { STARS, cleanCup, kindOf, newCup, nationOf, overCup, placeOf } from './cup.js';
 export const FIRST = 1, LAST = LEVELS.length - 1, TEAMS = 8, AGE = 16, PLANS = { games: [5, 10, 20], minutes: [5, 10, 15, 20], periods: [1, 3] }; // the first league and the best one; how long you want the seasons
 export const cleanPlan = o => ({ games: PLANS.games.includes(o?.games) ? o.games : 10, minutes: PLANS.minutes.includes(o?.minutes) ? o.minutes : 5, periods: o?.periods === 1 ? 1 : 3 });
 export const poolOf = level => (level <= 2 ? CLUBS : level <= 4 ? MEN : TOP);
@@ -18,7 +20,7 @@ function start(C, now) {
   const r = dice(C, 1), others = shuffle(poolOf(C.level).filter(c => c.name !== C.club.name), r).slice(0, TEAMS - 1), how = shuffle(FIELD, r), setup = cleanSetup({ ...C.plan, teams: TEAMS, series: C.plan.games > 5 ? 3 : 1, level: C.level, mix: 'mixed' });
   const S = newSeason(setup, [teamOf(C.club, C.level, C.strong), ...others.map((c, i) => teamOf(c, C.level, how[i]))], Math.floor(r() * 2 ** 31), now); S.former = [...new Set(C.past.map(p => p.name))].filter(n => n !== C.club.name); return { ...C, now: S };
 }
-export function newCareer(plan, club = CLUBS[0], seed = 1, now = Date.now()) { return start({ v: 1, at: now, seed: seed >>> 0, year: 1, level: FIRST, strong: 0, club: { ...cleanClub(club, CLUBS[0]), level: null }, plan: cleanPlan(plan), past: [], now: null }, now); }
+export function newCareer(plan, club = CLUBS[0], seed = 1, now = Date.now()) { return start({ v: 1, at: now, seed: seed >>> 0, year: 1, level: FIRST, strong: 0, club: { ...cleanClub(club, CLUBS[0]), level: null }, plan: cleanPlan(plan), past: [], now: null, duel: newDuel(seed), nation: 'FINLAND', cup: null, medals: [] }, now); }
 export const ageOf = C => AGE + C.year - 1;
 /* ---------- the scouts ---------- */
 const NEED = 0.35; // they want to see you in a good third of the games
@@ -44,12 +46,19 @@ export function offersOf(C) {
 // The season as one line of your history.
 export function lineOf(C) { const S = C.now, R = ratingOf(S); return { year: C.year, age: ageOf(C), level: C.level, name: C.club.name, place: R.place, teams: S.clubs.length, games: S.me.games, percent: R.percent, champion: S.champion === 0, stars: S.me.stars ?? 0 }; }
 // You sign: the next season begins.
-export function sign(C, i, now = Date.now()) { const o = offersOf(C)[i]; if (!o || next(C.now)) return C; return start({ ...C, year: C.year + 1, level: o.level, strong: o.strong, club: { ...o.club, level: null }, past: [...C.past, lineOf(C)].slice(-30), now: null }, now); }
+export function sign(C, i, now = Date.now()) { const o = offersOf(C)[i]; if (!o || next(C.now)) return C; return start({ ...C, year: C.year + 1, level: o.level, strong: o.strong, club: { ...o.club, level: null }, past: [...C.past, lineOf(C)].slice(-30), now: null, duel: newDuel(C.seed + C.year * 31, C.duel?.on ?? true), cup: null }, now); }
+/* ---------- the national team (cup.js) ---------- */
+// After a good season, once: before you sign for the next one.
+export function invited(C) { if (C.now.champion == null || C.cup) return false; const R = ratingOf(C.now); return R.seen && R.stars >= STARS; }
+export const goToCup = C => ({ ...C, cup: newCup({ nation: C.nation, kind: kindOf(ageOf(C)), level: C.level, seed: (C.seed + C.year * 6151) >>> 0, year: C.year, plan: C.plan }) });
+export const sayNo = C => ({ ...C, cup: 'no' }); // asked, and you stayed at home
+// The tournament has moved on. When it is over it goes into your history.
+export const afterCup = (C, T) => ({ ...C, cup: T, medals: overCup(T) ? [...C.medals, { year: C.year, kind: T.kind, place: placeOf(T), name: T.clubs[0].name }].slice(-30) : C.medals });
 const int = Number.isInteger, num = Number.isFinite;
 // Whatever was saved; null when it is not a whole career.
 export function cleanCareer(o) {
   try {
     if (o?.v !== 1 || !int(o.seed) || !int(o.year) || o.year < 1 || !int(o.level) || o.level < 0 || o.level > LAST || ![-1, 0, 1].includes(o.strong) || typeof o.club?.name !== 'string') return null; const now = cleanSeason(o.now); if (!now) return null; now.former = Array.isArray(o.now.former) ? o.now.former.filter(n => typeof n === 'string') : [];
-    return { v: 1, at: num(o.at) ? o.at : 0, seed: o.seed >>> 0, year: o.year, level: o.level, strong: o.strong, club: { ...cleanClub(o.club, CLUBS[0]), level: null }, plan: cleanPlan(o.plan), past: Array.isArray(o.past) ? o.past.filter(p => p && int(p.year) && LEVELS[p.level] && typeof p.name === 'string' && int(p.place) && int(p.games)) : [], now };
+    return { v: 1, at: num(o.at) ? o.at : 0, seed: o.seed >>> 0, year: o.year, level: o.level, strong: o.strong, club: { ...cleanClub(o.club, CLUBS[0]), level: null }, plan: cleanPlan(o.plan), past: Array.isArray(o.past) ? o.past.filter(p => p && int(p.year) && LEVELS[p.level] && typeof p.name === 'string' && int(p.place) && int(p.games)) : [], now, duel: cleanDuel(o.duel) ?? newDuel(o.seed + o.year * 31), nation: nationOf(o.nation).name, cup: o.cup === 'no' ? 'no' : cleanCup(o.cup), medals: Array.isArray(o.medals) ? o.medals.filter(m => m && int(m.year) && int(m.place) && m.place > 0 && ['U18', 'U20', ''].includes(m.kind)).map(m => ({ year: m.year, kind: m.kind, place: m.place, name: nationOf(m.name).name })) : [] };
   } catch { return null; }
 }

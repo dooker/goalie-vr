@@ -14,6 +14,8 @@ import { heatOf, RIVAL } from './rivals.js';
 import { readYou, aimAt, planWent } from './scout.js';
 import { taskFor, taskText, judge, cleanCoach, owns, PRIZES } from './tasks.js';
 import * as CR from './career.js';
+import { EARN, earned, hePlayed, played, pullNow, sits } from './duel.js';
+import { NATIONS, nextCup, reportCup } from './cup.js';
 import { prizeText } from './gamepages.js';
 import { buildPreview } from './preview.js';
 import { buildReplay, hidden, VIEWS } from './replay.js';
@@ -29,7 +31,7 @@ import { SQUAD, REFS, loadPlayers, movePlayer } from './player.js';
 import { buildMenu, buildScoreboard } from './board.js';
 import * as V from './version.js';
 import { murmur, cheer, whistle, boo, ooh, applause, clap, drum, sung, VOWELS } from './crowd.js';
-import { makeMatch, mmss, LENGTHS, MID, ROSTER, BENCH } from './match.js';
+import { makeMatch, mmss, onPuck, LENGTHS, MID, ROSTER, BENCH } from './match.js';
 import { buildShow } from './show.js';
 import { makeWarmup, ALL } from './warmup.js';
 import { buildFlock } from './flock.js';
@@ -52,6 +54,11 @@ import { makeCaller } from './caller.js';
 import { buildAnnouncer } from './announcer.js';
 import { cleanPrep, prepFor } from './prep.js';
 import * as BK from './backup.js';
+import { TOFIX, addFix, cleanFix, dice, fixText, makeFix, newSeed, placeName, plain, sceneOf as shotOf } from './tofix.js';
+import { buildRoom, STAND } from './room.js';
+import { trophiesOf } from './trophies.js';
+import { onWall } from './funpages.js';
+import { ARCADE, cleanArcade, keepResult, makeSkill, makeStorm } from './arcade.js';
 
 const $ = id => document.getElementById(id);
 const renderer = new T.WebGLRenderer({ antialias: true });
@@ -89,7 +96,7 @@ const sums = new Map(), levelKey = i => (i == null ? null : LEVELS[i].key);
 function tally(drill, level = null) { const k = drill + ':' + level; if (!sums.has(k)) sums.set(k, S.sum(rounds, drill, levelKey(level), set.best)); return sums.get(k); }
 function addRound(o) { rounds = [...rounds, S.roundOf(o)].slice(-S.KEEP); sums.clear(); try { localStorage.setItem(BOOK, JSON.stringify(rounds)); } catch {} }
 function keepRound(left) { // left: the player left before the last shot
-  if (game.work?.bout) return; // a warm-up before a game counts for nothing
+  if (game.work?.bout || game.spree) return; // a warm-up before a game counts for nothing, and the extras have records of their own
   if (game.log.length) addRound({ drill: game.match ? 'match' : set.drill, level: LEVELS[game.match?.level ?? set.level].key, kmh: Math.round(game.bout && game.match ? game.bout.kmh[0] : set.speed), log: game.log, left, seen: hides() ? seenNow() : null });
 }
 let reacts = []; try { reacts = cleanReact(JSON.parse(localStorage.getItem(REACT))); } catch {} // the reaction trainer
@@ -103,15 +110,20 @@ const YEAR = 'goalie-trainer-season'; let league = {}; try { league = JSON.parse
 const ROAD = 'goalie-trainer-career'; let road = {}; try { road = JSON.parse(localStorage.getItem(ROAD)) || {}; } catch {}
 league = { plan: Y.cleanSetup(league.plan, set.level), clubs: Array.isArray(league.clubs) ? league.clubs : null, own: Y.cleanSeason(league.now), past: Y.cleanPast(league.past), at: 'season', career: CR.cleanCareer(road.career), cplan: CR.cleanPlan(road.plan), get now() { return this.at === 'career' ? this.career?.now ?? null : this.own; }, set now(S) { if (this.at !== 'career') this.own = S; else this.career = S ? { ...this.career, now: S } : null; } };
 const saveLeague = () => { stale(); const { plan, clubs, own, past, career, cplan } = league; try { localStorage.setItem(YEAR, JSON.stringify({ plan, clubs, now: own, past })); localStorage.setItem(ROAD, JSON.stringify({ career, plan: cplan })); } catch {} }, teamsNow = () => league.now?.clubs ?? Y.leagueFor([{ ...set.clubs[1], level: league.clubs?.[0]?.level }, ...(league.clubs ?? []).slice(1)], league.plan).slice(0, league.plan.teams);
+const cupOf = () => (league.career?.cup?.v ? league.career.cup : null), duelOf = () => (league.at === 'career' && league.career?.duel?.on ? league.career.duel : null); // the tournament you are at, and the other goalie of your team
 // Games you left, to go on with (resume.js). A season that has moved on without its game: that game is gone, but its shots count.
 let paused = cleanPaused(null); try { paused = cleanPaused(JSON.parse(localStorage.getItem(PAUSED))); } catch {}
-const keyNow = slot => (slot === 'single' ? '' : keyOf(slot === 'career' ? league.career?.now : league.own));
+const keyNow = slot => (slot === 'single' ? '' : slot === 'cup' ? cupOf() ? `${cupOf().seed}:${cupOf().day}` : '' : keyOf(slot === 'career' ? league.career?.now : league.own));
 function setPaused(slot, p) { paused = { ...paused, [slot]: p }; try { localStorage.setItem(PAUSED, JSON.stringify(paused)); } catch (e) { console.warn('paused game:', e.message); } }
 function giveUp(slot) { const p = paused[slot]; if (!p) return; setPaused(slot, null); if (p.log.length) addRound({ drill: 'match', level: LEVELS[p.match.level ?? p.bout.level?.[0]]?.key ?? LEVELS[set.level].key, kmh: Math.round(p.bout.kmh?.[0] ?? set.speed), log: p.log, left: true }); }
 const stale = () => { for (const s of HALVES) if (paused[s] && paused[s].key !== keyNow(s)) giveUp(s); }; stale();
 // what your coach asked and you did, and with that which prizes are yours
 const COACH = 'goalie-trainer-coach'; let coach = {}; try { coach = JSON.parse(localStorage.getItem(COACH)); } catch {} coach = cleanCoach(coach); coach.won ||= league.past.some(r => r[4]); if (!owns(coach, 'mask', set.mask)) { set.mask = 'usual'; wearAll(); }
 const saveCoach = () => { try { localStorage.setItem(COACH, JSON.stringify(coach)); } catch {} };
+// the goals to face again (tofix.js), and the records of puck storm and skills night (arcade.js)
+let fix = cleanFix(null), arcade = cleanArcade(null); try { fix = cleanFix(JSON.parse(localStorage.getItem(TOFIX))); } catch {} try { arcade = cleanArcade(JSON.parse(localStorage.getItem(ARCADE))); } catch {}
+const saveFix = () => { try { localStorage.setItem(TOFIX, JSON.stringify(fix)); } catch (e) { console.warn('goals to fix:', e.message); } }, saveArcade = () => { try { localStorage.setItem(ARCADE, JSON.stringify(arcade)); } catch (e) { console.warn('records:', e.message); } };
+function toFix(o) { try { fix = addFix(fix, plain({ id: Date.now(), stops: 0, ...o })); saveFix(); } catch (e) { console.warn('goals to fix:', e.message); } } // never at the cost of the game
 let you = null; const reads = () => (you?.of === rounds ? you : (you = { of: rounds, ...readYou(rounds) })); // what a scout sees in your last shots
 const taskNow = () => { const S = league.now; return S && taskFor({ seed: S.seed, day: S.day + (S.playoff ? 100 + S.playoff.day : 0), minutes: S.setup.minutes, periods: S.setup.periods, weak: reads().weak, percent: reads().shots > 30 ? reads().percent : null }); };
 // what both teams wear: when they look alike the others put on their second jersey
@@ -218,7 +230,7 @@ function ownForm(fresh = false) {
 }
 function pointAt(h) {
   M.identity().extractRotation(h.aim.matrixWorld); ray.ray.origin.setFromMatrixPosition(h.aim.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(M);
-  return menu.at(ray.intersectObject(menu.mesh)[0]?.uv);
+  return menu.at(ray.intersectObject(menu.mesh)[0]?.uv) ?? den.at(ray);
 }
 const handFor = side => hands.find(h => h.src?.handedness === side && h.src.gripSpace);
 // A new pulse ends the one before it, so a weaker one is left out while a stronger one lasts: the pad must not cut off the stick.
@@ -236,9 +248,9 @@ const plane = new T.Plane(new T.Vector3(0, 0, 1), 0.8), hitP = new T.Vector3();
 function readPointer(e) {
   ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ndc, camera);
   if (ray.ray.intersectPlane(plane, hitP)) { mouse.x = T.MathUtils.clamp(hitP.x, -1.1, 1.1); mouse.y = T.MathUtils.clamp(hitP.y, 0.1, 1.9); mouse.on = true; }
-  mouse.uv = game.mode === 'menu' ? ray.intersectObject(menu.mesh)[0]?.uv : null; return menu.at(mouse.uv);
+  mouse.uv = game.mode === 'menu' ? ray.intersectObject(menu.mesh)[0]?.uv : null; return menu.at(mouse.uv) ?? den.at(ray);
 }
-renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; const id = readPointer(e); if (mouse.slides) slideTo(mouse.slides, mouse.uv); pull(mouse, mouse.uv); menu.hover(mouse.slides || id); });
+renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; const id = readPointer(e); if (mouse.slides) slideTo(mouse.slides, mouse.uv); pull(mouse, mouse.uv); menu.hover(mouse.slides || id); den.hover(id); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { mouse.held = false; letSlide(mouse); drop(mouse); });
 renderer.domElement.addEventListener('pointerdown', e => { if (renderer.xr.isPresenting) return; wakeSound(); const id = readPointer(e); if (game.phase === 'replay') { const hit = ray.intersectObject(replay.skip)[0], b = hit && replay.press(hit.uv); if (b) return b === 'stop' ? watch() : second(); } mouse.touch = e.pointerType !== 'mouse'; mouse.held = !mouse.touch; if (slides(id)) { mouse.slides = id; slideTo(id, mouse.uv); } else take(mouse, id, mouse.uv); });
 addEventListener('keydown', e => {
@@ -261,12 +273,26 @@ const app = { folder: null, shown: null, span: 'round', seen: null, about: 'all'
 // how each attacker of the chosen drill and formation plays: his own way, or like all the others
 const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id = formId()) => set.drill + ':' + (id ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
-const redraw = () => menu.draw({ ...set, ...app, vr: renderer.xr.isPresenting, paused, talks: !talk.failed, today: dayOf(), reacts, weeks, records: records(), streak: streak(), kept: app.page === 'backup' ? BK.aboutText(BK.about(BK.from(localStorage))) : '', record: S.record(games), plan: league.plan, season: league.now, own1: league.own, mode: league.at, career: league.career, cplan: league.cplan, coach, you: reads(), aims: set.aims !== 'off', task: app.page === 'scout' && league.now ? taskText(taskNow()) : '', paints: PAINTS.map((_, i) => i).filter(i => owns(coach, 'paint', i)), past: league.past, league: teamsNow(), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
+const redraw = () => { inRoom(); menu.draw({ ...set, ...app, fix, arcade, shelf: { past: league.past, career: league.career, arcade }, vr: renderer.xr.isPresenting, paused, talks: !talk.failed, today: dayOf(), reacts, weeks, records: records(), streak: streak(), kept: app.page === 'backup' ? BK.aboutText(BK.about(BK.from(localStorage))) : '', record: S.record(games), plan: league.plan, season: league.now, own1: league.own, mode: league.at, career: league.career, cplan: league.cplan, coach, you: reads(), aims: set.aims !== 'off', task: app.page === 'scout' && league.now ? taskText(taskNow()) : '', paints: PAINTS.map((_, i) => i).filter(i => owns(coach, 'paint', i)), past: league.past, league: teamsNow(), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null }); };
+// Your dressing room (room.js): there while its page is open. The rink goes out of sight, and what you wear stands on its stand.
+const den = buildRoom(scene); let hid = null;
+function inRoom() {
+  if (game.mode !== 'menu' || app.page !== 'room' || game.result) return leaveRoom();
+  try {
+    den.open({ paint: set.clubs[1].paint, gear: set.gear, mask: set.mask, has: id => owns(coach, 'mask', id), trophies: trophiesOf({ past: league.past, career: league.career, arcade }), saves: onWall(keeps), left: set.gloveLeft });
+    if (!hid) { hid = building.filter(o => !o.isLight && o.visible); hid.forEach(o => { o.visible = false; }); bodies.forEach(b => b.show(false)); }
+    const s = set.gloveLeft ? -1 : 1, { x, z, yaw } = STAND, turn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -yaw), tall = game.standY, at = (a, b, c) => new T.Vector3(a, b, c).applyQuaternion(turn).add(new T.Vector3(x, 0, z)), eyes = at(0, 1.56, 0); gear.hands(set.gloveLeft); gear.squeeze(0); gear.seeThrough(false); gear.bodied = true; gear.show(true);
+    for (const [o, f, p] of [[gear.glove, FACE.glove, at(s * 0.42, 0.95, -0.27)], [gear.blocker, FACE.blocker, at(-s * 0.4, 0.84, -0.25)]]) { o.position.copy(p); o.quaternion.copy(f[o.scale.x]).premultiply(turn); }
+    game.standY = 1.62; try { follow({ x: eyes.x, y: eyes.y, z: eyes.z }, 0, yaw, { x: 0, z: 0.04 }, wristsNow(), true); } finally { game.standY = tall; } den.stand(eyes, turn, stands.neck);
+  } catch (e) { console.warn('dressing room:', e.message); leaveRoom(); app.page = 'extras'; } // never at the cost of the picture
+}
+function leaveRoom() { if (!hid && !den.on) return; den.close(); hid?.forEach(o => { o.visible = true; }); hid = null; gear.bodied = renderer.xr.isPresenting; gear.show(false); dress(); }
 function setMode(m) {
-  if (m !== 'play') { intro.close(); standOff(); if (game.work?.bout) { flock.close(); cast = null; } silence(); giveBack(); game.react = game.work = null; lights.close(); } game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play' || m === 'show'; replay.close(); if (m !== 'play') { game.match = null; show.close(); crowd(0); $('stop').textContent = 'Stop round'; $('again').textContent = 'Watch it again'; game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
+  if (m !== 'menu') leaveRoom();
+  if (m !== 'play') { intro.close(); standOff(); if (game.work?.bout) { flock.close(); cast = null; } silence(); giveBack(); game.react = game.work = game.spree = null; lights.close(); } game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play' || m === 'show'; replay.close(); if (m !== 'play') { game.match = null; show.close(); crowd(0); $('stop').textContent = 'Stop round'; $('again').textContent = 'Watch it again'; game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
   seat2(false); game.cut2 = null; intro.veil(0); rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
-function toMenu(result = null) { giveBack(); game.shownAt = clock; wear(); setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; say.blur(); Object.assign(app, { page: result?.match ? 'stars' : result?.session ? 'session' : result ? 'main' : app.back ?? 'main', back: null, span: 'round', say: '', held: null, sure: false, from0: 0 }); setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
+function toMenu(result = null) { giveBack(); game.shownAt = clock; wear(); setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; say.blur(); Object.assign(app, { home: false, page: result?.match ? 'stars' : result?.session ? 'session' : result ? 'main' : app.back ?? 'main', back: null, span: 'round', say: '', held: null, sure: false, from0: 0 }); setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
 // The keyboard page. done: what to do with the text.
 function type(title, was, max, done) { app.typing = { title, text: was, max, done, from: app.page }; app.page = 'keys'; }
 // The headset's own keyboard writes into a field of the page nobody sees; it also takes dictation. Not every browser has one in VR: then there is ours.
@@ -283,18 +309,18 @@ function key(k, own = false) { // own: from a real keyboard, as it is
   else if (k === 'headset') return ownKeyboard();
   else if (k === 'erase') T.text = T.text.slice(0, -1); else if (T.text.length < T.max) T.text += k === 'space' ? ' ' : !own && T.max > 40 && !/(^|[.!?] ?)$/.test(T.text) ? k.toLowerCase() : k; // a longer text is not all in capitals
 }
-function leave() { if (game.mode !== 'play') return; if (game.react) return toLights(false); if (game.work?.bout) { app.back = game.work.from; return toMenu(); } if (game.work) return endWork(); if (game.match) return leaveMatch(); if (game.back) app.back = game.back; if (game.shots >= game.total) return endRound(); keepRound(true); toMenu(); } // after the last shot the round is complete, also during its replay
+function leave() { if (game.mode !== 'play') return; if (game.react) return toLights(false); if (game.work?.bout) { app.back = game.work.from; return toMenu(); } if (game.work) return endWork(); if (game.spree) return endSpree(); if (game.match) return leaveMatch(); if (game.back) app.back = game.back; if (game.shots >= game.total) return endRound(); keepRound(true); earnedIt(false); toMenu(); } // after the last shot the round is complete, also during its replay
 function press(id) {
   if (!id || game.mode !== 'menu') return;
   if (id === 'space') { area.ok = true; return redraw(); }
-  if (id === 'start') return startRound(); if (id === 'play' || id === 'solo') return toGame(quick(id === 'solo')); if (id === 'again') return again(); if (id === 'resume') return carryOn(app.page === 'season' ? league.at : 'single');
-  if (id === 'react') return startReact(); if (id.startsWith('train:')) return startWork(+id.slice(6)); if (id.startsWith('drillnow:')) return trainOne(id.slice(9), game.result?.match?.season ? 'season' : null);
+  if (id === 'start') return startRound(); if (id === 'play' || id === 'solo') return toGame(quick(id === 'solo')); if (id === 'again') return again(); if (id === 'resume') return carryOn(app.page === 'cup' ? 'cup' : app.page === 'season' ? league.at : 'single');
+  if (id === 'react') return startReact(); if (id.startsWith('spree:')) return startSpree(id.slice(6)); if (id === 'fix:clear') { if (app.sure !== 'fix') { app.sure = 'fix'; return redraw(); } fix = { ...fix, list: [] }; app.sure = false; saveFix(); return redraw(); } if (id.startsWith('train:')) return startWork(+id.slice(6)); if (id.startsWith('drillnow:')) return trainOne(id.slice(9), game.result?.match?.season ? 'season' : null);
   if (id.startsWith('place:')) app.place = id.slice(6);
   if (id.startsWith('len:')) set.game.minutes = +id.slice(4); if (id.startsWith('per:')) set.game.periods = +id.slice(4); if (id.startsWith('where:')) set.game.away = id === 'where:away';
   if (id.startsWith('prepmin:')) set.prep = cleanPrep({ ...set.prep, minutes: +id.slice(8) }); if (id.startsWith('prep:')) set.prep = cleanPrep({ minutes: set.prep.minutes || 5, kind: id.slice(5) });
   if (id === 'update') return V.update();
-  const sure = app.sure; app.sure = false; app.say = ''; if (/^(club|team|clevel|kit|karea|kpaint|logo|arena|way|lead|lmine|lpo|intro|[sc]\.\w+|season|stab|go|career|offer|aims|mask):|^toseason$/.test(id)) { if (leaguePress(id, sure)) return; }
-  if (id.startsWith('page:')) { const to = id.slice(5); if (to === 'speeds') app.from = ['settings', 'game'].includes(app.page) ? app.page : 'main'; if (to === 'notes') readNotes(); if (to === 'prep') app.from = app.page; app.page = to; app.dirty = true; app.tryMask = null; if (to === 'masks') app.part = 'all'; }
+  const sure = app.sure; app.sure = false; app.say = ''; if (/^(club|team|clevel|kit|karea|kpaint|logo|arena|way|lead|lmine|lpo|intro|[sc]\.\w+|season|stab|go|career|offer|aims|mask|duel|cup|nation):|^to(season|cup)$/.test(id)) { if (leaguePress(id, sure)) return; }
+  if (id.startsWith('page:')) { const to = id.slice(5); if (to === 'speeds') app.from = ['settings', 'game'].includes(app.page) ? app.page : 'main'; if (to === 'notes') readNotes(); if (to === 'prep') app.from = app.page; app.home = to !== 'room' && (app.page === 'room' || app.home && /^(gear|masks|keeps)$/.test(to)); app.page = to; app.dirty = true; app.tryMask = null; if (to === 'masks') app.part = 'all'; }
   if (id === 'note:new') type('What is wrong or missing?', '', NOTE_MAX, keepNote);
   if (id.startsWith('seen:')) app.seen = id === 'seen:all' ? null : +id.slice(5);
   if (id.startsWith('stat:')) { app.about = id.slice(5); app.page = 'stat'; }
@@ -340,6 +366,11 @@ function changeClub(f) { // the team that is open on its page
 // Returns true when there is nothing left to do for the press.
 function leaguePress(id, sure) {
   const [what, to] = id.split(':'), n = +to; if (id === 'toseason') { game.result = null; app.page = 'season'; app.stab = 'table'; }
+  else if (id === 'tocup') { game.result = null; app.page = 'cup'; }
+  else if (id === 'duel:on' || id === 'duel:off') { league.career = { ...league.career, duel: { ...league.career.duel, on: to === 'on' } }; saveLeague(); }
+  else if (id === 'duel:earn') { winBack(); return true; }
+  else if (what === 'nation') { if (NATIONS[n]) { league.career = { ...league.career, nation: NATIONS[n].name }; saveLeague(); } }
+  else if (what === 'cup') { const C = league.career; if (!C) return; if (to === 'go' && CR.invited(C)) { league.career = CR.goToCup(C); saveLeague(); } else if (to === 'no' && CR.invited(C)) { league.career = CR.sayNo(C); app.page = 'career'; saveLeague(); } else if (to === 'play' && cupOf() && nextCup(cupOf())) { toGame(cupGame()); return true; } else if (to === 'skip' && cupOf()) { league.career = CR.afterCup(C, reportCup(C.cup)); saveLeague(); } }
   else if (id === 'club:name') type('Name of the team', app.club.league ? teamsNow()[app.club.i].name : set.clubs[app.club.i].name, CLUB_MAX, t => { if (t) changeClub(c => { Object.assign(c, selfOf(c)); c.name = t; }); }); // logo, hall and playstyle stay what they were
   else if (what === 'club' || what === 'team') { app.club = { i: n, league: what === 'team', from: what === 'team' ? 'league' : 'game' }; app.page = 'club'; }
   else if (what === 'clevel') { if (app.club.league) { const own = set.clubs[1].level; changeClub(c => { c.level = n; }); set.clubs[1].level = own; } else { set.clubs[1].level ??= set.level; if (app.club.i) set.clubs[1].level = n; else { set.level = n; for (const k in SPEEDS) set[k] = LEVELS[n][SPEEDS[k].of]; } } }
@@ -353,22 +384,50 @@ function leaguePress(id, sure) {
   else if (what === 'intro') set.intro = to; else if (what === 'stab') app.stab = to;
   else if (what.startsWith('s.')) { const k = what.slice(2); league.plan = Y.cleanSetup({ ...league.plan, [k]: k === 'mix' ? to : n }); if (k === 'level' || k === 'mix') league.clubs = league.clubs?.map(c => ({ ...c, level: null })) ?? null; saveLeague(); }
   else if (id === 'season:new') { league.now = Y.newSeason(league.plan, teamsNow(), Math.floor(Math.random() * 2 ** 31)); app.stab = 'table'; saveLeague(); }
-  else if (id === 'season:play') { toGame(fixture()); return true; } else if (id === 'season:skip') { league.now = Y.report(league.now); file(); }
+  else if (id === 'season:play') { if (duelOf() && sits(duelOf())) { app.page = 'season'; return; } toGame(fixture()); return true; } else if (id === 'season:skip') { const was = league.now, N = Y.next(was); league.now = Y.report(was); if (duelOf() && N) { const o = lastOf(was, league.now), long = was.setup.minutes * was.setup.periods; league.career = { ...league.career, duel: hePlayed(duelOf(), { shots: 1.2 * long ** 0.75, goals: o }, was.seed + was.day * 31 + (was.playoff?.day ?? 0) * 977) }; } file(); }
   else if (id === 'season:next' || id === 'season:drop' && sure) { if (league.at !== 'career') league.clubs = league.now.clubs; league.now = null; saveLeague(); } else if (id === 'season:drop') app.sure = true;
 }
+// How many goals your team let in, in the game that was just worked out.
+function lastOf(was, now) { if (was.day < was.rounds.length) { const m = now.rounds[was.day].find(m => m.a === 0 || m.b === 0); return m.score[m.a === 0 ? 1 : 0]; } const s = (now.playoff.final && (now.playoff.final.a === 0 || now.playoff.final.b === 0) && now.playoff.final.games.length ? [now.playoff.final] : now.playoff.semis).find(s => s.a === 0 || s.b === 0); return s?.games.at(-1)?.score[s.a === 0 ? 1 : 0]; }
+// Twenty shots for the coach, to get your place back.
+function winBack() { const C = league.career, L = LEVELS[C.level]; lend({ drill: 'stand', shots: EARN.shots, level: C.level, speed: L.kmh, skate: L.skate, pass: L.pass, forms: {}, styles: {}, style: 'mixed' }); startRound(); Object.assign(game, { earn: true, back: 'season', redo: () => press('menu') }); score.draw(`Stop ${EARN.saves} of ${EARN.shots}`, 'and the net is yours again', '#ffd447'); }
+function earnedIt(whole) { if (!game.earn || !game.shots) return null; game.earn = false; const D = earned(league.career.duel, whole ? game.shots - game.log.filter(e => !e.saved).length : 0); league.career = { ...league.career, duel: D }; saveLeague(); return D.turn === 'you'; }
+// A game of the tournament with the national team.
+function cupGame() { const T = cupOf(), N = nextCup(T), us = T.clubs[0], them = T.clubs[N.them], l = [them.level, us.level], of = k => l.map(i => LEVELS[i][k]); return { cup: true, heat: N.stage === 'group' ? 0 : 0.5, home: N.home ? 1 : 0, minutes: T.setup.minutes, periods: T.setup.periods, what: N.what, clubs: [away(them, us), us], rosters: [numbersOf(them.name), ROSTER[1]], level: l, kmh: of('kmh'), skate: of('skate'), pass: of('pass') }; }
 // A game to play. clubs: [the others, you], as they are dressed; level, kmh, skate, pass: for both, in the same order.
 function quick(solo) { // the speeds you set are those of the others; your men are as much faster or slower than usual
   const own = set.clubs[1].level ?? set.level, A = LEVELS[set.level], B = LEVELS[own]; return { solo, ...set.game, home: set.game.away ? 0 : 1, what: 'A friendly game', clubs: [away(set.clubs[0], set.clubs[1]), set.clubs[1]], level: [set.level, own], kmh: [set.speed, B.kmh], skate: [set.skate, B.skate * set.skate / A.skate], pass: [set.pass, B.pass * set.pass / A.pass] };
 }
 function fixture() { const S = league.now, N = Y.next(S), us = S.clubs[0], them = S.clubs[N.them], l = [them.level, us.level], of = k => l.map(i => LEVELS[i][k]), heat = heatOf(S, N.them, N.stage !== 'season'), { weak } = reads(), aims = set.aims !== 'off' && weak.length > 0; return { season: true, heat, zones: aims ? aimAt(weak, them.level) : undefined, plan: aims ? weak[0] : null, task: taskNow(), home: N.home ? 1 : 0, minutes: S.setup.minutes, periods: S.setup.periods, what: heat >= RIVAL ? `Rivals! ${N.what}` : N.what, clubs: [away(them, us), us], rosters: [numbersOf(them.name), ROSTER[1]], level: l, kmh: of('kmh'), skate: of('skate'), pass: of('pass') }; }
-const usual = () => (game.work?.bout ? prepHint() : game.work ? `Part ${game.work.i + 1} of ${game.work.parts.length}, ${mmss(Math.max(0, game.work.parts[game.work.i].seconds - game.work.t))} left${renderer.xr.isPresenting ? '    A or X: stop' : ''}` : renderer.xr.isPresenting ? `Triggers: ${set.tapDown ? 'tap down / up' : 'go down'}, close catcher    A or X: menu` : ''); // the line below the score
+const usual = () => (game.spree ? game.spree.hint() + (renderer.xr.isPresenting ? '    A or X: stop' : '') : game.work?.bout ? prepHint() : game.work ? `Part ${game.work.i + 1} of ${game.work.parts.length}, ${mmss(Math.max(0, game.work.parts[game.work.i].seconds - game.work.t))} left${renderer.xr.isPresenting ? '    A or X: stop' : ''}` : renderer.xr.isPresenting ? `Triggers: ${set.tapDown ? 'tap down / up' : 'go down'}, close catcher    A or X: menu` : ''); // the line below the score
 function startRound() {
-  Object.assign(game, { work: null, back: null, redo: null, practice: false, entry: null, total: set.shots, shots: 0, saves: 0, posts: 0, knocks: 0, knocker: '', knockAt: 0, miss: null, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
+  Object.assign(game, { work: null, spree: null, earn: false, back: null, redo: null, practice: false, entry: null, total: set.shots, shots: 0, saves: 0, posts: 0, knocks: 0, knocker: '', knockAt: 0, miss: null, log: [], result: null, before: null, standY: Math.max(1, headPos().y) });
   game.best = []; tape.clear(); setCast(drill()); team.forEach(m => { m.play = null; }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting);
   game.film = null; score.hint(usual()); setMode('play'); score.draw('Get ready', `${drill().name}, ${set.shots} shots`); game.phase = 'wait'; game.t = -1.2; game.last = -1;
 }
 // Once more, from the results: the same drill, training or kind of game.
-function again() { const r = game.result, G = r?.match; if (!r) return; if (G) return G.season ? press('toseason') : startMatch(quick(!G.periods)); (r.redo ?? startRound)(); }
+function again() { const r = game.result, G = r?.match; if (!r) return; if (G) return G.cup ? press('tocup') : G.season ? press('toseason') : startMatch(quick(!G.periods)); (r.redo ?? startRound)(); }
+/* Rounds with rules of their own: the goals to fix, puck storm and the three contests. They say what comes next (nextShot) and hear how it went (finish). */
+const quickly = () => (game.spree ? !!game.spree.rapid : !!drill().rapid || !!game.work?.bout); // no rest between the shots
+function startSpree(id) {
+  const { level } = set, L = LEVELS[level], S = id === 'fix' ? makeFix(fix.list) : id === 'storm' ? makeStorm({ level }) : makeSkill(id, { level }); if (id === 'fix' && !fix.list.length) { app.page = 'tofix'; return redraw(); }
+  lend({ drill: id === 'fix' ? set.drill : S.now().drill, forms: {}, styles: {}, style: 'mixed', speed: L.kmh, skate: L.skate, pass: L.pass }); startRound(); S.was = fix; Object.assign(game, { spree: S, total: Infinity, t: -1.8, back: { fix: 'tofix', storm: 'storm' }[id] ?? 'skills', redo: () => startSpree(id) }); score.hint(usual()); score.draw(S.title, id === 'fix' ? 'The same shots again' : S.now().name, '#ffd447');
+}
+// The next goal to fix, just as it was: the same drill, or the shooter out of a game.
+function nextFix() {
+  const S = game.spree; for (let e; (e = S.next());) try {
+    const { P, men, group } = shotOf(e); if (!men) lend({ drill: e.drill, forms: { [e.drill]: e.o.form } }); cast = null; if (men) { cast = { men, groups: [[0]] }; seat(men); } else setCast(drill()); team.forEach(m => { m.play = null; });
+    game.last = group; for (const j in P.men) Object.assign(team[j], { play: P.men[j], t: -0.9 * P.rate }); Object.assign(game, { plan: P, active: team[P.shooter], shot: P.shot, miss: null, phase: 'rush', pass: -1 }); puck.show(true); puck.puck.rotation.set(0, 0, 0); score.hint(usual()); score.draw(placeName(e), fixText(e), '#ffd447'); return;
+  } catch (err) { console.warn('a goal to fix:', err.message); S.skip(); } // an old one that cannot be planned any more
+  endSpree();
+}
+function endSpree() {
+  const S = game.spree, { back, redo, log } = game; cutFilm(); if (!log.length && !S.shots && !S.saves) { app.back = back; return toMenu(); } let fun, line;
+  if (S.id === 'fix') { fun = { id: 'fix', title: S.title, fixed: S.fixed(), queue: S.queue.filter(q => q.shots), left: fix.list.length }; line = [S.line(), 'Goals to fix']; }
+  else { const r = S.result(), k = keepResult(arcade, r); arcade = k.book; saveArcade(); fun = { ...r, id: S.id, title: S.title, big: S.line(), first: k.first, was: k.was }; line = [S.line(), k.first ? 'A new record!' : S.title]; }
+  score.hint(''); score.draw(...line); if (fun.first || fun.medal || fun.fixed) sound('news'); const on = log.filter(e => !e.post);
+  toMenu({ fun, line, saves: on.filter(e => e.saved).length, log, speed: Math.round(log.reduce((s, e) => s + e.kmh, 0) / (log.length || 1)), level: LEVELS[set.level].name, gloveLeft: set.gloveLeft, aims: [], stood: [], seen: null, best: game.best, back, redo });
+}
 // The drill your coach chose, with its own number of shots. back: the page to return to.
 function trainOne(id, back = null) { lend({ drill: id, shots: 20 }); startRound(); game.back = back; game.redo = () => trainOne(id, back); }
 /* A training of several drills, one after the other, by the clock (session.js). Each part is kept as a round of its own. */
@@ -388,7 +447,7 @@ function endWork(whole = false) { // whole: all of its parts are played
 }
 /* The warm-up before a game (prep.js): the same, but your own team shoots, nothing is replayed or kept, and then the game begins. */
 function toGame(bout) {
-  if (!set.prep.minutes || bout.solo) return startMatch(bout); const parts = prepFor(set.prep).map(p => ({ ...p, log: [] })), us = bout.level[1], from = bout.season ? 'season' : 'game'; startRound(); talk.load();
+  if (!set.prep.minutes || bout.solo) return startMatch(bout); const parts = prepFor(set.prep).map(p => ({ ...p, log: [] })), us = bout.level[1], from = bout.cup ? 'cup' : bout.season ? 'season' : 'game'; startRound(); talk.load();
   lend({ level: us, skate: bout.skate[1], pass: bout.pass[1] }); wear(bout.clubs, bout.home, true); const nos = (bout.rosters ?? ROSTER).map(l => l.flat().slice(0, ALL));
   try { show.open(set.gear, bout.clubs, true); show.officials.forEach(o => o.show(false)); flock.open(bout.clubs, nos); } catch (e) { console.warn('warm-up:', e.message); } // before your men get the bodies of the others
   bodies.kit([bout.clubs[1], bout.clubs[1]]); worn = null; game.work = { nos: nos[1], hall: makeWarmup({ skate: bout.skate[1] }), ids: [], dress: [], bout, from, parts, i: 0, t: 0, minutes: set.prep.minutes, best: [], speed: bout.kmh[1], before: {} }; startPart(); prepButtons();
@@ -411,7 +470,7 @@ function stepPrep(dt) { const W = game.work; try { stepAll(dt); } catch (e) { if
 /* The reaction trainer (react.js): no puck and no shooters, only you and the lights. */
 const lights = buildLights(scene);
 function startReact() {
-  Object.assign(game, { work: null, back: null, redo: null, practice: false, total: Infinity, shots: 0, log: [], result: null, before: null, film: null, best: [], standY: Math.max(1, headPos().y) }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting); setMode('play'); bodies.forEach(b => b.show(false)); score.hint(renderer.xr.isPresenting ? 'A or X: stop' : ''); score.draw('Get ready', 'Touch each light with either hand'); game.phase = 'react'; game.react = makeReact({ places: placesFor(headPos(), game.standY, !renderer.xr.isPresenting) }); lights.open(game.react.places); game.reactEnd = null;
+  Object.assign(game, { work: null, spree: null, back: null, redo: null, practice: false, total: Infinity, shots: 0, log: [], result: null, before: null, film: null, best: [], standY: Math.max(1, headPos().y) }); mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting); setMode('play'); bodies.forEach(b => b.show(false)); score.hint(renderer.xr.isPresenting ? 'A or X: stop' : ''); score.draw('Get ready', 'Touch each light with either hand'); game.phase = 'react'; game.react = makeReact({ places: placesFor(headPos(), game.standY, !renderer.xr.isPresenting) }); lights.open(game.react.places); game.reactEnd = null;
 }
 function stepReact(dt) {
   const R = game.react, inVR = renderer.xr.isPresenting; moveGear(dt); const now = shapes(dt); game.before = now; let hit = null;
@@ -432,10 +491,15 @@ function sameShot({ P, group }) {
 // A player or a group that is back in line gets the puck and starts after a random pause.
 function nextShot() {
   game.practice = false; if (game.shots >= game.total) return endRound(); if (partOver()) return nextPart(); if (game.work) score.hint(usual(), true);
+  const F = game.spree; if (F) {
+    if (F.over()) return endSpree(); if (F.id === 'fix') return nextFix(); if (F.fresh) { F.fresh = false; const n = F.now(); if (set.drill !== n.drill) { lend({ drill: n.drill }); setCast(drill()); team.forEach(m => { m.play = null; }); } if (F.shots || F.saves) { score.draw(F.line(), n.name, '#ffd447', 'Faster now'); sound('news'); inHands('both', h => pulse(h, 0.5, 160)); game.t = -1.3; return; } } set.speed = F.kmh(); score.hint(usual(), true);
+  }
   const free = cast.groups.map((g, i) => i).filter(i => cast.groups[i].every(j => !team[j].play)), other = free.filter(i => i !== game.last), from = other.length ? other : free;
   if (!from.length) return;
-  const i = game.last = from[Math.floor(Math.random() * from.length)], rate = rateOf(set.skate), t = (drill().rapid || game.work?.bout ? -0.05 : -0.2 - Math.random() * (cast.zone ? 0.7 : 1.6)) * rate;
-  const P = game.plan = planScene({ drill: aimed(), group: cast.groups[i], level: set.level, kmh: set.speed, pass: set.pass, rate, gloveLeft: set.gloveLeft, form: formId(), iron: 0.07, styles: Object.fromEntries(cast.men.map((_, j) => [j, styleOf(j)])) });
+  const i = game.last = from[Math.floor(Math.random() * from.length)], rate = rateOf(set.skate), t = (quickly() ? -0.05 : -0.2 - Math.random() * (cast.zone ? 0.7 : 1.6)) * rate;
+  const how = { group: cast.groups[i], level: set.level, kmh: set.speed, pass: set.pass, rate, gloveLeft: set.gloveLeft, form: formId(), iron: 0.07, styles: Object.fromEntries(cast.men.map((_, j) => [j, styleOf(j)])) }, D = aimed(), plan = seed => planScene({ ...how, drill: D, rnd: dice(seed) }); let seed = newSeed(), P = plan(seed);
+  if (F?.exact) for (let n = 0; n < 9 && Math.abs(P.shot.kmh - set.speed) > 1.5; n++) { const s = newSeed(), Q = plan(s); if (Math.abs(Q.shot.kmh - set.speed) < Math.abs(P.shot.kmh - set.speed)) { P = Q; seed = s; } } // each one harder than the one before
+  game.plan = P; game.recipe = { kind: 'drill', drill: set.drill, zones: D.zones, seed, o: how }; // the same seed gives the same shot again (tofix.js)
   for (const j in P.men) Object.assign(team[j], { play: P.men[j], t });
   game.active = team[P.shooter]; game.shot = P.shot; game.miss = null; game.phase = 'rush'; puck.show(true); puck.puck.rotation.set(0, 0, 0);
 }
@@ -452,21 +516,24 @@ function moveTeam(dt) {
 // The puck leaves the blade: where the goalie stands now is what counts for the angle.
 const angles = () => set.angle === 'on';
 function letGo(from) { game.eyes = headPos(); game.stood = renderer.xr.isPresenting ? L.standing(from, game.eyes) : null; } // on a flat screen nobody can move
-const tell = (what, color) => score.draw(game.practice ? 'Again' : `${game.saves} / ${game.shots - game.posts}`, what, color, game.told);
+const tell = (what, color) => score.draw(game.practice ? 'Again' : game.spree ? game.spree.line() : `${game.saves} / ${game.shots - game.posts}`, what, color, game.told);
 function finish(saved, part, point) {
   const s = game.shot, off = !saved && part, post = saved && part === 'post'; const real = !game.practice; if (real) { game.shots++; if (post) game.posts++; else if (saved) game.saves++; } // as in real statistics, off the post is not a shot on goal
   if (canRecord()) { // the save before a rebound is still on the tape
     if (game.film?.saved && !game.film.tape) { game.film.tape = tape.copy(); bank(game.film); }
-    game.film = { saved, released: game.released, end: clock, from: s.from, stood: angles() ? game.stood : null, tape: null, men: cast.men, left: set.gloveLeft, standY: game.standY, vr: renderer.xr.isPresenting, drill: set.drill, level: LEVELS[set.level].key, kits: worn, practice: !real, plan: !saved && s === game.plan?.shot ? { P: game.plan, group: game.last } : null };
+    game.film = { saved, released: game.released, end: clock, from: s.from, stood: angles() ? game.stood : null, tape: null, men: cast.men, left: set.gloveLeft, standY: game.standY, vr: renderer.xr.isPresenting, drill: set.drill, level: LEVELS[set.level].key, kits: worn, practice: !real, plan: !saved && !game.spree && s === game.plan?.shot ? { P: game.plan, group: game.last } : null };
   }
   const spot = { at: s.target, from: (s.next ?? s).from, gloveLeft: set.gloveLeft }; // aim: where it was going, from where the goalie stood when it was shot
-  if (hides() && !post && real) set.seen[LEVELS[set.level].key] = L.nextSeen(seenNow(), saved); puck.show(true); game.told = !real ? 'For practice: it does not count' : hides() ? seenNow() ? `Next: seen for ${Math.round(seenNow() * 100)}% of its way` : 'Next: gone as it leaves the blade' : angles() ? L.angleNote(game.stood) : '';
+  if (hides() && !post && real && !game.spree) set.seen[LEVELS[set.level].key] = L.nextSeen(seenNow(), saved); puck.show(true); game.told = !real ? 'For practice: it does not count' : hides() ? seenNow() ? `Next: seen for ${Math.round(seenNow() * 100)}% of its way` : 'Next: gone as it leaves the blade' : angles() ? L.angleNote(game.stood) : '';
   game.entry = { aim: L.goalPlace({ ...spot, head: game.eyes, aim: true }), stood: game.stood, kmh: s.kmh, x: off ? point.x : s.target.x, y: off ? point.y : s.target.y, saved, post, part, zone: s.zone, type: s.type, place: saved ? null : L.goalPlace({ at: point, from: spot.from, off: off && part !== 'post', head: headPos(), gloveLeft: set.gloveLeft }) }; if (real) game.log.push(game.entry);
+  if (!saved && real && !game.spree && !game.work?.bout && s === game.plan?.shot && game.recipe) toFix({ ...game.recipe, kmh: s.kmh, type: s.type, zone: s.zone, place: game.entry.place });
+  if (game.spree) spreeHears({ saved, post, part, kmh: s.kmh });
   if (game.film) { game.film.entry = game.entry; game.film.worth = worth({ kmh: s.kmh, time: clock - game.released, reach: (s.next ?? s).target.x - game.eyes.x, caught: part === 'glove' }); }
   tell(`${saved ? part === 'post' ? 'Off the post' : `Save: ${part}` : off ? `Goal off the ${part}` : `Goal: ${L.ZONE_NAMES[s.zone]}`}, ${s.type} ${Math.round(s.kmh)} km/h`, saved ? '#5fd38a' : '#ff8a91');
   if (!saved || part === 'glove') sound(!saved ? 'goal' : isNice(s.kmh, point, headPos(), set.speed) ? 'nice' : 'glove'); if (part === 'glove') buzz(part); else if (!saved && !off) inHands('both', h => pulse(h, 0.3, 250)); // any other touch was felt when it happened
-  game.scored = saved ? null : clock; game.phase = 'after'; game.held = false; game.t0 = 0; game.again = real && saved && part !== 'glove' && !!drill().rebound && !partOver() && game.shots < game.total; game.part = part; game.done = !saved || part === 'glove'; game.pos.set(point.x, point.y, point.z);
+  game.scored = saved ? null : clock; game.phase = 'after'; game.held = false; game.t0 = 0; game.again = real && saved && part !== 'glove' && !!drill().rebound && !partOver() && game.shots < game.total && (!game.spree || game.spree.id === 'storm' && !game.spree.over()); game.part = part; game.done = !saved || part === 'glove'; game.pos.set(point.x, point.y, point.z);
 }
+function spreeHears(o) { const S = game.spree; game.told = S.shot(o); if (S.id === 'fix') { fix = S.after(S.was); saveFix(); } score.hint(usual()); }
 // A save that leaves the puck in front: the nearest attacker shoots it again, and that counts as a shot of its own.
 function looseShot() {
   game.again = false; if (!game.fly.path) return;
@@ -480,10 +547,10 @@ function catchTiming() {
   if (m.say && game.phase !== 'fly') { m.told = true; tell(m.say, '#ffd447'); }
 }
 // The puck moves on from `seen` to `t` and bounces off whatever it meets. Returns what the glove or the net caught.
-// The catcher closed on a puck that was stopped already.
-function hold(point) {
-  const e = game.entry, s = game.shot; Object.assign(game, { part: 'glove', done: true, held: false, t0: 0, miss: null }); if (e?.saved && e.part === 'open glove') e.part = 'glove'; if (game.film && !game.film.tape) game.film.end = clock;
-  tell('Caught', '#5fd38a'); sound(isNice(s.kmh, point, headPos(), set.speed) ? 'nice' : 'glove'); buzz('glove');
+// The catcher closed on a puck that was stopped already, or came down on one that lies there.
+function hold(point, word = 'Caught') {
+  const e = game.entry, s = game.shot; Object.assign(game, { part: 'glove', done: true, held: false, t0: 0, miss: null }); if (e?.saved && word === 'Caught' && e.part === 'open glove') e.part = 'glove'; if (game.film && !game.film.tape) game.film.end = clock;
+  tell(word, '#5fd38a'); sound(isNice(s.kmh, point, headPos(), set.speed) ? 'nice' : 'glove'); buzz('glove');
 }
 const KNOCKS = 8; // after so many touches the puck is stuck between two parts: it stops, or it would rattle there
 function flyOn(dt, now, gloves) {
@@ -498,11 +565,18 @@ function flyOn(dt, now, gloves) {
   }
   game.seen = game.flown; return end;
 }
+// Closing the catcher on a puck that lies in front of you covers it. On a flat screen the hands float at one depth, so there it reaches further.
+const covering = p => { const xr = renderer.xr.isPresenting; return (grab.k > 0.8 || !xr && mouse.touch) && onPuck(p, Math.hypot(...Object.values(L.puckSpeed(game.fly, game.flown))), inGear(gear.glove, POCKET), xr ? 0 : 0.9); };
+// Your stick on a puck he still has, or on its way to another one: the rush is over. It was no shot, so it does not count as one.
+const REACHED = -3.4; function pokeAway(p) {
+  const side = Math.sign(p.x - headPos().x) || 1; Object.assign(game, { phase: 'after', part: 'stick', done: false, held: false, again: false, scored: null, t0: 0, miss: null, entry: null, film: null, first: 'stick', knocks: 0, knocker: 'stick', knockAt: clock, seen: 0, flown: 0, released: clock, fly: L.freePath({ ...p }, { x: 4.5 * side, y: 0.3, z: -5 }) });
+  game.told = ''; if (game.spree) spreeHears({ saved: true, part: 'stick', kmh: 0 }); tell('Poke check!', '#5fd38a'); sound('stick', p); buzz('stick', 12);
+}
 const NOTHING = { name: 'nothing', c: { x: 0, y: -9, z: 0 }, r: 0.01 };
 function endRound() {
   cutFilm(); const on = game.shots - game.posts, pct = S.percent(game.saves, on) ?? 0; keepRound(false);
-  const line = [`${pct}%`, `${game.saves} ${game.saves === 1 ? 'save' : 'saves'}, ${on - game.saves} ${on - game.saves === 1 ? 'goal' : 'goals'}`]; score.hint(''); score.draw(...line);
-  toMenu({ line, saves: game.saves, log: game.log, speed: Math.round(game.log.reduce((s, e) => s + e.kmh, 0) / (game.log.length || 1)), level: LEVELS[set.level].name, gloveLeft: set.gloveLeft, aims: S.aimsOf(game.log), stood: S.stoodOf(game.log), seen: hides() ? seenNow() : null, best: game.best, redo: game.redo, back: game.back });
+  const line = [`${pct}%`, `${game.saves} ${game.saves === 1 ? 'save' : 'saves'}, ${on - game.saves} ${on - game.saves === 1 ? 'goal' : 'goals'}`], won = earnedIt(true); if (won != null) { line[0] = won ? 'The net is yours' : 'Not enough'; line[1] += won ? '. You start the next game' : '. The other one starts'; if (won) sound('news'); } score.hint(''); score.draw(...line);
+  toMenu({ line, saves: game.saves, log: game.log, speed: Math.round(game.log.reduce((s, e) => s + e.kmh, 0) / (game.log.length || 1)), level: LEVELS[set.level].name, gloveLeft: set.gloveLeft, aims: S.aimsOf(game.log), stood: S.stoodOf(game.log), seen: hides() ? seenNow() : null, earn: won == null ? '' : won ? 'The net is yours!' : `${game.saves} saves: not enough`, best: game.best, redo: game.redo, back: game.back });
 }
 
 /* ---------- where the goalie is ---------- */
@@ -577,7 +651,7 @@ function record() {
   const { glove: a, blocker: b } = gear, h = headPos(), p = puck.puck.position; camera.getWorldQuaternion(HQ);
   tape.add(clock, { n: [...a.position, ...a.quaternion, ...b.position, ...b.quaternion, h.x, h.y, h.z, ...HQ, p.x, p.y, p.z, grab.k, game.yaw, game.lean.x, game.lean.z, down.k], ...(game.match ? { more: moreNow(), men: game.match.men.map(m => ({ no: m.no, pose: m.pose })) } : { men: team.map(m => ({ play: m.play, t: m.t })) }) });
 }
-let noReplay = false; const replays = () => set.replay !== 'off' && !noReplay && !drill().rapid && !game.work?.bout, canRecord = () => !noReplay; // noReplay: it went wrong once, so not again until the page is opened anew
+let noReplay = false; const replays = () => set.replay !== 'off' && !noReplay && !drill().rapid && !game.work?.bout && (!game.spree || game.spree.id === 'fix'), canRecord = () => !noReplay; // noReplay: it went wrong once, so not again until the page is opened anew
 const point = (n, i) => ({ x: n[i], y: n[i + 1], z: n[i + 2] });
 // film: { saved, released, end, from, tape, ... }: one shot, on the game's clock. Its part of the tape is cut out as soon as something new is recorded.
 const cutFilm = () => { if (game.film && !game.film.tape) { game.film.tape = tape.cut(); bank(game.film); } };
@@ -625,9 +699,9 @@ function otherAngle() {
 }
 const labels = () => { const { film } = game.replay, stop = shown ? 'back' : game.shots >= game.total ? 'results' : 'play on'; return [renderer.xr.isPresenting ? 'B or Y: ' + stop : stop[0].toUpperCase() + stop.slice(1), film.stood ? L.angleNote(film.stood) : '', otherButton()]; }, label = () => replay.label(replay.what, ...labels());
 // The last shot can be watched until the next one leaves the blade.
-const canWatch = () => game.mode === 'play' && !game.work?.bout && set.review === 'on' && !noReplay && !!game.film && (game.match ? !!game.film.tape && /^(dead|pre|goal|over)$/.test(game.match.phase) && !game.due && game.phase !== 'replay' : /^(after|wait|rush)$/.test(game.phase)) && !(game.phase === 'after' && !game.film.saved && replays()); const HALF = new T.Quaternion(0, 1, 0, 0); // half a turn: the same view of the other net
+const canWatch = () => game.mode === 'play' && !game.work?.bout && (!game.spree || game.spree.id === 'fix') && set.review === 'on' && !noReplay && !!game.film && (game.match ? !!game.film.tape && /^(dead|pre|goal|over)$/.test(game.match.phase) && !game.due && game.phase !== 'replay' : /^(after|wait|rush)$/.test(game.phase)) && !(game.phase === 'after' && !game.film.saved && replays()); const HALF = new T.Quaternion(0, 1, 0, 0); // half a turn: the same view of the other net
 // The button (B or Y): stops a replay, or shows the last shot.
-function watch() { if (game.mode === 'show') return closeShow(); if (game.mode === 'menu') { if (game.result && clock - game.shownAt > 0.8) again(); return; } if (game.mode !== 'play') return; if (game.phase === 'intro') return faceOff(); if (game.work?.bout) return endPrep(); if (game.phase === 'replay') nextUp(); else if (game.match && game.paused) pause(false); else if (game.match?.phase === 'break') game.match.go(); else if (canPull()) game.match.bench(!game.match.out[1]); else if (canWatch()) startReplay(); }
+function watch() { if (game.mode === 'show') return closeShow(); if (game.mode === 'menu') { if (game.result && clock - game.shownAt > 0.8) again(); return; } if (game.mode !== 'play') return; if (game.phase === 'intro') return faceOff(); if (game.work?.bout) return endPrep(); if (game.phase === 'replay') nextUp(); else if (game.match && game.paused) pause(false); else if (partying()) { game.match.party.done = true; game.end = clock + 0.8; } else if (game.match?.phase === 'break') game.match.go(); else if (canPull()) game.match.bench(!game.match.out[1]); else if (canWatch()) startReplay(); }
 function offerFilm() { if (game.match) return; const can = canWatch(); if (can === game.offered) return; game.offered = can; $('again').hidden = !can || renderer.xr.isPresenting; if (renderer.xr.isPresenting) score.hint(can ? 'B or Y: watch it again' : usual(), true); }
 function runReplay(dt) {
   const r = game.replay; if ((r.s += dt) >= r.c.long) { if (shown?.reel) return nextShow(); if (!shown && (set.replay === 'once' || r.film.far)) return nextUp(); r.s = 0; otherAngle(); }
@@ -643,17 +717,17 @@ function drawReplay() {
   } finally { const here = renderer.xr.isPresenting; game.standY = tall; gear.hands(set.gloveLeft); gear.bodied = here; gear.show(here && game.mode === 'play'); [a.position, a.quaternion, b.position, b.quaternion].forEach((v, i) => v.copy(wasAt[i])); gear.squeeze(grab.k); follow(headPos(), down.k, game.yaw, game.lean); }
 }
 // The shot is over, and so is its replay: the next one, or the results.
-function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); if (game.match) { if (game.phase === 'replay') { const d = clock - (game.rolled ?? clock); if (game.end) game.end += d; for (const l of game.lines) l.at += d; } game.phase = 'match'; game.before = null; return; } puck.show(false); if (game.shots >= game.total) endRound(); else if (partOver()) nextPart(); else { game.phase = 'wait'; game.t = drill().rapid || game.work?.bout ? -0.05 : -0.3 - Math.random() * 0.7; } }
+function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); if (game.match) { if (game.phase === 'replay') { const d = clock - (game.rolled ?? clock); if (game.end) game.end += d; for (const l of game.lines) l.at += d; } game.phase = 'match'; game.before = null; return; } puck.show(false); if (game.shots >= game.total) endRound(); else if (partOver()) nextPart(); else { game.phase = 'wait'; game.t = quickly() ? -0.05 : -0.3 - Math.random() * 0.7; } }
 
 /* ---------- a whole game ---------- */
 const flock = buildFlock(scene, bodies, renderer, camera), show = buildShow(scene, bodies, { glove: FACE.glove, blocker: FACE.blocker }), intro = buildIntro({ scene, hall: building, bodies, rig, camera, renderer, score: score.mesh }), who = t => game.bout.clubs[t].name, RED = '#ff8a91', GREEN = '#5fd38a', YELLOW = '#ffd447';
-function carryOn(slot) { const p = paused[slot]; if (!p) return; try { startMatch(p.bout, p); } catch (e) { console.warn('paused game:', e.message); giveUp(slot); app.back = slot === 'single' ? 'game' : 'season'; toMenu(); app.say = 'That game could not be opened.'; redraw(); } }
+function carryOn(slot) { const p = paused[slot]; if (!p) return; try { startMatch(p.bout, p); } catch (e) { console.warn('paused game:', e.message); giveUp(slot); app.back = { single: 'game', cup: 'cup' }[slot] ?? 'season'; toMenu(); app.say = 'That game could not be opened.'; redraw(); } }
 // At every whistle the game is kept as it stands: whatever happens then, you can go on from there.
 function keepMatch() { const m = game.match.save(); if (m && begun(m)) setPaused(game.slot, { v: 1, key: keyNow(game.slot), at: Date.now(), bout: game.bout, match: { ...m, level: game.match.level }, log: game.log.map(e => ({ ...e })), judged: game.judged }); }
 function startMatch(bout, back = null) { // back: a game you left (resume.js)
-  const slot = bout.season ? league.at : 'single'; if (!back) giveUp(slot);
+  const slot = bout.cup ? 'cup' : bout.season ? league.at : 'single'; if (!back) giveUp(slot);
   const { solo, clubs, rosters, minutes, periods, level, kmh, skate, pass } = bout, M = makeMatch({ minutes, periods, level, kmh, skate, pass, rosters, gloveLeft: set.gloveLeft, shootout: solo, tactics: clubs.map(c => selfOf(c).style), zones: bout.zones, heat: bout.heat, from: back?.match ?? null }); wear(clubs, bout.home, true);
-  Object.assign(game, { bout, total: Infinity, shots: 0, saves: 0, posts: 0, knocks: 0, knocker: '', knockAt: 0, miss: null, log: [], result: null, before: null, standY: Math.max(1, headPos().y), best: [], film: null, due: null, touched: null, stood: null, eyes: headPos(), paused: false, end: null, say: ['Get ready', '#fff'], roar: null, tints: null, told: false, scores: [], lines: [], asked: !!back, judged: back?.judged ?? 'open', stars: null, slot, was: M.phase, late: false, worths: [], caller: makeCaller({ names: clubs.map(c => c.name), home: bout.home }), work: null, back: null, practice: false, fans: makeFans({ home: bout.home, names: clubs.map(c => c.name), heat: bout.heat ?? 0 }) });
+  Object.assign(game, { bout, total: Infinity, shots: 0, saves: 0, posts: 0, knocks: 0, knocker: '', knockAt: 0, miss: null, log: [], result: null, before: null, standY: Math.max(1, headPos().y), best: [], film: null, due: null, touched: null, stood: null, eyes: headPos(), paused: false, end: null, say: ['Get ready', '#fff'], roar: null, tints: null, told: false, scores: [], lines: [], asked: !!back, judged: back?.judged ?? 'open', stars: null, slot, was: M.phase, late: false, worths: [], caller: makeCaller({ names: clubs.map(c => c.name), home: bout.home }), work: null, spree: null, back: null, practice: false, party: null, takeOut: null, pulled: false, fans: makeFans({ home: bout.home, names: clubs.map(c => c.name), heat: bout.heat ?? 0 }) });
   if (back) { Object.assign(game, { log: back.log.slice(), shots: back.log.length, posts: back.log.filter(e => e.post).length, saves: back.log.filter(e => e.saved && !e.post).length }); game.say = ['On we go', '#fff']; }
   tape.clear(); cast = null; mouse.on = false; gear.seeThrough(!renderer.xr.isPresenting); setMode('play'); show.open(set.gear, clubs); game.match = M; game.phase = 'match'; bodies.forEach(b => b.show(false));
   team = M.men.map((m, i) => ({ man: { defend: m.team === 1, front: false, s: m.s, home: { x: 0, z: 60 } }, body: bodies[m.team ? SQUAD + i - 6 : i], play: null, t: 0 })); game.before = null; offerMatch(); try { replay.draw(renderer); } catch (e) { console.warn('replay:', e.message); } replay.close(); // the first picture of a replay takes long: better now than after a goal
@@ -691,7 +765,7 @@ let odd = 0; function moveMatch(dt) {
 }
 const moreNow = () => { const { far: f, refs } = game.match; return { far: { x: f.x, y: f.y, z: f.z, down: f.down, off: f.off, glove: { ...f.glove }, blocker: { ...f.blocker } }, refs: refs.map(r => ({ x: r.x, z: r.z, yaw: r.yaw, lean: r.lean, pitch: r.pitch, stride: r.stride, phase: r.phase, arm: r.arm, drop: r.drop })) }; };
 function pause(on) { game.paused = on; if (on) hush(); game.before = null; offerMatch(); }
-function leaveMatch() { const M = game.match; if (game.phase === 'intro') return faceOff(); if (game.phase === 'replay') return nextUp(); if (M.phase === 'over') return endMatch(); if (!game.paused) return pause(true); hush(); if (!paused[game.slot]) keepRound(true); app.back = game.bout.season ? 'season' : paused.single ? 'game' : null; toMenu(); }
+function leaveMatch() { const M = game.match; if (game.phase === 'intro') return faceOff(); if (game.phase === 'replay') return nextUp(); if (M.phase === 'over') return endMatch(); if (!game.paused) return pause(true); hush(); if (!paused[game.slot]) keepRound(true); app.back = game.bout.cup ? 'cup' : game.bout.season ? 'season' : paused.single ? 'game' : null; toMenu(); }
 // The game for the statistics of the season (leaders.js): players by their place in the team, shots without those at an empty net.
 function sheetOf(M, rosters) {
   const at = (t, no) => placeOf(rosters, t, no), so = M.how === 'shootout' ? 1 : 0, goals = [0, 1].map(t => M.score[t] - (so && M.winner === t ? 1 : 0)); return { goals: M.goals.map(g => ({ side: g.team, i: at(g.team, g.no), assists: g.assists.map(n => at(g.team, n)) })), fouls: M.pims.map(p => ({ side: p.team, i: at(p.team, p.no) })), shots: [Math.max(goals[1] - M.theirNets, M.shots[1] - M.theirNets), M.shots[0] - M.nets], against: [goals[1] - M.theirNets, goals[0] - M.nets] };
@@ -700,15 +774,15 @@ function endMatch() {
   if (paused[game.slot]) setPaused(game.slot, null);
   const usually = reads().shots >= 20 ? reads().percent : null;
   if (game.film && !game.film.tape) cutFilm(); const stars = starsNow(), T = game.bout.task, asked = T && judge(T, game.log, true), done = asked?.state === 'done'; let prize = ''; if (T) { coach.tried++; if (done) { coach.done++; const p = PRIZES.find(p => p.at === coach.done); if (p) prize = prizeText(p); } }
-  const M = game.match, on = M.shots[0] - M.nets, pct = S.percent(M.saves, on) ?? 0; keepRound(false); const { season, clubs } = game.bout; if (season) { league.now = Y.report(league.now, { us: M.score[1], them: M.score[0], how: M.how, shots: on, saves: M.saves, scorers: M.goals.filter(g => g.team === 1).map(g => g.no), sheet: sheetOf(M, game.bout.rosters), star: stars.some(o => o.you), task: done }); const was = coach.won; file(); if (coach.won && !was) prize = 'the mask Champion'; saveCoach(); } games = S.cleanGames([...games, [Math.round(Date.now() / 60000), LEVELS[M.level].key, M.minutes, M.so && !M.byPeriod.length ? 0 : M.periods, M.score[1], M.score[0], M.how]]); try { localStorage.setItem(GAMES, JSON.stringify(games)); } catch {}
+  const M = game.match, on = M.shots[0] - M.nets, pct = S.percent(M.saves, on) ?? 0; keepRound(false); const { season, cup, clubs } = game.bout; if (cup && cupOf()) { league.career = CR.afterCup(league.career, reportCup(cupOf(), { us: M.score[1], them: M.score[0], how: M.how, shots: on, saves: M.saves })); saveLeague(); } if (season) { if (duelOf()) league.career = { ...league.career, duel: played(duelOf(), { shots: on, saves: M.saves, won: M.winner === 1, pulled: !!game.pulled }) }; league.now = Y.report(league.now, { us: M.score[1], them: M.score[0], how: M.how, shots: on, saves: M.saves, scorers: M.goals.filter(g => g.team === 1).map(g => g.no), sheet: sheetOf(M, game.bout.rosters), star: stars.some(o => o.you), task: done }); const was = coach.won; file(); if (coach.won && !was) prize = 'the mask Champion'; saveCoach(); } games = S.cleanGames([...games, [Math.round(Date.now() / 60000), LEVELS[M.level].key, M.minutes, M.so && !M.byPeriod.length ? 0 : M.periods, M.score[1], M.score[0], M.how]]); try { localStorage.setItem(GAMES, JSON.stringify(games)); } catch {}
   const line = [`${M.score[1]} – ${M.score[0]}`, `You ${M.winner ? 'won' : 'lost'}${M.how ? ' in ' + (M.how === 'overtime' ? M.how : 'the ' + M.how) : ''}, ${pct}% saved`], so = M.so?.list ?? [[], []]; score.hint(''); score.draw(...line);
   const high = reelOf(game.best, game.scores).map(film => ({ film, ...(film.goal ? goalWords(film.goal) : { title: titleOf({ ...film.entry, place: film.entry.aim }), sub: film.period ? `Your save, ${inPeriod(film.period, M.periods)}` : 'Your save in the shootout' }) })), R = season && league.at === 'career' ? CR.ratingOf(league.now) : null;
-  const match = { season, career: !!season && league.at === 'career', home: game.bout.home, clubs, stars, task: T ? { text: taskText(T), ...asked, prize } : null, plan: game.bout.plan ? { zone: game.bout.plan, ...planWent(game.log, game.bout.plan) } : null, scouts: R?.stars ? `The scouts: ${R.stars} of 5 stars.` : '', names: clubs.map(c => c.name), colors: clubs.map(c => bright(c.paint)), score: M.score, byPeriod: M.byPeriod, shots: M.shots, goals: M.goals, fouls: M.fouls, how: M.how, winner: M.winner, periods: M.byPeriod.length ? M.periods : 0, so: [1, 0].map(t => so[t].filter(Boolean).length), tries: so.map(l => l.length) };
+  const match = { season, cup: !!cup, pulled: !!game.pulled, career: !!season && league.at === 'career', home: game.bout.home, clubs, stars, task: T ? { text: taskText(T), ...asked, prize } : null, plan: game.bout.plan ? { zone: game.bout.plan, ...planWent(game.log, game.bout.plan) } : null, scouts: R?.stars ? `The scouts: ${R.stars} of 5 stars.` : '', names: clubs.map(c => c.name), colors: clubs.map(c => bright(c.paint)), score: M.score, byPeriod: M.byPeriod, shots: M.shots, goals: M.goals, fouls: M.fouls, how: M.how, winner: M.winner, periods: M.byPeriod.length ? M.periods : 0, so: [1, 0].map(t => so[t].filter(Boolean).length), tries: so.map(l => l.length) };
   toMenu({ match, line, saves: game.log.filter(e => e.saved && !e.post).length, log: game.log, speed: Math.round(game.log.reduce((s, e) => s + e.kmh, 0) / (game.log.length || 1)), level: LEVELS[M.level].name, gloveLeft: set.gloveLeft, aims: S.aimsOf(game.log), stood: S.stoodOf(game.log), seen: null, best: game.best, high, report: reportOf(game.log, usually) });
 }
 const inPeriod = (p, all) => (p > all ? 'overtime' : `period ${p}`), goalWords = o => ({ title: `Goal, ${who(o.team)} #${o.no}`, sub: o.solo ? 'Shootout' : `${o.score[1]}–${o.score[0]}, ${inPeriod(o.period, game.match.periods)}, ${mmss(o.clock)}${o.how ? ', ' + o.how : ''}` });
 // Your team is behind and time runs out: you go to the bench, and a sixth attacker comes on. From there you watch the rest, and you can go back.
-const canPull = () => { const M = game.match; return !!M && game.mode === 'play' && game.phase === 'match' && !game.paused && (M.out[1] ? M.swap?.on !== false && !/^(goal|over|break)$/.test(M.phase) : M.canLeave()); };
+const canPull = () => { const M = game.match; return !!M && !game.takeOut && game.mode === 'play' && game.phase === 'match' && !game.paused && (M.out[1] ? M.swap?.on !== false && !/^(goal|over|break)$/.test(M.phase) : M.canLeave()); };
 const PLACE = { x: BENCH.x + 0.75, y: 0.3, z: BENCH.us + 4.95 }; // the end of the bench, beside the last man
 // The view goes there, turned to the ice, and the scoreboard turns with you. In the headset it only happens behind the veil.
 function seat2(on) {
@@ -720,14 +794,14 @@ const viewTo = on => { if (on !== !!game.sat || game.cut2) game.cut2 = { t: 0, o
 const say2 = (s, color = '#fff') => { game.say = [s, color]; };
 // What the buttons do now: said on the scoreboard, and on a flat screen on the page.
 function offerMatch() {
-  const M = game.match, xr = renderer.xr.isPresenting, again = $('again'), stop = $('stop'), film = canWatch(), what = game.phase === 'replay' ? '' : game.paused ? 'Play on' : M?.phase === 'break' && M.period ? (M.toSo ? '' : 'Next period') : canPull() ? (M.out[1] ? 'Back to the net' : 'Pull the goalie') : film ? 'Watch it again' : '';
+  const M = game.match, xr = renderer.xr.isPresenting, again = $('again'), stop = $('stop'), film = canWatch(), what = game.phase === 'replay' ? '' : game.paused ? 'Play on' : partying() ? 'Enough' : M?.phase === 'break' && M.period ? (M.toSo ? '' : 'Next period') : canPull() ? (M.out[1] ? 'Back to the net' : 'Pull the goalie') : film ? 'Watch it again' : '';
   if (!game.told && M && !M.out[1] && canPull() && M.phase === 'live') { game.told = true; say2(xr ? 'Behind: B or Y pulls you for a sixth man' : 'Behind: you can go out for a sixth man', YELLOW); sound('news'); inHands('both', h => pulse(h, 0.4, 180)); }
   game.hint = !xr ? '' : game.paused ? 'B or Y: play on    A or X: leave the game' : what ? 'B or Y: ' + what.toLowerCase() : M?.t < 8 ? 'A or X: pause    Triggers: go down, close catcher' : ''; again.hidden = !what || xr; if (what && again.textContent !== what) again.textContent = what; const s = game.phase === 'replay' ? 'Play on' : game.paused ? 'Leave the game' : 'Pause'; if (stop.textContent !== s) stop.textContent = s;
 }
 function board() {
   const M = game.match, so = M.so, [say, color] = game.paused ? ['Paused', YELLOW] : game.say, n = [0, 1].map(t => M.allowed(t)), name = M.phase === 'break' && !M.period ? '' : so ? 'Shootout' : M.extra ? 'Overtime' : M.periods === 1 ? '' : `Period ${M.period}`;
   const tries = so ? [0, 1].map(t => { const l = so.list[t], from = Math.max(0, l.length - (so.now?.team === t ? 2 : 3)); return [0, 1, 2].map(i => l[from + i] ?? null); }) : null;
-  score.game({ names: [who(0), who(1)], colors: game.tints ??= game.bout.clubs.map(c => bright(c.paint)), clock: so ? '' : mmss(M.clock), late: !so && M.clock < 60 && M.phase !== 'break', period: name, score: M.score.map((s, t) => (so ? s + (M.phase === 'over' ? 0 : 0) : s)), shots: so ? null : M.shots, box: [0, 1].map(t => M.calls.filter(c => c.team === t && c.left > 0).slice(0, 2).map(c => `#${c.no} ${mmss(c.left)}`)), tries, power: !so && M.period && (n[0] !== n[1] || n[0] < 5) ? `${n[1]} on ${n[0]}` : '', say, color, hint: game.hint });
+  score.game({ names: [who(0), who(1)], colors: game.tints ??= game.bout.clubs.map(c => bright(c.paint)), clock: so ? '' : mmss(M.clock), late: !so && M.clock < 60 && M.phase !== 'break', period: name, score: M.score.map((s, t) => (so ? s + (M.phase === 'over' ? 0 : 0) : s)), shots: so ? null : M.shots, box: [0, 1].map(t => M.calls.filter(c => c.team === t && c.left > 0).slice(0, 2).map(c => `#${c.no} ${mmss(c.left)}`)), tries, power: !so && M.phase !== 'over' && M.period && (n[0] !== n[1] || n[0] < 5) ? `${n[1]} on ${n[0]}` : '', say, color, hint: game.hint });
 }
 // One shot on the goalie's net, for the statistics. point: where the puck is now, place: null for a save.
 function log2(s, saved, part, point) {
@@ -759,17 +833,34 @@ const HAPPENS = {
   save({ shot: s, part, at }) { const e = log2(s, true, part, at), end = Math.min(clock, game.touched ?? clock); say2(`Save: ${part}, ${shotName(s)}`, GREEN); if (canRecord()) { game.film = filmOf(s, true, end, e); game.film.period = game.match.so ? 0 : game.match.period; game.cut = end + SHOW.saved + 0.05; } game.roar = null; },
   post({ shot: s, at }) { if (game.match.out[1]) return say2('Off your post', GREEN); log2(s, true, 'post', at); say2(`Off the post, ${shotName(s)}`, GREEN); },
   unsave() { const i = game.log.findLastIndex(e => e.saved && !e.post); if (i >= 0) { const [e] = game.log.splice(i, 1); game.shots--; game.saves--; game.best = game.best.filter(f => f.entry !== e); } },
-  tip({ at }) { sound('stick', at); }, block({ at }) { sound('pad', at); }, stop({ at }) { sound('pad', at); if (!game.match.so) say2('Their goalie saves'); }, check({ at }) { sound('stick', at, 0.8); }, poke() { say2('Poke check', GREEN); }, pass({ at }) { sound('pass', at); }, boards({ at, speed }) { sound('body', at, Math.min(1.5, speed / 12)); },
+  tip({ at }) { sound('stick', at); }, block({ at }) { sound('pad', at); }, stop({ at }) { sound('pad', at); if (!game.match.so) say2('Their goalie saves'); }, check({ at }) { sound('stick', at, 0.8); }, poke() { say2('Poke check!', GREEN); sound('stick', game.match.puck); buzz('stick', 12); }, cover() { game.touched ??= clock; game.gripped = false; say2('You cover it', GREEN); sound('glove'); buzz('glove'); },
+  tap({ no, n }) { sound('pad'); inHands('both', h => pulse(h, 0.7, 90)); say2(`#${no}: ${CHEERS[(n * 5 + no) % CHEERS.length]}`, GREEN); }, party() { say2('What a team', YELLOW); }, pass({ at }) { sound('pass', at); }, boards({ at, speed }) { sound('body', at, Math.min(1.5, speed / 12)); },
   drop() { sound('stick', game.match.at, 0.8); say2(''); game.roar = null; if (!game.asked && game.bout.task) { game.asked = true; later(0.8, `Coach: ${taskText(game.bout.task).toLowerCase()}`, YELLOW); } }, whistle({ why }) { sound('whistle', game.match.refs[0]); if (why) say2(why, YELLOW); }, delayed({ team }) { say2(`Penalty coming: ${who(team)}`, YELLOW); },
   penalty({ team, no, name }) { say2(`${who(team)} #${no}: ${name.toLowerCase()}, 2 minutes`, YELLOW); }, back({ team, no }) { say2(`${who(team)} #${no} is back`); }, sixth({ team }) { say2(team ? 'Six attackers. Your net is empty' : `${who(0)} plays without a goalie: six attackers`, YELLOW); }, bench({ on }) { if (on) { viewTo(true); game.film = null; game.cut = null; say2('To the bench', YELLOW); } else say2('You skate back to your net', YELLOW); }, home() { viewTo(false); say2('You are back in the net'); },
   period({ period, extra }) { say2(extra ? 'Three against three. The next goal wins' : period === 1 ? 'Here we go' : `Period ${period}`); }, horn() { sound('goal'); say2(game.match.toSo ? 'Still a tie: shootout' : game.match.period < game.match.periods ? `End of period ${game.match.period}` : 'Time is up'); const j = game.judged === 'open' && askCoach(); if (j && j.state === 'open' && game.match.period < game.match.periods) later(2.4, `Coach: ${taskText(game.bout.task).toLowerCase()}. ${j.say[0].toUpperCase() + j.say.slice(1)}`, YELLOW); },
   shootout() { say2('Shootout'); }, solo({ team, no }) { say2(`${who(team)} #${no} ${team ? 'shoots for you' : 'comes at you'}`); game.roar = null; }, tried({ team, in: goal }) { say2(`${who(team)}: ${goal ? 'goal' : 'no goal'}`, goal === !!team ? GREEN : RED); },
   goal({ team, at, shot, by, near, solo }) {
-    const M = game.match, g = M.goals.at(-1); say2(`Goal, ${who(team)} #${by}${!solo && g?.how ? ', ' + g.how : ''}`, team ? GREEN : RED); if (!solo && g?.assists.length) game.say[0] += ` (${g.assists.join(', ')})`; game.roar = team; if (team === game.fans.home) sound('goal'); if (!team) inHands('both', h => pulse(h, 0.3, 250)); let e = null; const bare = M.out[1]; if (near && bare) return; if (near) e = log2(shot, false, game.touched && shot?.touched ? shot.touched : '', at);
+    const M = game.match, g = M.goals.at(-1); say2(`Goal, ${who(team)} #${by}${!solo && g?.how ? ', ' + g.how : ''}`, team ? GREEN : RED); if (!solo && g?.assists.length) game.say[0] += ` (${g.assists.join(', ')})`; game.roar = team; if (team === game.fans.home) sound('goal'); if (!team) inHands('both', h => pulse(h, 0.3, 250)); let e = null; const bare = M.out[1]; if (near && !bare && shot?.again) toFix({ kind: 'game', seed: shot.again.seed, o: shot.again.o, from: shot.again.from, kmh: shot.kmh, type: shot.type, zone: shot.zone, place: null, vs: who(0) }); if (near && bare) return; if (near) { e = log2(shot, false, game.touched && shot?.touched ? shot.touched : '', at); if (shot?.again && fix.list[0]?.seed === shot.again.seed) { fix.list[0].place = e.place; saveFix(); } }
     if (shot && canRecord()) { if (clock - (game.released ?? -9) > 4.5) return; game.film = filmOf(shot, false, clock, e, !near); game.film.bare = bare; game.film.goal = { team, no: by, solo: !!solo, how: solo ? '' : g?.how ?? '', period: M.period, clock: M.clock, score: [...M.score] }; game.cut = null; if (replays()) game.due = clock + 1.7; else game.cut = clock + SHOW.after + 0.05; }
   },
-  over({ winner, how }) { const l = starsNow(); game.end = clock + (l.length ? 3.2 + 1.9 * l.length : 5); l.map((o, i) => [o, i]).reverse().forEach(([o, i], k) => later(2.6 + 1.9 * k, `${STAR[i]}: ${nameOfStar(o)}, ${o.text}`, o.you ? YELLOW : '#fff', () => { speak(game.caller?.({ k: 'star', i, ...o }, {})); shout({ what: 'applause', who: 0, loud: o.you ? 1.1 : 0.6 }); if (o.you) { sound('news'); inHands('both', h => pulse(h, 0.6, 200)); } })); game.roar = winner; say2(`${winner ? 'You win' : who(0) + ' wins'}${how ? (how === 'overtime' ? ' in overtime' : ' the shootout') : ''}`, winner ? GREEN : RED); },
+  over({ winner, how }) { const l = starsNow(); if (winner && !game.match.out[1]) game.party = { at: clock + 1.4 }; game.end = clock + (l.length ? 3.2 + 1.9 * l.length : 5); l.map((o, i) => [o, i]).reverse().forEach(([o, i], k) => later(2.6 + 1.9 * k, `${STAR[i]}: ${nameOfStar(o)}, ${o.text}`, o.you ? YELLOW : '#fff', () => { speak(game.caller?.({ k: 'star', i, ...o }, {})); shout({ what: 'applause', who: 0, loud: o.you ? 1.1 : 0.6 }); if (o.you) { sound('news'); inHands('both', h => pulse(h, 0.6, 200)); } })); game.roar = winner; say2(`${winner ? 'You win' : who(0) + ' wins'}${how ? (how === 'overtime' ? ' in overtime' : ' the shootout') : ''}`, winner ? GREEN : RED); },
 };
+const CHEERS = ['great game!', 'what a wall!', 'you won us that one!', 'nothing gets past you!', 'that glove!', 'same again next time!', 'best goalie in the hall!'];
+// After a win your men come to you, one after the other: touch his helmet or his gloves with either hand. On a flat screen it goes by itself.
+const partying = () => !!game.match?.party && !game.match.party.done, tapAt = new T.Vector3(), UPWARD = new T.Vector3(0, 1, 0);
+function afterWin(M) {
+  if (!game.party) return; const xr = renderer.xr.isPresenting, Y = M.party; if (!Y) { if (clock < game.party.at) return; const h = xr ? headPos() : { x: 0, z: 0 }; if (!M.celebrate({ x: h.x, z: h.z }, xr ? undefined : -1.75)) game.party = null; else say2(xr ? 'Your team is coming: tap gloves with them' : 'Your team is coming to you', YELLOW); return; }
+  if (Y.done) { if (!game.party.over) { game.party.over = true; game.end = Math.max(game.end ?? 0, clock + 1.6); } return; } game.end = Math.max(game.end ?? 0, clock + 1); if (Y.tapped || !Y.t) return; if (!xr) { if (Y.t > 0.7) M.tap(); return; }
+  const m = team[M.men.indexOf(Y.order[Y.i])], hands = [inGear(gear.glove, POCKET), inGear(gear.blocker, BOARD)]; for (const n of ['head', 'handL', 'handR']) { tapAt.copy(m.body.rig.pos[n]).applyAxisAngle(UPWARD, m.pose.yaw); tapAt.x += m.pose.x; tapAt.z += m.pose.z; if (hands.some(h => Math.hypot(h.x - tapAt.x, h.y - tapAt.y, h.z - tapAt.z) < 0.34)) { M.tap(); break; } }
+}
+// In a career, on a really bad night: at the next faceoff the coach sends in the other goalie. You see it from the bench, and the rest is worked out.
+function coachLooks(M) {
+  const t = game.takeOut; if (t) { if (!t.done) { M.t0 = 0; if (clock >= t.at) { t.done = true; M.sub(); } } return; } const D = game.bout.season && duelOf(); if (!D || M.phase !== 'pre' || M.extra || M.so || M.out[1]) return;
+  const shots = M.shots[0] - M.nets; if (!pullNow({ shots, goals: shots - M.saves, left: (M.clock / 60 + (M.periods - M.period) * M.minutes) / (M.minutes * M.periods) })) return;
+  game.takeOut = { at: clock + 5 }; game.pulled = true; game.film = game.cut = null; viewTo(true); say2(`The coach takes you out. ${D.name} goes in`, YELLOW); sound('whistle', M.refs[0]);
+}
+// A loose puck at your feet, the first time: what you can do about it.
+let toldCover = 0; function sayCover(M) { const P = M.puck; if (toldCover > 1 || M.phase !== 'live' || M.owner || P.held || P.shot || P.y > 0.12 || P.z < -1.6 || P.z > 0.8 || Math.abs(P.x) > 1.5 || Math.hypot(P.vx, P.vz) > 3 || clock - (sayCover.at ?? -9) < 20) return; sayCover.at = clock; toldCover++; say2(renderer.xr.isPresenting ? 'Loose puck: catcher on it, and close' : 'Loose puck: catcher down on it, and press', YELLOW); }
 // The commentator hears of everything that happens; caller.js decides what is worth a word.
 function comment(events) {
   const M = game.match, S = { score: M.score, period: M.period, periods: M.periods, t: M.t, extra: M.extra, big: false }; if (!game.late && M.period === M.periods && !M.extra && !M.so && M.phase === 'live' && M.clock < 60 && M.minutes > 1) { game.late = true; speak(game.caller({ k: 'late' }, S)); }
@@ -778,22 +869,24 @@ function comment(events) {
 function stepMatch(dt) {
   if (game.phase === 'intro') return stepIntro(dt); moveView(dt); const sat = game.sat; if (!sat) moveGear(dt); const now = sat ? null : shapes(dt), M = game.match, P = M.puck; if (game.phase === 'replay') { moveTeam(dt); runReplay(dt); offerMatch(); board(); game.before = now; return; }
   if (!game.paused) {
-    if (P.held && grab.k > 0.9) game.gripped = true; const pocket = inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }), events = M.step(dt, sat ? null : { before: game.before ?? now, now, pocket, open: game.gripped && grab.k < 0.4 }); if (!P.held) game.gripped = false;
+    if (P.held && grab.k > 0.9) game.gripped = true; const pocket = inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }), events = M.step(dt, sat ? null : { before: game.before ?? now, now, pocket, open: game.gripped && grab.k < 0.4, shut: grab.k > 0.8 || !renderer.xr.isPresenting && mouse.touch, reach: renderer.xr.isPresenting ? 0 : 0.9 }); if (!P.held) game.gripped = false;
     moveTeam(dt); puck.show(P.show); puck.set(P); if (!P.held && !M.owner) puck.puck.rotation.y += dt * Math.min(25, Math.hypot(P.vx, P.vz)); for (const e of events) HAPPENS[e.k]?.(e); comment(events); if (M.phase !== game.was || events.some(e => e.k === 'tried')) { game.was = M.phase; keepMatch(); }
     if (canRecord()) record(); const f = game.film; if (game.cut && clock >= game.cut) { game.cut = null; if (f) { f.tape = tape.copy(); bank(f); } }
+    try { afterWin(M); coachLooks(M); sayCover(M); } catch (e) { console.warn('after the game:', e.message); game.party = null; if (M.party) M.party.done = true; } // never at the cost of the picture
     sayLines(); hallLives(dt, events); if (game.due && clock >= game.due) { game.due = null; startReplay(); } else if (game.end && clock >= game.end) return endMatch();
   } else crowd(0.02);
   offerMatch(); board(); game.before = now;
 }
 
 function step(dt) {
-  if (game.match) return stepMatch(dt); if (game.react) return stepReact(dt); if (game.work && game.phase !== 'replay') game.work.t += dt; if (game.work?.bout) stepPrep(dt); moveGear(dt); const now = shapes(dt); game.t += dt; const s = game.shot;
+  if (game.match) return stepMatch(dt); if (game.react) return stepReact(dt); if (game.work && game.phase !== 'replay') game.work.t += dt; if (game.work?.bout) stepPrep(dt); if (game.spree?.step && game.phase !== 'replay' && (game.spree.shots || game.phase !== 'wait')) { const S = game.spree, was = Math.ceil(S.t); S.step(dt); if (Math.ceil(S.t) !== was && S.skill === 'minute') score.hint(usual(), true); }
+  moveGear(dt); const now = shapes(dt); game.t += dt; const s = game.shot;
   if (game.phase === 'wait' && game.t > 0) nextShot();
   else if (game.phase === 'rush') {
     const m = game.active;
     if (m.t >= m.play.tR) { game.phase = 'fly'; game.film = null; game.fly = s; game.flown = (m.t - m.play.tR) / m.play.rate; game.released = clock - game.flown; game.seen = 0; game.first = null; game.knocks = 0; letGo(s.from); sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); }
     const flying = game.plan.passes.findIndex(p => m.t > p.t0 && m.t < p.t1); if (flying !== game.pass) { const p = game.plan.passes[Math.max(flying, game.pass ?? -1)]; if (p && game.phase === 'rush') sound('pass', flying < 0 ? p.to : p.from); game.pass = flying; } // off one blade, onto the next
-    if (m.pose) puck.set(game.phase === 'fly' ? L.puckAt(s, game.flown) : game.plan.puck(m.t));
+    if (m.pose) { const p = game.phase === 'fly' ? L.puckAt(s, game.flown) : game.plan.puck(m.t); puck.set(p); if (game.phase === 'rush' && m.t > 0 && p.z > REACHED && now.some(o => o.name === 'stick' && L.touches(p, o))) pokeAway(p); }
   } else if (game.phase === 'fly') {
     game.flown += dt; const tip = game.fly.next; if (tip && game.flown >= game.fly.time) { game.flown -= game.fly.time; game.fly = tip; game.seen = 0; sound('stick', tip.from); } // off the blade of the player in front
     const caught = flyOn(dt, now, true), f = game.fly, p = L.puckAt(f, game.flown);
@@ -805,6 +898,7 @@ function step(dt) {
   } else if (game.phase === 'loose') { // the puck lies in front and an attacker is on his way
     const r = game.loose, was = game.fly; game.flown += dt; const caught = flyOn(dt, now, true), p = L.puckAt(game.fly, game.flown);
     if (caught) { game.phase = 'after'; hold(caught.point); }
+    else if (covering(p)) { game.phase = 'after'; hold(p, 'Covered'); }
     else if (game.fly !== was) { game.phase = 'after'; game.t0 = 0; game.done = false; } // the goalie got a pad or stick on it
     else if (team[r.i].t >= r.T) { game.phase = 'fly'; game.shot = game.fly = r.shot; game.flown = (team[r.i].t - r.T) / r.play.rate; game.released = clock - game.flown; game.miss = null; game.seen = 0; game.first = null; game.knocks = 0; letGo(r.shot.from); sound('wrist', r.shot.from); }
     puck.set(game.phase === 'fly' ? r.shot.from : p);
@@ -812,9 +906,9 @@ function step(dt) {
     game.t0 += dt; if (game.part === 'glove' && grab.k > 0.9) game.held = true;
     if (game.part === 'glove' && game.held && grab.k < 0.4) { game.part = 'dropped'; game.done = false; game.fly = L.freePath({ ...game.pos }, { x: 0, y: 0, z: 0 }); game.flown = game.seen = 0; game.knocks = 0; } // let go of the catcher and the puck falls out
     if (game.part === 'glove') game.pos.copy(inGear(gear.glove, { x: POCKET.x - 0.03, y: POCKET.y, z: POCKET.z }));
-    else if (!game.done) { game.flown += dt; const caught = flyOn(dt, now, game.part !== 'dropped'); if (caught) hold(caught.point); const g = game.fly.goal; if (g && game.flown >= g.t) game.done = true; game.pos.copy(L.puckAt(game.fly, g ? Math.min(g.t - 0.01, game.flown) : game.flown)); }
+    else if (!game.done) { game.flown += dt; const caught = flyOn(dt, now, game.part !== 'dropped'); const at = L.puckAt(game.fly, game.flown); if (caught) hold(caught.point); else if (game.entry?.saved && game.part !== 'dropped' && covering(at)) hold(at, 'Covered'); const g = game.fly.goal; if (g && game.flown >= g.t) game.done = true; game.pos.copy(L.puckAt(game.fly, g ? Math.min(g.t - 0.01, game.flown) : game.flown)); }
     puck.set(game.pos);
-    if (game.scored != null && replays()) { if (game.t0 > 0.8) startReplay(); } else if (game.t0 > (game.shots >= game.total && canWatch() ? 3 : drill().rapid ? 0.55 : game.work?.bout ? 0.7 : 1.2)) nextUp(); // after the last shot there is time to press the button
+    if (game.scored != null && replays()) { if (game.t0 > 0.8) startReplay(); } else if (game.t0 > (game.shots >= game.total && canWatch() ? 3 : drill().rapid || game.spree?.rapid ? 0.55 : game.work?.bout ? 0.7 : 1.2)) nextUp(); // after the last shot there is time to press the button
   } else if (game.phase === 'replay') runReplay(dt);
   catchTiming(); offerFilm(); if (canRecord() && /^(rush|fly|loose|after)$/.test(game.phase)) record();
   game.before = now;
@@ -861,7 +955,7 @@ function frame(ms, xrFrame) {
       if (game.mode !== 'menu') { h.slides = false; h.drag = null; }
       if (game.mode === 'menu' && h.src) { if (h.slides) { slideTo(h.slides, uvAt(h), h); over = h.slides; } else { if (h.drag) pull(h, uvAt(h)); over = pointAt(h) || over; } }
     }
-    if (game.mode === 'menu') menu.hover(over);
+    if (game.mode === 'menu') { menu.hover(over); den.hover(over); }
   }
   if (!paused) { if (!game.match) moveTeam(dt); if (game.mode === 'play') step(dt); else if (game.mode === 'show') runReplay(dt); }
   preview.plane.visible = game.mode === 'menu' && /^(gear|masks)$/.test(app.page) && !menu.covered;
@@ -907,4 +1001,4 @@ $('vr').onclick = () => enterVR().catch(e => { $('msg').textContent = 'VR did no
   if (ok && new URLSearchParams(location.search).has('app')) enterVR().catch(e => { console.warn('no VR by itself:', e.message); $('msg').textContent = 'Press Enter VR to begin.'; });
 })();
 renderer.setAnimationLoop(frame);
-window.goalie = { area, trace, app, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, setCast, moveTeam, game, set, mouse, press, replay, tape, weak, watch, second, canWatch, get keeps() { return keeps; }, get notes() { return notes; }, hands, take, pull, drop, get rounds() { return rounds; }, intro, tune, faceOff, get league() { return league; }, get coach() { return coach; }, openShow, nextShow, taskNow, talk, speak, get paused() { return paused; }, get reacts() { return reacts; }, get lent() { return lent; }, leave, get shown() { return shown; }, get worn() { return worn; }, tally, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console
+window.goalie = { area, trace, app, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, setCast, moveTeam, game, set, mouse, press, replay, tape, weak, watch, second, canWatch, get keeps() { return keeps; }, get notes() { return notes; }, hands, take, pull, drop, get rounds() { return rounds; }, get arcade() { return arcade; }, intro, tune, faceOff, get league() { return league; }, get coach() { return coach; }, openShow, nextShow, taskNow, talk, speak, get paused() { return paused; }, get reacts() { return reacts; }, get lent() { return lent; }, leave, get shown() { return shown; }, get worn() { return worn; }, tally, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console

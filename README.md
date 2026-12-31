@@ -19,6 +19,10 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![The warm-up before a game: choosing one, and your own team shooting at you](docs/warmup.jpg)
 ![Both whole teams warm up, and you stand in your net during the show](docs/warmup-teams.jpg)
+![Your dressing room: your gear, your masks, your cups and medals, and your best saves on the wall](docs/room.jpg)
+
+![Your team comes to you after a win, puck storm, goals to fix, and the national team](docs/extras.jpg)
+
 ![Quick training, the coach after a game, a save percentage week by week, and the reaction lights](docs/training.jpg)
 
 ![The four kinds of hall: a big arena, an old barn, a small hall and a glass hall](docs/halls.jpg)
@@ -202,6 +206,8 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - **The coach** in the results: one thing that went well, one to work on, and a button that starts 20 shots of the drill for it.
 - **The commentator** calls goals, big saves, penalties and the stars, loud and excited. His lines are recorded, so he sounds the same on the headset and on a computer. He knows the 30 teams of the game; a team with a name you typed is "the home team" or "the visitors".
 - **A warm-up before it**, if you like: 5, 7 or 10 minutes, the way a goalie coach, a team or a college does it. Your own team shoots at you, a new line in each part, and all the others are on the ice too: both teams warm up, each in its own half. Nothing counts, and B or Y starts the game at once. Choose it on the page of the game, or in the scouting report before a game of a season.
+- **Loose puck?** Put the catcher down on it and close it: a whistle, and a face-off. Your stick can knock the puck off an attacker who comes close.
+- **You won:** your team skates to you one by one. Hold out a hand and tap gloves and helmets. B or Y ends it; on a computer the taps go by themselves.
 - **Leave and carry on:** a game is kept at every whistle. "Carry on" on the same page goes on from the last one, also after you closed the browser. Its highlights begin
   where you came back. A new game replaces it; its shots still count in Stats.
 
@@ -228,6 +234,11 @@ Before each game, also in a career:
 and teams make their offers: press the one you sign for. Good seasons take you to SM-liiga in two to four years, poor ones keep you where you are. Skipped
 games show the scouts nothing. A career stands next to your own season; neither changes the other.
 
+- **The other goalie:** your team has a second one, and he wants to play. Good games make the coach trust you, bad ones do not. After a very bad start he takes you out in
+  the middle of a game. When the other one is to start, stop 15 of 20 shots in training to win your place back, or sit the game out. "Duel on" turns all of this off.
+- **The national team:** after a good season you are called up to the World Cup: U18, U20 or the real one, by your age. Choose one of eight countries. Two groups of four, then semifinals and
+  games for the medals. A medal goes into your dressing room.
+
 ## Quick training
 
 "Quick training" in the menu. Press 5, 10 or 15 minutes and it starts: a warm-up a little slower than you set, about half of the shots to the place where you save least
@@ -238,6 +249,17 @@ what you saved at your weak spot before.
 each is heard from its side. The results show milliseconds for each hand and place, and your last rounds.
 
 **Week by week**, a button in Stats: twelve weeks of save percentages, for all shots or for one place in the net, your records, and your days in a row.
+
+## Extras
+
+"Extras" in the menu. None of these count in Stats.
+
+- **Goals to fix:** the goals you let in, in drills and games, wait in a list, up to 30. The same shots come back, at most ten in a round and three times each, until you have
+  stopped each one twice. A goal from a game comes back with the shooter and the man who passed to him. Rebounds, and tips in games, are not kept.
+- **Puck storm:** every shot a little faster, and every 8 saves from somewhere new. Saves in a row count up to five times. Three goals and it is over.
+- **Skills night:** eight breakaways, the hardest shot you can stop, and as many saves as you can in 60 seconds. Bronze, silver and gold in each league.
+- **Your dressing room:** what you wear on a stand, ten masks in the cabinet (dark: not won yet), cups and medals, and your four hardest kept saves on the wall. Point at a mask
+  and press to wear it, or at a save to watch it.
 
 ## Backup
 

@@ -2,6 +2,20 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.26.0 (preview), 2026-12-31
+
+- **Win and they come to you:** after a win your team skates to your net one by one. Hold out the catcher or the blocker and tap gloves and helmets. B or Y is enough.
+- **Cover the puck:** a loose puck in front of you is yours when the catcher closes on it, in games (a whistle and a face-off) and in drills. **Poke checks** work in drills
+  too: the stick knocks the puck off an attacker who comes too close.
+- **A goalie who wants your job** (career): the coach trusts you more or less after each game. Let in too many and he takes you out, or lets the other one start. Win your
+  place back with 15 saves out of 20 in training. "Duel on" in the career turns it off.
+- **The national team** (career): play a good season and you are called up. Three games in a group, a semifinal and a game for a medal, with one of eight countries.
+- **Extras**, a new button in the menu:
+  - **Goals to fix:** the goals you let in are kept, and the same shots come back until you have stopped each one twice.
+  - **Puck storm:** faster and faster, saves in a row multiply your points, three goals and it is over.
+  - **Skills night:** breakaway contest, hardest shot and most saves in 60 seconds, with medals and records for each league.
+  - **Your dressing room:** your gear on a stand, all masks in the cabinet, your cups and medals, and your best saves in frames. Point at a mask to wear it, or at a save to see it.
+
 ## 0.25.0 (preview), 2026-12-31
 
 - **Both whole teams warm up:** all 30 skaters are on the ice, each team in its own half. The others skate laps, come in on two lines and shoot from a half circle at

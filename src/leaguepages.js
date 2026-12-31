@@ -1,6 +1,8 @@
 // The menu pages for games: a quick game, a team (name, colours, level), and a season with its league, table and playoffs.
 // pages.js hands in the brushes. What is on them comes from clubs.js and season.js.
 import { LEVELS } from './play.js';
+import { EARN, sits } from './duel.js';
+import { cupName, overCup } from './cup.js';
 import { LENGTHS } from './match.js';
 import { hex, css } from './paint.js';
 import { KIT, KITS, alike, bright, ink, selfOf, lookOf } from './clubs.js';
@@ -12,7 +14,7 @@ import { TEAMS, GAMES, SERIES, next, table, ending, gamesOf } from './season.js'
 import { percent } from './stats.js';
 import { RIVAL, heatOf } from './rivals.js';
 import { textOf } from './resume.js';
-import { ageOf, strongText } from './career.js';
+import { invited, ageOf, strongText } from './career.js';
 import { prepText } from './prep.js';
 import { buildGamePages, th } from './gamepages.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a';
@@ -85,8 +87,8 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
     const S = s.season, C = s.mode === 'career' ? s.career : null; if (!S) return s.mode === 'career' ? more.career(g, s) : setup(g, s); const N = next(S), us = S.clubs[0], E = ending(S), rows = table(S), me = rows.find(r => r.i === 0); text(g, us.name, 50, 56, 54); text(g, `${LEVELS[S.setup.level].name}${C ? `, ${ageOf(C)} years old` : ''}, ${me.won + me.extra} won, ${me.lost + me.late} lost`, 974, 58, 30, YEL, 'right');
     g.fillStyle = DARK; g.beginPath(); g.roundRect(50, 98, 924, 196, 14); g.fill();
     if (N) { const c = S.clubs[N.them], hot = heatOf(S, N.them, N.stage !== 'season') >= RIVAL; figure(g, 78, 108, 176, us, '19'); figure(g, 806, 108, 176, c, '28'); fit(g, (hot ? 'Rivals! ' : '') + N.what + (N.home ? ', at home' : ', away'), 512, 130, 30, 500, hot ? '#ff8a91' : SOFT, hot ? 800 : 400); fit(g, `${us.name} – ${c.name}`, 512, 184, 50, 540, '#fff', 800); fit(g, N.won ? `${N.won[0]}–${N.won[1]} in games, first to ${N.need}` : C ? `${c.name}: ${strongText(c.level - S.setup.level)}` : `${LEVELS[us.level].name} against ${LEVELS[c.level].name}`, 512, 234, 32, 520, YEL, 600); if (!N.won) { const r = rows.find(r => r.i === N.them); fit(g, `You are ${th(me.place)}, they are ${th(r.place)}`, 512, 272, 27, 520); }
-      const P = s.paused[C ? 'career' : 'season']; button(P ? 'resume' : 'page:scout', 50, 308, 590, 92, false, RED); fit(g, P ? `Carry on: ${textOf(P)}` : 'Play', 345, 356, 48, 550, '#fff', 600); button('season:skip', 654, 308, 320, 92); fit(g, 'Skip this game', 814, 356, 36, 290, '#fff', 600); }
-    else { figure(g, 78, 108, 176, S.clubs[S.champion], '★'); figure(g, 806, 108, 176, S.clubs[S.champion], '★'); fit(g, E.champion ? 'Champions!' : E.text, 512, 156, E.champion ? 76 : 48, 540, E.champion ? YEL : '#fff', 800); fit(g, E.champion ? `${us.name} wins it all` : `${E.name} wins the season`, 512, 222, 36, 540, SOFT); fit(g, `You came ${th(E.place)} of ${S.clubs.length}`, 512, 266, 30, 540); button(C ? 'page:career' : 'season:next', 50, 308, 924, 92, false, RED); text(g, C ? 'Who wants you now?' : 'Next season', 512, 356, 48, '#fff', 'center'); }
+      const P = s.paused[C ? 'career' : 'season'], D = C?.duel; if (D && sits(D) && !P) { const w = D.tried ? 0 : 590; if (w) { button('duel:earn', 50, 308, w, 92, false, RED); fit(g, 'Win your place back', 345, 342, 40, 550, '#fff', 600); fit(g, `Stop ${EARN.saves} of ${EARN.shots} in training`, 345, 380, 27, 550, '#ffd0d3'); } button('season:skip', w ? 654 : 50, 308, w ? 320 : 924, 92, false, w ? undefined : BLUE); fit(g, w ? 'Sit this one out' : `Sit this one out: ${D.name} is in goal`, w ? 814 : 512, 356, 38, w ? 290 : 880, '#fff', 600); } else { button(P ? 'resume' : 'page:scout', 50, 308, 590, 92, false, RED); fit(g, P ? `Carry on: ${textOf(P)}` : 'Play', 345, 356, 48, 550, '#fff', 600); button('season:skip', 654, 308, 320, 92); fit(g, 'Skip this game', 814, 356, 36, 290, '#fff', 600); } }
+    else { figure(g, 78, 108, 176, S.clubs[S.champion], '★'); figure(g, 806, 108, 176, S.clubs[S.champion], '★'); fit(g, E.champion ? 'Champions!' : E.text, 512, 156, E.champion ? 76 : 48, 540, E.champion ? YEL : '#fff', 800); fit(g, E.champion ? `${us.name} wins it all` : `${E.name} wins the season`, 512, 222, 36, 540, SOFT); fit(g, `You came ${th(E.place)} of ${S.clubs.length}`, 512, 266, 30, 540); const T = C?.cup?.v ? C.cup : null, call = C && (invited(C) || T && !overCup(T)); button(call ? 'page:cup' : C ? 'page:career' : 'season:next', 50, 308, 924, 92, false, call ? BLUE : RED); fit(g, call ? T ? `Carry on: ${cupName(T.kind)}` : 'The national team wants you!' : C ? 'Who wants you now?' : 'Next season', 512, 356, 48, 880, call ? YEL : '#fff', 600); }
     const tabs = [['table', 'Table'], ['games', 'Your games'], ...(S.setup.series ? [['playoffs', 'Playoffs']] : []), ['leaders', 'Leaders'], ['you', C ? 'Career' : 'You']], tab = tabs.some(t => t[0] === s.stab) ? s.stab : 'table', w = 924 / tabs.length; tabs.forEach(([id, t], i) => { button('stab:' + id, 50 + i * w, 416, w - 8, 56, tab === id); fit(g, t, 50 + (i + 0.5) * w - 4, 445, 30, w - 24, '#fff', 600); });
     ({ table: standings, games: played, playoffs, leaders: best, you: C ? more.careerTab : you })[tab](g, S, rows, C); const wide = N ? 456 : 924; button('page:league', 50, 814, wide, 56); fit(g, 'Teams and colors', 50 + wide / 2, 843, 30, 420, '#fff', 600); if (N) button('season:drop', 518, 814, 456, 56, false, s.sure ? RED : undefined); if (N) fit(g, s.sure ? 'Sure? Everything in it is lost' : C ? 'End this career' : 'End this season', 746, 843, 30, 420, '#fff', 600); back(g);
   }
@@ -123,5 +125,5 @@ export function buildLeaguePages({ text, fit, button, row, back }) {
     const m = S.me, pct = percent(m.saves, m.shots), best = Object.entries(m.scorers).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 6); text(g, pct == null ? '–' : pct + '%', 266, 570, 110, YEL, 'center', 800); fit(g, m.games ? `${m.saves} saves of ${m.shots} shots` : 'Play a game to see this.', 266, 654, 30, 420); fit(g, `${m.games} ${m.games === 1 ? 'game' : 'games'} played, ${S.day + (S.playoff ? S.playoff.day : 0) - m.games <= 0 ? 'none skipped' : m.games ? 'the others skipped' : 'all skipped'}`, 266, 700, 26, 420);
     text(g, `Goals for ${S.clubs[0].name}`, 530, 506, 28, SOFT, 'left', 400); if (!best.length) text(g, 'None yet', 530, 556, 30, '#fff', 'left', 400); const top = best[0]?.[1] ?? 1; best.forEach(([no, n], i) => { const y = 530 + i * 44; text(g, '#' + no, 530, y + 19, 30); g.fillStyle = BLUE; g.fillRect(610, y + 2, 290 * n / top, 32); text(g, n, 974, y + 19, 30, YEL, 'right'); });
   }
-  return { game, club, look, season, leaders: lead, league, figure, scout: more.scout, career: more.career, masks: more.masks, stars: more.stars };
+  return { game, club, look, season, leaders: lead, league, figure, scout: more.scout, career: more.career, cup: more.cup, masks: more.masks, stars: more.stars };
 }

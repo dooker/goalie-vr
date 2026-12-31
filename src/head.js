@@ -23,14 +23,14 @@ function melt(group) {
   for (const o of group.children) { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = g.attributes.position, n = g.attributes.normal, c = o.material.color; N.getNormalMatrix(o.matrix); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); } }
   const g = new T.BufferGeometry(); for (const [k, a] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new T.Float32BufferAttribute(a, 3)); return g;
 }
-export function buildHead(scene) {
+export function buildHead(scene, empty = false) { // empty: only the mask, with nobody in it
   const head = new T.Group(), parts = new T.Group(), M = (color, o) => new T.MeshLambertMaterial({ color, ...o }), skin = M(SKIN), dark = M(DARK), steel = M(STEEL), white = M(0xffffff), c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); parts.add(o); return o; };
   const ball = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = add(new T.SphereGeometry(r, 20, 14), m, x, y, z); o.scale.set(sx, sy, sz); return o; };
   head.add(new T.Mesh(shell(), new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide })));
-  ball(1, skin, HEAD.c[0], HEAD.c[1] - 0.004, HEAD.c[2], HEAD.r[0] * 0.86, HEAD.r[1] * 0.9, HEAD.r[2] * 0.86);
+  if (!empty) { ball(1, skin, HEAD.c[0], HEAD.c[1] - 0.004, HEAD.c[2], HEAD.r[0] * 0.86, HEAD.r[1] * 0.9, HEAD.r[2] * 0.86);
   ball(0.017, skin, 0, -0.03, -0.052, 0.9, 1.5, 1.1); ball(0.03, dark, 0, -0.082, -0.028, 1, 0.22, 0.5); // nose, mouth
-  for (const s of [-1, 1]) { ball(0.017, white, s * 0.038, 0.004, -0.032, 1.15, 0.8, 0.7); ball(0.0085, dark, s * 0.037, 0.003, -0.043); const b = ball(0.024, dark, s * 0.04, 0.03, -0.037, 1.1, 0.26, 0.5); b.rotation.z = s * 0.3; }
+  for (const s of [-1, 1]) { ball(0.017, white, s * 0.038, 0.004, -0.032, 1.15, 0.8, 0.7); ball(0.0085, dark, s * 0.037, 0.003, -0.043); const b = ball(0.024, dark, s * 0.04, 0.03, -0.037, 1.1, 0.26, 0.5); b.rotation.z = s * 0.3; } }
   // the cage, a little in front of the face
   const wire = (pts, r, closed = false) => add(new T.TubeGeometry(new T.CatmullRomCurve3(pts, closed), closed ? 48 : 16, r, 5, closed), steel), out = (x, y) => egg(new T.Vector3(x, y, -Math.sqrt(Math.max(0.02, 1 - x * x - y * y))), 1.1);
   wire(Array.from({ length: 32 }, (_, i) => egg(rim(i / 32 * Math.PI * 2), 1.02)), 0.0062, true);
