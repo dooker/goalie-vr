@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EACH, FAULTS, PARTS, cleanLessons, faultOf, lastWords, lessonBits, makeLesson, roundOfLesson, stance, sumLesson } from '../src/lesson.js';
-import { GAP, PAIRS, bestOf, cleanJuggles, makeJuggle, roundOfJuggle, sumJuggle } from '../src/juggle.js';
+import { PAIRS, PAUSE, bestOf, cleanJuggles, cleanPause, makeJuggle, roundOfJuggle, sumJuggle } from '../src/juggle.js';
 import { markFor } from '../src/routes.js';
 const FROM = { x: -3, z: -6 }, RING = markFor(FROM), at = (dx = 0, dz = 0, o = {}) => stance({ from: FROM, head: { x: RING.x + dx, z: RING.z + dz, y: 1.55, speed: 0.1, ...o }, tall: 1.65, hands: { glove: 0.9, blocker: 0.85 } }), SAVE = { saved: true, zone: 'GH', part: 'glove' }, GOAL = { saved: false, zone: 'BH', part: '' };
 
@@ -30,7 +30,7 @@ test('all of the coach is recorded', () => {
   const b = readFileSync(new URL('../assets/voices/coach.bin', import.meta.url)), list = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))); assert.deepEqual(Object.keys(list).sort(), lessonBits().map(p => p[0]).sort());
 });
 test('two pucks: points, the time between them, and the side you are weaker on', () => {
-  const S = makeJuggle({ level: 2 }); assert.equal(S.gap, GAP[2]); assert.ok(S.wait(1.9) > 2.1); for (let i = 0; !S.over(); i++) { S.begin(i % 2 ? 1 : -1); S.shot({ saved: true }); assert.equal(S.half, 2); S.shot({ saved: i % 2 === 0 }); }
-  const o = sumJuggle(S.list, S.gap); assert.equal(o.pairs, PAIRS); assert.equal(o.points, 5 * 3 + 5); assert.equal(S.points, o.points); assert.equal(o.right, 100); assert.equal(o.left, 0); assert.equal(o.first, 100); assert.ok(S.gap < GAP[2] * 1.05);
-  const r = roundOfJuggle(S.list, S.gap, 2); assert.deepEqual(cleanJuggles([r, [0]]), [r]); assert.equal(bestOf([r], 2), r); assert.equal(bestOf([r], 1), null);
+  const S = makeJuggle({ level: 2, pause: 0.4 }); assert.ok(Math.abs(S.wait(0.6) - 1) < 1e-9, 'the pause counts from the moment the first puck is there'); assert.equal(cleanPause(undefined), PAUSE.usual); assert.equal(cleanPause(9), PAUSE.max); assert.equal(cleanPause(0), PAUSE.min); assert.equal(cleanPause(0.73), 0.7); for (let i = 0; !S.over(); i++) { S.begin(i % 2 ? 1 : -1); S.shot({ saved: true }); assert.equal(S.half, 2); S.shot({ saved: i % 2 === 0 }); }
+  const o = sumJuggle(S.list, S.pause); assert.equal(o.pairs, PAIRS); assert.equal(o.points, 5 * 3 + 5); assert.equal(S.points, o.points); assert.equal(o.right, 100); assert.equal(o.left, 0); assert.equal(o.first, 100); assert.equal(S.pause, 0.4, 'it stays as you chose it');
+  const r = roundOfJuggle(S.list, S.gap, 2, 0.4); assert.deepEqual(cleanJuggles([r, [0]]), [r]); assert.equal(bestOf([r], 2, 0.4), r); assert.equal(bestOf([r], 2, 0.6), r); assert.ok(!bestOf([r], 2, 0.2), 'an easier round does not count'); assert.ok(!bestOf([r], 1, 0.4)); assert.ok(!bestOf([r.slice(0, 8)], 2, 0.4), 'nor one from before the slider');
 });

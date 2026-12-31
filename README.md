@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.33: the goalie coach off to the side, shapes for your own mask, and the slider for the second puck](docs/shapes.jpg)
+
 ![Your coach pulls you: late for a sixth attacker, or for the other goalie; the others do it when a penalty is coming; and the setting](docs/coach.jpg)
 
 ![Big moments, the dressing room between two periods, a scrum, and a stick on the ice](docs/moments.jpg)
@@ -294,10 +296,10 @@ shots, and a score for wrist, snap, slap and backhand shots.
 **My level:** 20 shots. Each save makes the next one a little faster, each goal a good deal slower, until you stop about 85 of 100. That speed is your level; the page shows it
 week by week, and which league shoots like that.
 
-**Goalie coach:** he stands on the ice beside you and talks. A ring shows the right spot; after each shot he says the one thing that matters most, and a red ring shows where you really stood. Twelve
+**Goalie coach:** he stands on the ice, off to the side of your catcher, and talks. A ring shows the right spot; after each shot he says the one thing that matters most, and a red ring shows where you really stood. Twelve
 shots: your angle, being still, high shots, low shots. On a screen he judges only hands and timing.
 
-**Two-puck juggle:** a shot from one side, and at once one from the other. Ten pairs: 3 points for both, 1 for one of them. It shows which side you are slower to.
+**Two-puck juggle:** a shot from one side, and at once one from the other. Ten pairs: 3 points for both, 1 for one of them. A slider sets how soon the second one comes (0.1 to 2 seconds after the first is there). It shows which side you are slower to.
 
 **Crease routes**, in the headset only: marks light up on the ice, two and later three for each shot. Go to each one and stand still on it. The last one is on the line of the shot, which comes at once: 2.7 seconds after the mark in U16,
 1.7 in SM-liiga. Best with 2.1 by 2.1 meters; with less room the marks move closer together.
@@ -399,6 +401,7 @@ Settings > Your gear. Choose a piece (pads, catcher, blocker, stick, jersey) or 
 - **Colors:** ready sets, or press an area and then a color. Each piece has up to eight areas. "Auto" lets an area follow the others.
 
 **Mask** shows the masks and all prizes, also those you have not won yet. In the headset you see your own in replays and highlights only.
+**Paint your own:** press a shape and it is on the helmet, pull it where you want it, then color, turn or resize it. You can also draw by hand.
 
 No real brands are included. What you type stays in the headset.
 

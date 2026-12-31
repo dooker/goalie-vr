@@ -73,16 +73,16 @@ export function solve(r, S, clock = 0) {
 function pose(r, S, clock) {
   const { pos, rot, rest } = r, s = S.s, sx = (v) => -s * v; // forehand side -> x
   const st = S.stride, ph = S.phase * Math.PI * 2, breathe = Math.sin(clock * 1.7) * 0.004;
-  const tall = 1 - 0.75 * (S.tall ?? 0), deep = (0.1 + HOLD.sink + 0.1 * S.cr + 0.03 * st) * tall, lean = S.lean, rock = Math.sin(ph) * st;
+  const straight = S.straight ?? 0, tall = 1 - (0.75 + 0.2 * straight) * (S.tall ?? 0), deep = (0.1 + HOLD.sink + 0.1 * S.cr + 0.03 * st) * tall, lean = S.lean, rock = Math.sin(ph) * st;
 
   // hips: low and behind the feet, swaying over the gliding leg
-  pos.hips.set(rock * 0.07 + lean * -0.12, rest.hips.y - deep + Math.abs(Math.cos(ph)) * 0.02 * st + breathe, -0.1 - 0.06 * S.cr - 0.04 * st);
+  pos.hips.set(rock * 0.07 + lean * -0.12, rest.hips.y - deep + Math.abs(Math.cos(ph)) * 0.02 * st + breathe, (-0.1 - 0.06 * S.cr - 0.04 * st) * (1 - 0.85 * straight)); // straight: legs and back of somebody who only stands there (the goalie coach)
   const tw = S.tw, bend = (HOLD.bend + 0.3 * S.cr + 0.2 * st) * tall + S.pitch * 0.5, yaw = -s * tw;
-  euler(rot.hips, 0.22 + 0.1 * S.cr, yaw * 0.3 + rock * 0.1, lean * 0.35 - rock * 0.05);
+  euler(rot.hips, (0.22 + 0.1 * S.cr) * (1 - 0.9 * straight), yaw * 0.3 + rock * 0.1, lean * 0.35 - rock * 0.05);
   r.now.t = clock; r.now.push.copy(r.was.push).lerp(push, ease); pos.hips.add(r.now.push);
   const dip = HOLD.dip * s * clamp(S.blade.a / 0.4, -1, 1) * (1 - 0.8 * clamp(S.blade.y, 0, 1)); // the shoulder over the stick drops
   let k = 0.35;
-  for (const [n, p] of [['spine1', 'hips'], ['spine2', 'spine1'], ['spine3', 'spine2']]) { child(r, n, p); euler(rot[n], 0.22 + (bend - 0.1) * k, yaw * (0.3 + k * 0.7) - rock * 0.12 * k, lean * (0.35 + k * 0.4) + dip * k); k += 0.325; }
+  for (const [n, p] of [['spine1', 'hips'], ['spine2', 'spine1'], ['spine3', 'spine2']]) { child(r, n, p); euler(rot[n], 0.22 * (1 - 0.8 * straight) + (bend - 0.1) * k, yaw * (0.3 + k * 0.7) - rock * 0.12 * k, lean * (0.35 + k * 0.4) + dip * k); k += 0.325; }
 
   // head: up and looking at the goal line (or at a fake corner)
   child(r, 'neck', 'spine3'); euler(rot.neck, bend * 0.45, yaw * 0.6, lean * 0.4); child(r, 'head', 'neck');
@@ -93,7 +93,7 @@ function pose(r, S, clock) {
   /* legs: push out and back on one skate while the other glides under the body */
   for (const [n, sg, off] of [['L', 1, 0], ['R', -1, 0.5]]) {
     const u = (((S.phase + off) % 1) + 1) % 1, push = u < 0.52 ? sm(u / 0.52) : 1 - sm((u - 0.52) / 0.48), lift = u > 0.52 ? Math.sin((u - 0.52) / 0.48 * Math.PI) : 0;
-    const wide = lerp(0.2 + 0.05 * S.cr, 0.13 + 0.33 * push, st), fore = lerp(sg * s * 0.09 - 0.02, 0.12 - 0.5 * push, st), out = lerp(0.12, 0.18 + 0.5 * push, st);
+    const wide = lerp(0.2 + 0.05 * S.cr - 0.06 * straight, 0.13 + 0.33 * push, st), fore = lerp(sg * s * 0.09 - 0.02, 0.12 - 0.5 * push, st), out = lerp(0.12, 0.18 + 0.5 * push, st);
     const foot = 'foot' + n; goal.set(sg * wide, rest[foot].y + 0.1 * lift * st, fore + rest[foot].z);
     child(r, 'thigh' + n, 'hips'); pole.set(sg * (0.22 + out * 0.5), 0.1, 1);
     reach(r, 'thigh' + n, 'shin' + n, foot, goal, pole, FRONT);

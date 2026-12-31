@@ -71,12 +71,17 @@ export async function loadPlayers(scene) {
     const shaft = new T.Mesh(shaftGeo, wood), blade = new T.Mesh(bladeGeo, i < SQUAD ? tape : white), shadow = new T.Mesh(blobGeo, soft); shadow.position.y = 0.008;
     scene.add(mesh); group.add(shaft, blade, shadow); scene.add(group); if (i >= REFS) group.remove(shaft, blade);
     const down = new T.SkinnedMesh(thin, [below, none]); down.bindMode = T.DetachedBindMode; down.bind(bones2, new T.Matrix4()); down.frustumCulled = down.matrixAutoUpdate = false; down.matrix.makeScale(1, -1, 1); down.matrixWorldNeedsUpdate = true; down.visible = false; scene.add(down);
+    // The goalie coach (suit): no helmet but a cap and short hair, and no pads under his clothes, so he is slimmer than a player.
+    let bare = null, cap = null; const plain = () => {
+      const off = new Uint8Array(info.vertices); for (let v = info.face[1]; v < info.vertices; v++) { const c = col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2]; if (P0[v * 3 + 1] > 1.58 && (c === WHITE || c === 0x15191d)) off[v] = 1; }
+      bare = g.clone(); for (const k in g.attributes) bare.setAttribute(k, g.attributes[k]); bare.clearGroups(); const few = []; for (let i = 0; i < cloth; i += 3) if (!off[all[i]] && !off[all[i + 1]] && !off[all[i + 2]]) few.push(all[i], all[i + 1], all[i + 2]); bare.setIndex(few); bare.addGroup(0, few.length, 0); cap = capOf(info.joints.head); group.add(cap);
+    }, hair = () => { lin.set(0x4a4038); for (let v = info.face[0]; v < info.face[1]; v++) { const y = P0[v * 3 + 1], z = P0[v * 3 + 2]; if (y > 1.752 || y > 1.64 && z < -0.015 - (1.752 - y) * 0.25) lin.toArray(out, v * 3); } colors.needsUpdate = true; };
     const p = {
       echo(v) { down.visible = v && group.visible; }, // his mirror image in the ice (mirror.js)
       // how much of him is drawn: all of it near the eyes, less far away
-      near(d) { const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
+      near(d) { if (track) return; const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
       wear(n) { no = n ?? usual; gild(n != null && n === golds[+own]); mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
-      suit(paint) { if (track === paint) return; track = paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; tone(); },
+      suit(paint) { if (track === paint) return; track = paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; tone(); if (paint) { if (!bare) plain(); hair(); } mesh.geometry = paint ? bare : full; if (cap) cap.visible = !!paint; this.slim = paint ? SLIM : null; },
       regild() { gild(no != null && no === golds[+own]); }, tone, again() { this.wear(no); },
       colors: out, group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; if (!v) down.visible = false; } }; p.show(false); return p;
   });
@@ -92,12 +97,21 @@ const up = new T.Vector3(0, 1, 0), v = new T.Vector3(), X = new T.Vector3(), Y =
 export function movePlayer(p, S, clock) {
   const r = solve(p.rig, S, clock), K = r.stick;
   p.group.position.set(S.x, 0, S.z); p.group.rotation.y = S.yaw;
-  r.names.forEach((n, i) => { const b = p.bones[i]; b.matrix.compose(r.pos[n], r.rot[n], p.one); b.matrixWorldNeedsUpdate = true; });
+  r.names.forEach((n, i) => { const b = p.bones[i]; b.matrix.compose(r.pos[n], r.rot[n], p.slim?.[n] ?? p.one); b.matrixWorldNeedsUpdate = true; });
+  if (p.slim) p.group.children.find(o => o.name === 'cap')?.matrix.copy(p.bones[r.names.indexOf('head')].matrix);
   // shaft: thin side forwards; blade: heel at the shaft, toe along K.toe, tilted open by the loft
   v.copy(K.top).sub(K.heel); p.shaft.position.copy(K.heel); p.shaft.scale.y = v.length(); p.shaft.quaternion.setFromUnitVectors(up, v.normalize());
   X.copy(K.toe); Y.copy(up); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z); p.blade.position.copy(K.heel); p.blade.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(v.set(1, 0, 0), K.loft));
 }
 
+const SLIM = {}; { const w = (x, y, z) => new T.Vector3(x, y, z); Object.assign(SLIM, { hips: w(0.86, 1, 0.84), spine1: w(0.84, 1, 0.8), spine2: w(0.84, 1, 0.78), spine3: w(0.86, 1, 0.8) }); for (const n of ['L', 'R']) Object.assign(SLIM, { ['clav' + n]: w(1, 0.84, 0.82), ['arm' + n]: w(1, 0.74, 0.74), ['fore' + n]: w(1, 0.8, 0.8), ['hand' + n]: w(0.9, 0.82, 0.82), ['thigh' + n]: w(0.74, 1, 0.74), ['shin' + n]: w(0.8, 1, 0.8) }); }
+// A cap: a dome that sits on the head, and its peak. In the space of the head's bone.
+function capOf(j) {
+  const dome = new T.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.54).scale(0.101, 0.098, 0.125).translate(0, 1.747, -0.002), peak = new T.CylinderGeometry(0.088, 0.088, 0.008, 20, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.95).rotateX(0.16).translate(0, 1.742, 0.1), g = new T.BufferGeometry(), pos = [], nor = [], col = [], c = new T.Color();
+  for (const [o, paint] of [[dome, 0xd8212f], [peak, 0x18222d]]) { const n = o.toNonIndexed(); pos.push(...n.attributes.position.array); nor.push(...n.attributes.normal.array); c.set(paint); for (let i = 0; i < n.attributes.position.count; i++) col.push(c.r, c.g, c.b); }
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.translate(-j[0], -j[1], -j[2]);
+  const m = new T.Mesh(g, rimmed(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))); m.name = 'cap'; m.matrixAutoUpdate = false; return m;
+}
 function tapedShaft() { // 0 at the blade, 1 at the butt end: white tape under and just below the top hand
   const g = new T.BoxGeometry(0.02, 1, 0.03, 1, 40, 1).translate(0, 0.5, 0).toNonIndexed(), p = g.attributes.position, col = [], c = new T.Color();
   for (let i = 0; i < p.count; i += 3) { const k = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3; c.set(k > 0.85 ? 0xe9edf0 : 0x23282d); for (let j = 0; j < 3; j++) c.toArray(col, (i + j) * 3); }

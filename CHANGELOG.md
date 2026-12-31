@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.33.0 (preview), 2026-12-31
+
+- **Goalie coach:** he stands further away, off to the side of your catching glove and out of every shot. He looks like a coach now: upright, in a cap and a track suit, without a stick. He crosses his arms and
+  watches the shooter, points when he explains, and claps when you did it right.
+- **Two-puck juggle:** a slider sets how long after the first puck the second one comes, from 0.1 to 2 seconds. It starts at 0.5, which is much faster than before, and stays where you put it.
+- **Paint your own mask with shapes:** press one of ten (circle, ring, square, triangle, star, heart, bolt, flame, stripe, cross) and it is on the helmet. Pull it where you want it, then color it, turn it, make
+  it bigger or smaller, or delete it. Drawing by hand is still there, with a steadier brush, and undo also brings back what "Fill it all" covered.
+
 ## 0.32.0 (preview), 2026-12-31
 
 - **Star shooters:** every team has one with a golden helmet and a trick of his own: a one-timer, top shelf, a bomb from the blue line, patient hands, between the legs, or a quick release. The scouting

@@ -9,7 +9,7 @@ import { castOf, formsOf, formOf, planScene, planRebound, setOwn, cleanOwn, plac
 import * as S from './stats.js';
 import { dress as outfit, cleanGear, partsOf, shared, makeOf, AREAS, MAKES, FIXED, NAME_MAX, PAINTS } from './paint.js';
 import { MASKS, maskOf, painted, setArt } from './masks.js';
-import { MASK, UNDO, cleanArt, compact, makeArt } from './brushes.js';
+import { BIG, MASK, cleanArt, closer, compact, makeArt } from './brushes.js';
 import { buildEasel } from './easel.js';
 import { threeStars, reelOf, STAR, GOALS as REEL } from './stars.js';
 import { heatOf, RIVAL } from './rivals.js';
@@ -73,6 +73,7 @@ import { ARCADE, cleanArcade, keepResult, makeSkill, makeStorm } from './arcade.
 import { MINUTES as TWENTY, isOver, judgeMoment, keepMoment, momentOf, stateOf, wordsFor } from './moments.js';
 import { DAILY, LEVEL as DAYS, cleanDaily, dayIn, makeDaily, putDay, TEN } from './daily.js';
 import * as LS from './lesson.js';
+import { standing } from './sitters.js';
 import * as MO from './money.js';
 import * as JG from './juggle.js';
 import { ROUTES, cleanRoutes, makeRoutes, roundOfRoutes, scaleFor } from './routes.js';
@@ -110,7 +111,7 @@ const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms:
 try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 if (set.fine) set.fine = cleanAuto(set.fine);
 if (!L.DRILLS.some(d => d.id === set.drill)) set.drill = 'warmup';
-set.shots = L.clampShots(set.shots); set.best = set.best || {}; set.forms ||= {}; set.styles ||= {}; set.goals ||= {}; set.own = cleanOwn(set.own, L.DRILLS); setOwn(set.own); set.gear = cleanGear(set.gear); set.mask = maskOf(set.mask).id; if (set.aims !== 'off') set.aims = 'on'; if (!['off', 'six'].includes(set.coach)) set.coach = 'on'; if (set.crease !== 'off') set.crease = 'on'; if (set.rest !== 'off') set.rest = 'on'; const wearAll = () => { gear.wear(set.gear); replay.head.wear(set.gear, set.mask); }; wearAll(); if (!STYLES.some(s => s.id === set.style)) set.style = 'mixed'; if (!['off', 'once'].includes(set.replay)) set.replay = 'loop'; if (set.review !== 'off') set.review = 'on'; if (set.angle !== 'off') set.angle = 'on'; if (!set.seen || typeof set.seen !== 'object') set.seen = {};
+set.shots = L.clampShots(set.shots); set.best = set.best || {}; set.forms ||= {}; set.styles ||= {}; set.goals ||= {}; set.own = cleanOwn(set.own, L.DRILLS); setOwn(set.own); set.gear = cleanGear(set.gear); set.mask = maskOf(set.mask).id; set.pause = JG.cleanPause(set.pause); if (set.aims !== 'off') set.aims = 'on'; if (!['off', 'six'].includes(set.coach)) set.coach = 'on'; if (set.crease !== 'off') set.crease = 'on'; if (set.rest !== 'off') set.rest = 'on'; const wearAll = () => { gear.wear(set.gear); replay.head.wear(set.gear, set.mask); }; wearAll(); if (!STYLES.some(s => s.id === set.style)) set.style = 'mixed'; if (!['off', 'once'].includes(set.replay)) set.replay = 'loop'; if (set.review !== 'off') set.review = 'on'; if (set.angle !== 'off') set.angle = 'on'; if (!set.seen || typeof set.seen !== 'object') set.seen = {};
 set.vol = cleanVolume(set.vol); set.prep = cleanPrep(set.prep); set.clubs = cleanClubs(set.clubs); if (!['short', 'off'].includes(set.intro)) set.intro = 'full'; // the two teams: [the others, yours]
 set.game = { minutes: LENGTHS.includes(set.game?.minutes) ? set.game.minutes : 5, periods: set.game?.periods === 1 ? 1 : 3, away: !!set.game?.away, sky: outsideOf(set.game?.sky) };
 if (!set.leagues) { set.level = Math.max(0, LEVELS.findIndex(l => l.key === set.level)); set.leagues = true; } if (!LEVELS[set.level]) set.level = 0; // versions before 0.10 had three levels
@@ -149,7 +150,7 @@ function giveUp(slot) { const p = paused[slot]; if (!p) return; setPaused(slot, 
 const stale = () => { for (const s of HALVES) if (paused[s] && paused[s].key !== keyNow(s)) giveUp(s); }; stale();
 // what your coach asked and you did, and with that which prizes are yours
 // The mask you painted (brushes.js). pen: what you paint with
-let artWas = null; try { artWas = JSON.parse(localStorage.getItem(MASK)); } catch {} const art = makeArt(cleanArt(artWas, id => id !== 'own' && MASKS.some(m => m.id === id))), pen = { color: 7, size: 2, mirror: true, view: 'front', at: null }; setArt(art.list); if (set.mask === 'own' && painted()) wearAll();
+let artWas = null; try { artWas = JSON.parse(localStorage.getItem(MASK)); } catch {} const art = makeArt(cleanArt(artWas, id => id !== 'own' && MASKS.some(m => m.id === id))), pen = { mode: 'shapes', big: 2, color: 7, size: 2, mirror: true, view: 'front', at: null }; setArt(art.list); if (set.mask === 'own' && painted()) wearAll();
 const COACH = 'goalie-trainer-coach'; let coach = {}; try { coach = JSON.parse(localStorage.getItem(COACH)); } catch {} coach = cleanCoach(coach); let purse = null; try { purse = JSON.parse(localStorage.getItem(MO.PURSE)); } catch {} purse = MO.cleanPurse(purse); coach.goods = purse.has; // your money and what you bought (money.js)
 coach.won ||= league.past.some(r => r[4]); if (!owns(coach, 'mask', set.mask)) { set.mask = 'usual'; wearAll(); }
 const saveCoach = () => { try { stash(COACH, JSON.stringify(coach)); } catch {} };
@@ -253,25 +254,34 @@ function setShots(n, h) { // from the slider
 /* Painting your mask: the helmet in front of the menu (easel.js). Each hand and the mouse can paint, one at a time. */
 const easel = buildEasel(scene, menu.mesh), canPaint = () => game.mode === 'menu' && app.page === 'brush' && !menu.covered;
 function paintDown(h, id, uv) { // true: this press was for the helmet
-  if (!canPaint() || !easel.open) return false; const at = easel.at(ray); if (at && !pen.by) { pen.by = h; const d = art.begin(pen.color, pen.size, pen.mirror, at.u, at.v); if (d) { easel.add(d); pulse(h, 0.3, 15); } h.brush = true; if (!d) redraw(); return true; }
-  if (id === 'turnmask' && uv) { h.turns = { x: uv.x, y: uv.y }; return true; } return at != null;
+  if (!canPaint() || !easel.open) return false; const at = easel.at(ray); if (at && !pen.by) {
+    pen.by = h; h.brush = true; if (pen.mode === 'shapes') { const d = art.pick(at.u, at.v); if (d) { const e = art.sel; pen.color = e.c; pen.big = e.z; pen.mirror = !!e.m; h.up = easel.up(ray, at); h.near = [at.u, at.v]; easel.hold(art.list, e); pulse(h, 0.3, 15); } else h.brush = false; if (!h.brush) pen.by = null; easel.ring(art.sel); redraw(); if (h.brush) return true; }
+    else { h.near = [at.u, at.v]; const d = art.begin(pen.color, pen.size, pen.mirror, at.u, at.v); if (d) { easel.add(d); pulse(h, 0.3, 15); } else redraw(); return true; }
+  }
+  if ((id === 'turnmask' || at && !pen.by) && uv) { h.turns = { x: uv.x, y: uv.y }; return true; } return at != null;
 }
 function paintMove(h, uv) { // the ray is already where this hand points
-  if (!canPaint() || !easel.open) { if (h.brush || h.turns) paintUp(h); return; } if (h.turns) { if (uv) { easel.turn((uv.x - h.turns.x) * 7, (h.turns.y - uv.y) * 7); h.turns = { x: uv.x, y: uv.y }; pen.view = null; } return; } const at = easel.at(ray);
-  if (h.brush) { if (!at) art.end(); else easel.add(art.now ? art.to(at.u, at.v) : art.full ? null : art.begin(pen.color, pen.size, pen.mirror, at.u, at.v)); } if (at || pen.tip === h) { pen.tip = at ? h : null; easel.tip(!!at, pen.size, pen.color); }
+  if (!canPaint() || !easel.open) { if (h.brush || h.turns) paintUp(h); return; } if (h.turns) { if (uv) { easel.turn((uv.x - h.turns.x) * 7, (h.turns.y - uv.y) * 7); h.turns = { x: uv.x, y: uv.y }; pen.view = null; } return; } const at = easel.at(ray), draws = pen.mode === 'draw';
+  if (h.brush && !draws) { if (at) { const up = easel.up(ray, at); h.near = closer(h.near, [at.u, at.v], h.src ? 0.3 : 1); if (art.move(...h.near, up - h.up)) { easel.held(art.sel); easel.ring(art.sel); } h.up = up; } }
+  else if (h.brush) { if (!at) { art.end(); h.near = null; } else { h.near = h.near ? closer(h.near, [at.u, at.v], h.src ? 0.3 : 1) : [at.u, at.v]; easel.add(art.now ? art.to(...h.near) : art.full ? null : art.begin(pen.color, pen.size, pen.mirror, ...h.near)); } } // a hand in the air shakes: the brush follows it a little behind
+  if (at || pen.tip === h) { pen.tip = at ? h : null; easel.tip(!!at && !h.brush | (!!at && draws), draws ? pen.size : 0, pen.color); }
 }
-function paintUp(h) { h.turns = null; if (!h.brush) return; h.brush = false; pen.by = null; art.end(); keepArt(); redraw(); }
-function keepArt() { while (art.list.length > UNDO && art.list.findIndex((e, i) => i > 0 && (e.f || e.b)) > 0 && art.list.findIndex((e, i) => i > 0 && (e.f || e.b)) <= art.list.length - UNDO) art.list.splice(0, art.list.findIndex((e, i) => i > 0 && (e.f || e.b))); setArt(art.list); app.dirty = true; try { stash(MASK, JSON.stringify(compact(art.list))); } catch (e) { console.warn('your mask:', e.message); } if (set.mask === 'own') { if (!painted()) set.mask = 'usual'; wearAll(); } }
+function paintUp(h) { h.turns = null; if (!h.brush) return; h.brush = false; pen.by = null; art.end(); keepArt(); easel.hold(art.list, null); redraw(); }
+function keepArt() { setArt(art.list); app.dirty = true; try { stash(MASK, JSON.stringify(compact(art.list))); } catch (e) { console.warn('your mask:', e.message); } if (set.mask === 'own') { if (!painted()) set.mask = 'usual'; wearAll(); } }
 function penPress(id) {
-  const [, what, to] = id.split(':'); if (what === 'color') pen.color = +to; else if (what === 'size') pen.size = +to; else if (what === 'mirror') pen.mirror = !pen.mirror; else if (what === 'view') { pen.view = to; easel.view(to); }
-  else if (what === 'wear') { if (!painted()) { art.fill(pen.color); keepArt(); easel.all(); } set.mask = 'own'; app.tryMask = null; wearAll(); app.dirty = true; app.page = 'masks'; }
-  else { if (what === 'undo') art.undo(); if (what === 'fill') art.fill(pen.color); if (what === 'base') { const l = MASKS.filter(m => m.id !== 'own' && owns(coach, 'mask', m.id)), i = l.findIndex(m => m.id === art.last()); if (art.list.at(-1)?.b) art.undo(); art.base(l[(i + 1) % l.length].id); } keepArt(); easel.all(); }
+  const [, what, to] = id.split(':'), own = f => { if (f) { keepArt(); easel.all(); } }; if (what === 'mode') { pen.mode = to; art.sel = null; } else if (what === 'view') { pen.view = to; easel.view(to); }
+  else if (what === 'size') pen.size = +to; else if (what === 'color') { pen.color = +to; own(art.change({ c: pen.color })); } else if (what === 'mirror') { pen.mirror = !pen.mirror; own(art.change({ m: pen.mirror ? 1 : 0 })); }
+  else if (what === 'big') { pen.big = Math.min(BIG.length - 1, Math.max(0, pen.big + +to)); own(art.change({ z: pen.big })); } else if (what === 'turn') own(art.sel && art.change({ t: art.sel.t + +to })); else if (what === 'drop') own(art.remove());
+  else if (what === 'shape') { const at = easel.middle(camera.getWorldPosition(new T.Vector3()), (u, v) => art.free(u, v, pen.big)); if (at) { art.held = null; own(art.add(+to, pen.color, pen.big, at.up, pen.mirror, at.u, at.v)); } }
+  else if (what === 'wear') { if (!painted()) { art.fill(pen.color); own(true); } set.mask = 'own'; app.tryMask = null; wearAll(); app.dirty = true; app.page = 'masks'; }
+  else { if (what === 'undo') art.undo(); if (what === 'fill') art.fill(pen.color); if (what === 'base') { const l = MASKS.filter(m => m.id !== 'own' && owns(coach, 'mask', m.id)), i = l.findIndex(m => m.id === art.last()); art.base(l[(i + 1) % l.length].id); } own(true); }
+  easel.ring(art.sel);
 }
 const slides = id => id === 'shots' || /^slide:/.test(id ?? '');
 function slideTo(id, uv, h) {
-  const n = menu.slide(uv, id); if (id === 'shots') return setShots(n, h); const k = id.slice(6); if (n == null || n === set.vol[k]) return; set.vol[k] = n; if (buses[k]) buses[k].gain.value = gainOf(n); save(); redraw(); try { h?.src?.gamepad?.hapticActuators?.[0]?.pulse(0.25, 12); } catch {}
+  const n = menu.slide(uv, id); if (id === 'shots') return setShots(n, h); if (id === 'slide:pause') { if (n == null || n === set.pause) return; set.pause = n; save(); redraw(); if (h?.src) pulse(h, 0.25, 12); return; } const k = id.slice(6); if (n == null || n === set.vol[k]) return; set.vol[k] = n; if (buses[k]) buses[k].gain.value = gainOf(n); save(); redraw(); try { h?.src?.gamepad?.hapticActuators?.[0]?.pulse(0.25, 12); } catch {}
 }
-function letSlide(h) { const id = h.slides; h.slides = false; if (id && id !== 'shots') sample(id.slice(6)); }
+function letSlide(h) { const id = h.slides; h.slides = false; if (id && id !== 'shots' && id !== 'slide:pause') sample(id.slice(6)); }
 // A player in the drawing: a short press changes how he plays, holding and moving takes him along.
 function take(h, id, uv) { if (/^(man|def):/.test(id ?? '')) h.drag = { id, i: +id.slice(4), from: menu.spot(uv), moved: false, at: 0 }; else press(id); }
 function pull(h, uv) {
@@ -334,7 +344,7 @@ const app = { folder: null, shown: null, span: 'round', seen: null, about: 'all'
 // how each attacker of the chosen drill and formation plays: his own way, or like all the others
 const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id = formId()) => set.drill + ':' + (id ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
-const redraw = () => { inRoom(); menu.draw({ ...set, ...app, snipers, purse, brush: { ...pen, by: null, tip: null, any: art.list.length > 0, full: art.full, base: art.last() }, pulls: set.coach, picNow: pictureOf(set.picture, set.fine), picAt: renderer.xr.isPresenting ? pic.at : null, picLate: pic.watch.share, picRate: renderer.xr.getSession()?.frameRate ?? null, copies: kept2.list, lost: kept2.lost, full: kept2.full, at: location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'Mac' : 'web', fix, arcade, daily: days, routes: routes2, lessons, juggles, floor: area.size ? `${area.size.w.toFixed(1)} by ${area.size.l.toFixed(1)} meters` : '', small2: scaleFor(area.size) < 1, shelf: { past: league.past, career: league.career, arcade, stars: coach.stars }, vr: renderer.xr.isPresenting, paused, talks: !talk.failed, mic: ANNOUNCERS[atMic], today: dayOf(), reacts, reads: reads2, climbs, weeks, records: records(), streak: streak(), kept: app.page === 'backup' ? BK.aboutText(BK.about(BK.from(localStorage))) : '', record: S.record(games), plan: league.plan, season: league.now, own1: league.own, mode: league.at, career: league.career, cplan: league.cplan, coach, you: reads(), aims: set.aims !== 'off', task: app.page === 'scout' && league.now ? taskText(taskNow()) : '', paints: PAINTS.map((_, i) => i).filter(i => owns(coach, 'paint', i)), past: league.past, league: teamsNow(), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: !game.locker && renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null, ...(game.locker ? { page: 'locker', locker: game.locker } : {}) }); };
+const redraw = () => { inRoom(); menu.draw({ ...set, ...app, snipers, purse, brush: { ...pen, by: null, tip: null, any: art.list.length > 0, full: art.full, sel: !!art.sel, base: art.last() }, pulls: set.coach, picNow: pictureOf(set.picture, set.fine), picAt: renderer.xr.isPresenting ? pic.at : null, picLate: pic.watch.share, picRate: renderer.xr.getSession()?.frameRate ?? null, copies: kept2.list, lost: kept2.lost, full: kept2.full, at: location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'Mac' : 'web', fix, arcade, daily: days, routes: routes2, lessons, juggles, floor: area.size ? `${area.size.w.toFixed(1)} by ${area.size.l.toFixed(1)} meters` : '', small2: scaleFor(area.size) < 1, shelf: { past: league.past, career: league.career, arcade, stars: coach.stars }, vr: renderer.xr.isPresenting, paused, talks: !talk.failed, mic: ANNOUNCERS[atMic], today: dayOf(), reacts, reads: reads2, climbs, weeks, records: records(), streak: streak(), kept: app.page === 'backup' ? BK.aboutText(BK.about(BK.from(localStorage))) : '', record: S.record(games), plan: league.plan, season: league.now, own1: league.own, mode: league.at, career: league.career, cplan: league.cplan, coach, you: reads(), aims: set.aims !== 'off', task: app.page === 'scout' && league.now ? taskText(taskNow()) : '', paints: PAINTS.map((_, i) => i).filter(i => owns(coach, 'paint', i)), past: league.past, league: teamsNow(), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: !game.locker && renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null, ...(game.locker ? { page: 'locker', locker: game.locker } : {}) }); };
 // Your dressing room (room.js): there while its page is open. The rink goes out of sight, and what you wear stands on its stand.
 const den = buildRoom(scene); let hid = null;
 function inRoom() {
@@ -490,8 +500,8 @@ function again() { const r = game.result, G = r?.match; if (!r) return; if (G) r
 /* Rounds with rules of their own: the goals to fix, puck storm and the three contests. They say what comes next (nextShot) and hear how it went (finish). */
 const quickly = () => (game.spree ? !!game.spree.rapid : !!drill().rapid || !!game.work?.bout); // no rest between the shots
 function startSpree(id) {
-  if (id === 'routes' && !renderer.xr.isPresenting) return; const level = id === 'daily' ? DAYS : set.level, L = LEVELS[level], S = id === 'daily' ? makeDaily({ day: dayOf(), was: dayIn(days, dayOf()) }) : id === 'routes' ? makeRoutes({ level, size: area.size }) : id === 'lesson' ? LS.makeLesson({ level, vr: renderer.xr.isPresenting, k: scaleFor(area.size) }) : id === 'juggle' ? JG.makeJuggle({ level }) : id === 'read' ? makeRead({ level }) : id === 'climb' ? makeClimb({ was: climbs.at(-1)?.[1] ?? null }) : id === 'fix' ? makeFix(fix.list) : id === 'storm' ? makeStorm({ level }) : makeSkill(id, { level }); if (id === 'fix' && !fix.list.length) { app.page = 'tofix'; return redraw(); } if (id === 'daily' && S.over()) return redraw();
-  lend({ drill: id === 'fix' ? set.drill : S.now().drill, level, forms: {}, styles: {}, style: 'mixed', speed: L.kmh, skate: L.skate, pass: L.pass }); startRound(); S.was = fix; Object.assign(game, { spree: S, total: Infinity, t: -1.8, back: { fix: 'tofix', storm: 'storm', read: 'read', climb: 'climb', routes: 'routes', daily: 'daily', lesson: 'lesson', juggle: 'juggle' }[id] ?? 'skills', redo: () => startSpree(id) }); score.hint(usual()); score.draw(S.title, id === 'fix' ? 'The same shots again' : S.now().name, '#ffd447'); if (id === 'lesson') { mentor.x = -1.9; if (set.vol.voice) { talk.use('coach'); talk.load(); } }
+  if (id === 'routes' && !renderer.xr.isPresenting) return; const level = id === 'daily' ? DAYS : set.level, L = LEVELS[level], S = id === 'daily' ? makeDaily({ day: dayOf(), was: dayIn(days, dayOf()) }) : id === 'routes' ? makeRoutes({ level, size: area.size }) : id === 'lesson' ? LS.makeLesson({ level, vr: renderer.xr.isPresenting, k: scaleFor(area.size) }) : id === 'juggle' ? JG.makeJuggle({ level, pause: set.pause }) : id === 'read' ? makeRead({ level }) : id === 'climb' ? makeClimb({ was: climbs.at(-1)?.[1] ?? null }) : id === 'fix' ? makeFix(fix.list) : id === 'storm' ? makeStorm({ level }) : makeSkill(id, { level }); if (id === 'fix' && !fix.list.length) { app.page = 'tofix'; return redraw(); } if (id === 'daily' && S.over()) return redraw();
+  lend({ drill: id === 'fix' ? set.drill : S.now().drill, level, forms: {}, styles: {}, style: 'mixed', speed: L.kmh, skate: L.skate, pass: L.pass }); startRound(); S.was = fix; Object.assign(game, { spree: S, total: Infinity, t: -1.8, back: { fix: 'tofix', storm: 'storm', read: 'read', climb: 'climb', routes: 'routes', daily: 'daily', lesson: 'lesson', juggle: 'juggle' }[id] ?? 'skills', redo: () => startSpree(id) }); score.hint(usual()); score.draw(S.title, id === 'fix' ? 'The same shots again' : S.now().name, '#ffd447'); if (id === 'lesson') { if (set.vol.voice) { talk.use('coach'); talk.load(); } }
 }
 // The next goal to fix, just as it was: the same drill, or the shooter out of a game.
 function nextFix() {
@@ -564,7 +574,7 @@ function toReader(S) {
   const vr = renderer.xr.isPresenting; if (S.id === 'read') { app.back = 'read'; app.lastRead = S.list; const r = roundOfRead(S.list, set.level, vr); reads2 = [...reads2, r].slice(-500); try { stash(READS, JSON.stringify(reads2)); } catch {} }
   else if (S.id === 'routes') { app.back = 'routes'; app.lastRoutes = S.list; if (S.list.length) { routes2 = [...routes2, roundOfRoutes(S.list, set.level)].slice(-500); try { stash(ROUTES, JSON.stringify(routes2)); } catch {} } }
   else if (S.id === 'lesson') { app.back = 'lesson'; app.lastLesson = S.list; app.lastVr = S.vr; if (S.list.length) { lessons = [...lessons, LS.roundOfLesson(S.list, set.level, S.vr)].slice(-500); try { stash(LS.LESSONS, JSON.stringify(lessons)); } catch {} } toMenu(); if (S.over()) coachSpeaks(LS.lastWords(S.list)); return; }
-  else if (S.id === 'juggle') { app.back = 'juggle'; app.lastJuggle = S.list.length ? JG.sumJuggle(S.list, S.gap) : null; if (S.list.length) { const best = JG.bestOf(juggles, set.level)?.[1] ?? -1; juggles = [...juggles, JG.roundOfJuggle(S.list, S.gap, set.level)].slice(-500); try { stash(JG.JUGGLE, JSON.stringify(juggles)); } catch {} if (S.over() && S.points > best) sound('news'); } }
+  else if (S.id === 'juggle') { app.back = 'juggle'; app.lastJuggle = S.list.length ? JG.sumJuggle(S.list, S.pause) : null; if (S.list.length) { const best = JG.bestOf(juggles, set.level, S.pause)?.[1] ?? -1; juggles = [...juggles, JG.roundOfJuggle(S.list, S.gap, set.level, S.pause)].slice(-500); try { stash(JG.JUGGLE, JSON.stringify(juggles)); } catch {} if (S.over() && S.points > best) sound('news'); } }
   else { app.back = 'climb'; const r = S.result(); app.lastClimb = r; if (r.whole) { climbs = [...climbs, roundOfClimb(r, vr)].slice(-500); try { stash(RISE, JSON.stringify(climbs)); } catch {} if (r.was != null && r.level > r.was) sound('news'); } } toMenu();
 }
 function startReact() {
@@ -600,7 +610,7 @@ function nextShot() {
   if (F?.exact) for (let n = 0; n < 9 && Math.abs(P.shot.kmh - set.speed) > 1.5; n++) { const s = newSeed(), Q = plan(s); if (Math.abs(Q.shot.kmh - set.speed) < Math.abs(P.shot.kmh - set.speed)) { P = Q; seed = s; } } // each one harder than the one before
   game.plan = P; game.recipe = { kind: 'drill', drill: set.drill, zones: D.zones, seed, o: how }; // the same seed gives the same shot again (tofix.js)
   if (F?.id === 'routes') { Object.assign(game, { active: team[P.shooter], shot: P.shot, miss: null, phase: 'route', rate }); marks.open(F.begin(P.shot.from)); return; } // first you move, then he shoots
-  if (F?.id === 'lesson') { Object.assign(game, { active: team[P.shooter], shot: P.shot, miss: null, phase: 'route', rate }); const say = F.opens(); marks.open(F.begin(P.shot.from)); marks.stood(null); mentor.side = P.shot.from.x > 0 ? -1 : 1; score.draw(F.line(), F.part().name, '#ffd447', F.vr ? 'Go and stand on the ring' : ''); coachSpeaks(say); return; }
+  if (F?.id === 'lesson') { Object.assign(game, { active: team[P.shooter], shot: P.shot, miss: null, phase: 'route', rate }); const say = F.opens(); marks.open(F.begin(P.shot.from)); marks.stood(null); score.draw(F.line(), F.part().name, '#ffd447', F.vr ? 'Go and stand on the ring' : ''); coachSpeaks(say); return; }
   for (const j in P.men) Object.assign(team[j], { play: P.men[j], t });
   game.active = team[P.shooter]; game.shot = P.shot; game.miss = null; game.phase = 'rush'; puck.show(true); puck.puck.rotation.set(0, 0, 0);
 }
@@ -613,13 +623,16 @@ function stepRoute(dt) {
   }
   if (S.marks.length) marks.step(dt, S.marks, S.on, S.now2?.inTime);
 }
-/* The goalie coach (lesson.js): one of the bodies in a track suit, beside you on the side the shot does not come from. */
-const mentor = { x: -1.9, side: -1, head: null, v: 0, man: null }, TRACK = [0x18222d, 0xd8212f, 0x18222d, 0xd8212f];
+/* The goalie coach (lesson.js): one of the bodies in a track suit, without a stick. He stands off to the side of your catcher, out of every lane, and stays there. */
+const mentor = { x: 4.3, z: -0.7, head: null, v: 0, on: false, yaw: 0, arms: null, clapped: 0 }, TRACK = [0x18222d, 0xd8212f, 0x18222d, 0x2c2320];
 const coachSpeaks = bits => { if (bits.length && set.vol.voice && set.sounds !== 'few') { talk.use('coach'); talk.speak({ bits, text: bits.join(' '), rank: 3, wait: false, size: 0 }); } };
 function mentorStep(dt) {
-  const b = bodies[REFS - 1], on = game.mode === 'play' && game.spree?.id === 'lesson'; if (!on) { if (mentor.man) { mentor.man = null; b.suit(null); b.show(false); } return; }
-  if (!mentor.man) { mentor.man = { s: 1, home: { x: mentor.x, z: -0.35 } }; b.suit(TRACK); b.near(0); b.show(true); } const to = mentor.side * 1.9, gap = to - mentor.x, v = Math.sign(gap) * Math.min(Math.abs(gap) * 3, 2.4), far = Math.abs(mentor.x) < 1.6; mentor.x += v * dt; const M = mentor.man; M.home.x = mentor.x; M.home.z += ((Math.abs(gap) > 0.6 || far ? -2.4 : -0.35) - M.home.z) * Math.min(1, dt * 2.5); // round you, not through you
-  const p = idlePose(M); movePlayer(b, { ...p, stride: Math.min(0.5, Math.abs(v) * 0.3), phase: clock * 3, lean: talk.busy() ? 0.03 * Math.sin(clock * 5) : 0 }, clock);
+  const b = bodies[REFS - 1], S = game.spree, on = game.mode === 'play' && S?.id === 'lesson'; if (!on) { if (mentor.on) { mentor.on = false; b.suit(null); b.show(false); b.shaft.visible = b.blade.visible = true; } return; }
+  const x = mentor.x * (set.gloveLeft ? -1 : 1), z = mentor.z, h = headPos(), says = talk.busy(), good = game.phase === 'after' && S.word?.ok, him = game.active?.pose, watch = !says && him && /^(rush|fly)$/.test(game.phase) ? { x: him.x, y: 0.6, z: him.z } : { x: h.x, y: 1.3, z: h.z };
+  const beat = Math.floor(clock / 1.5) % 3, way = good ? Math.sin(clock * 20) > 0 ? 'clap' : 'clap2' : says ? ['point', 'hips', 'write'][beat] : game.phase === 'route' && S.vr ? 'point' : 'crossed', P = standing(way), yaw = Math.atan2(watch.x - x, watch.z - z);
+  if (!mentor.on) { mentor.on = true; mentor.yaw = yaw; mentor.arms = structuredClone(P.arms); b.suit(TRACK); b.near(0); b.show(true); b.shaft.visible = b.blade.visible = false; }
+  const k = 1 - Math.exp(-dt * (good ? 24 : 7)); for (const n of ['L', 'R']) for (const c of ['x', 'y', 'z']) mentor.arms[n][c] += (P.arms[n][c] - mentor.arms[n][c]) * k; mentor.yaw += Math.atan2(Math.sin(yaw - mentor.yaw), Math.cos(yaw - mentor.yaw)) * (1 - Math.exp(-dt * 3));
+  movePlayer(b, { ...P, x, z, yaw: mentor.yaw, tall: 1, straight: 1, lean: 0.03 * Math.sin(clock * 0.5), look: watch, arms: mentor.arms, stick: null }, clock);
 }
 const stanceNow = from => { const h = headPos(), S = game.spree; return S.vr ? LS.stance({ from, head: { x: h.x, y: h.y, z: h.z, speed: mentor.v }, tall: game.standY, hands: { glove: inGear(gear.glove, POCKET).y, blocker: inGear(gear.blocker, BOARD).y }, k: S.k }) : null; };
 /* Two pucks (juggle.js): both shots are planned at once. The second man winds up while the first puck is on its way; when he lets go, his puck is the one that counts. */

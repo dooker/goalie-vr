@@ -1,10 +1,12 @@
 // The menu pages for the lesson with the goalie coach and for the two pucks. board.js hands in the brushes; lesson.js and juggle.js have what is on them.
 import { LEVELS } from './play.js';
 import { COACH, EACH, FAULTS, PARTS, sumLesson } from './lesson.js';
-import { GAP, PAIRS, bestOf } from './juggle.js';
+import { PAIRS, PAUSE, bestOf, cleanPause } from './juggle.js';
 import { wrap } from './notes.js';
 const SOFT = '#dbe8f0', RED = '#d8212f', YEL = '#ffd447', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91', ids = Object.keys(FAULTS);
-export function buildCoachPages({ text, fit, button }) {
+const BAR = { x: 330, w: 460 }; // the slider for the pause
+export const pauseAt = x => cleanPause(PAUSE.min + (x - BAR.x) / BAR.w * (PAUSE.max - PAUSE.min));
+export function buildCoachPages({ text, fit, button, area, hovered }) {
   const box = (g, x, y, w, h, c = DARK) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); };
   const left = (g, s, x, y, size, w, color = '#fff', weight = 600) => { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); };
   const lines = (g, s, x, y, size, w, color = SOFT, most = 3) => { g.font = `400 ${size}px system-ui, sans-serif`; const l = wrap(s, w, t => g.measureText(t).width).slice(0, most); l.forEach((t, i) => text(g, t, x, y + i * size * 1.25, size, color, 'left', 400)); return y + l.length * size * 1.25; };
@@ -26,18 +28,19 @@ export function buildCoachPages({ text, fit, button }) {
   }
 
   function juggle(g, s) {
-    const o = s.lastJuggle, best = bestOf(s.juggles, s.level), pct = v => (v == null ? '–' : v + '%'); text(g, 'Two-puck juggle', 50, 56, 54); if (best) text(g, `Best: ${best[1]} points`, 974, 58, 30, YEL, 'right'); levels(g, s, 98);
+    const o = s.lastJuggle, best = bestOf(s.juggles, s.level, s.pause), pct = v => (v == null ? '–' : v + '%'); text(g, 'Two-puck juggle', 50, 56, 54); if (best) text(g, `Best: ${best[1]} points`, 974, 58, 30, YEL, 'right'); levels(g, s, 98);
     if (o) {
       box(g, 50, 178, 924, 236); text(g, o.points, 76, 250, 100, YEL, 'left', 800); left(g, `of ${PAIRS * 3} points`, 76, 322, 30, 300, SOFT, 400); left(g, `Both saved: ${o.both} of ${o.pairs}`, 76, 368, 30, 300, '#fff', 600);
       [['First puck', o.first], ['Second puck', o.second]].forEach(([t, v], i) => { const y = 204 + i * 98; text(g, t, 420, y + 22, 28, SOFT, 'left', 400); g.fillStyle = '#0f2a3c'; g.fillRect(420, y + 44, 400, 26); g.fillStyle = i ? YEL : '#3f7aa3'; g.fillRect(420, y + 44, 400 * (v ?? 0) / 100, 26); text(g, pct(v), 950, y + 56, 44, '#fff', 'right', 800); });
       [['left', 'Pushing to your left', o.left], ['right', 'Pushing to your right', o.right]].forEach(([k, t, v], i) => { const x = 50 + i * 468, weak = o.left != null && o.right != null && v < (i ? o.left : o.right) - 10; box(g, x, 432, 456, 130, weak ? '#5b2430' : DARK); left(g, t, x + 24, 466, 29, 408, SOFT, 400); text(g, pct(v), x + 24, 522, 54, weak ? PINK : '#fff', 'left', 800); if (weak) text(g, 'Work on this side', x + 432, 524, 26, PINK, 'right', 600); });
-      fit(g, `At the end there were ${o.gap.toFixed(1)} seconds between the two shots.`, 512, 602, 30, 924);
+      
     } else {
       lines(g, 'One shot from one side, and right after it one from the other. Stop the first, forget it, get up and push across.', 50, 214, 34, 924, '#fff', 3);
       [['Both saved', '3 points', GREEN], ['One of them', '1 point', YEL], ['None', '0 points', PINK]].forEach(([t, p, c], i) => { const x = 50 + i * 312; box(g, x, 362, 300, 130); fit(g, t, x + 150, 404, 32, 270, '#fff', 600); fit(g, p, x + 150, 454, 40, 270, c, 800); });
-      fit(g, `${PAIRS} pairs. In ${LEVELS[s.level].name} you get ${GAP[s.level]} seconds, and less after every pair you stop.`, 512, 548, 29, 924); fit(g, 'Caught the first one? Open your hand again for the second.', 512, 594, 27, 924);
+      fit(g, `${PAIRS} pairs. Caught the first one? Open your hand again for the second.`, 512, 536, 28, 924);
     }
-    const list = s.juggles.filter(r => r[7] === s.level).slice(-12); if (list.length) { text(g, `Your rounds in ${LEVELS[s.level].name}, in points`, 50, 656, 26, SOFT, 'left', 400); list.forEach((r, i) => { const h = Math.max(4, 126 * r[1] / (PAIRS * 3)); g.fillStyle = r === best ? YEL : '#3f7aa3'; g.fillRect(50 + i * 77, 812 - h, 66, h); text(g, r[1], 83 + i * 77, 832, 24, '#fff', 'center', 400); }); } else fit(g, 'No round in this league yet.', 512, 730, 36, 924, '#fff', 600);
+    { const y = 616, at = BAR.x + BAR.w * (s.pause - PAUSE.min) / (PAUSE.max - PAUSE.min), on = hovered() === 'slide:pause'; area('slide:pause', BAR.x - 40, y - 44, BAR.w + 80, 88); text(g, 'Second puck after', 50, y, 30, '#fff', 'left'); g.fillStyle = '#0f2a3c'; g.beginPath(); g.roundRect(BAR.x, y - 9, BAR.w, 18, 9); g.fill(); g.fillStyle = YEL; g.beginPath(); g.roundRect(BAR.x, y - 9, Math.max(18, at - BAR.x), 18, 9); g.fill(); g.beginPath(); g.arc(at, y, on ? 28 : 24, 0, 7); g.fillStyle = '#fff'; g.fill(); text(g, `${s.pause.toFixed(1)} s`, 974, y, 42, YEL, 'right', 800); }
+    const list = s.juggles.filter(r => r[7] === s.level).slice(-12); if (list.length) { text(g, `Your rounds in ${LEVELS[s.level].name}, in points`, 50, 686, 25, SOFT, 'left', 400); list.forEach((r, i) => { const h = Math.max(4, 98 * r[1] / (PAIRS * 3)); g.fillStyle = r === best ? YEL : '#3f7aa3'; g.fillRect(50 + i * 77, 812 - h, 66, h); text(g, r[1], 83 + i * 77, 832, 24, '#fff', 'center', 400); }); } else fit(g, 'No round in this league yet.', 512, 756, 34, 924, '#fff', 600);
     foot(g, 'spree:juggle', o ? 'Again' : 'Start');
   }
   return { lesson, juggle };

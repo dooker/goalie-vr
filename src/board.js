@@ -8,7 +8,7 @@ import { buildPages } from './pages.js';
 import { buildExtraPages, volumeAt } from './extrapages.js';
 import { buildFunPages } from './funpages.js';
 import { buildPlayPages } from './playpages.js';
-import { buildCoachPages } from './coachpages.js';
+import { buildCoachPages, pauseAt } from './coachpages.js';
 import { buildPaintPage } from './paintpage.js';
 import { buildMoneyPage } from './moneypage.js';
 import { textOf } from './resume.js';
@@ -206,13 +206,13 @@ export function buildMenu(scene) {
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }), buildCoachPages({ text, fit, button }), buildMoneyPage({ text, fit, button }), buildPaintPage({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }) }));
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }), buildCoachPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), hovered: () => hover }), buildMoneyPage({ text, fit, button }), buildPaintPage({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }) }));
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,
     spot(uv) { return uv ? pages.spot(uv.x * W, (1 - uv.y) * H) : null; }, // where on the drawn ice, in metres
     at(uv) { if (!uv) return null; const x = uv.x * W, y = (1 - uv.y) * H; return buttons.findLast(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.id ?? null; },
-    slide(uv, id = 'shots') { return !uv ? null : id !== 'shots' ? volumeAt(uv.x * W) : clampShots(SHOTS.min + (uv.x * W - BAR.x) / BAR.w * (SHOTS.max - SHOTS.min)); },
+    slide(uv, id = 'shots') { return !uv ? null : id === 'slide:pause' ? pauseAt(uv.x * W) : id !== 'shots' ? volumeAt(uv.x * W) : clampShots(SHOTS.min + (uv.x * W - BAR.x) / BAR.w * (SHOTS.max - SHOTS.min)); },
     hover(id) { if (id !== hover) { hover = id; if (last) draw(last); } },
   };
   return api;

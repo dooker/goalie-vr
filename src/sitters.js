@@ -18,7 +18,9 @@ const LIST = {
   crossed: P({ tall: 1 }, [-0.1, 1.24, 0.27, 0.1, 1.19, 0.31]), point: P({ tall: 1, lean: -0.05 }, [0.24, 0.98, 0.12, -0.26, 1.5, 0.62]), shout: P({ tall: 1, pitch: 0.12 }, [0.11, 1.58, 0.26, -0.11, 1.58, 0.26]), hips: P({ tall: 1 }, [0.3, 1.04, -0.02, -0.3, 1.04, -0.02]), head: P({ tall: 1, look: { x: 0, y: 0.4, z: 3 } }, [0.17, 1.8, 0.02, -0.17, 1.8, 0.02]), write: P({ tall: 1, look: { x: 0, y: 0.7, z: 0.9 } }, [0.13, 1.14, 0.32, -0.03, 1.2, 0.36]),
 };
 for (let i = 0; i < STEPS; i++) { const a = i / STEPS * Math.PI * 2, s = Math.sin(a) * 0.16; LIST['walk' + i] = P({ tall: 0.95, stride: 0.34, phase: i / STEPS, look: { x: 0, y: 1.4, z: 9 } }, [0.3, 0.92, 0.12 - s, -0.29, 0.94, 0.16 + s], [[-0.34, 1.02, -0.42 + s], [-0.24, 0.86, 0.9 + s], [-0.02, 0.8, 0.98 + s]]); }
-export const NAMES = Object.keys(LIST), BENCHED = Object.values(LIST); const no = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+export const NAMES = Object.keys(LIST), BENCHED = Object.values(LIST); // one of these ways to stand, for somebody who is not on a bench (the goalie coach, main.js)
+export const standing = name => LIST[name];
+const no = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 // What they do: pictures, how many of them a second, and whether one flows into the next (a clap is quick).
 const CLIPS = { sit: [['sit', 'sit2'], 0.16], ahead: [['ahead', 'sit'], 0.05], low: [['low', 'sit2'], 0.04], drink: [['drink'], 1], talk: [['sit2', 'sit'], 0.5], stand: [['stand', 'ahead'], 0.08], cheer: [['up', 'up2'], 4.6], bang: [['bang', 'bang2'], 6.4], what: [['what', 'stand'], 1.1], clap: [['clap', 'clap2'], 7], crossed: [['crossed', 'hips'], 0.03], hips: [['hips', 'crossed'], 0.03], point: [['point', 'stand'], 0.7], shout: [['shout'], 1], head: [['head', 'hips'], 0.1], write: [['write'], 1], coach: [['crossed'], 1], still: [['hips'], 1], fists: [['up', 'up2'], 3.4], walk: [Array.from({ length: STEPS }, (_, i) => 'walk' + i), 8.4] };
 const COACH = new Set(['clap', 'crossed', 'hips', 'point', 'shout', 'head', 'write', 'coach', 'still', 'fists', 'walk']);
