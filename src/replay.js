@@ -51,6 +51,10 @@ export function buildReplay(scene) {
     },
     along(k) { trail.count = Math.round(dots * Math.min(1, Math.max(0, k))); }, // how much of the trail is there: 0..1
     close() { wall.visible = trail.visible = band.visible = false; },
+    // What is on the screen now, as a photo for the newspaper: black and white, a little harder.
+    photo(renderer) {
+      const px = new Uint8Array(W * H * 4), c = document.createElement('canvas'); c.width = W; c.height = H; renderer.readRenderTargetPixels(target, 0, 0, W, H, px); const g = c.getContext('2d'), I = g.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = ((H - 1 - y) * W + x) * 4, b = (y * W + x) * 4, v = 0.3 * px[a] + 0.59 * px[a + 1] + 0.11 * px[a + 2], k = Math.max(0, Math.min(255, (v - 128) * 1.18 + 122)); I.data[b] = k; I.data[b + 1] = k * 0.98; I.data[b + 2] = k * 0.93; I.data[b + 3] = 255; } g.putImageData(I, 0, 0); return c;
+    },
     // The frame loop calls this before the rink is drawn, with the gear where it was. The screen itself is not in the picture: it cannot show itself.
     draw(renderer, headless = false) { // headless: the goalie was on the bench
       const was = renderer.getRenderTarget(), xr = renderer.xr.enabled;

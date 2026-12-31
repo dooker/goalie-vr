@@ -2,6 +2,7 @@
 // None of it counts in Stats. The records are kept on their own.
 import { LEVELS } from './play.js';
 import { DRILLS } from './logic.js';
+import { cleanMoments } from './moments.js';
 export const ARCADE = 'goalie-trainer-arcade';
 const plural = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`;
 
@@ -48,11 +49,11 @@ export function makeSkill(id, { level }) {
 }
 
 /* ---------- records ---------- */
-// storm: the five best, [points, saves, wave, saves in a row, level, minutes since 1970]. skills: { 'alone:2': [value, medal] } for each contest and league.
+// moments: moments.js. storm: the five best, [points, saves, wave, saves in a row, level, minutes since 1970]. skills: { 'alone:2': [value, medal] } for each contest and league.
 const int = v => Number.isInteger(v) && v >= 0;
 export function cleanArcade(o) {
   const skills = {}; for (const { id } of SKILLS) LEVELS.forEach((_, l) => { const r = o?.skills?.[id + ':' + l]; if (Array.isArray(r) && r.length === 2 && r.every(int) && r[1] <= 3) skills[id + ':' + l] = r; });
-  return { storm: (Array.isArray(o?.storm) ? o.storm : []).filter(r => Array.isArray(r) && r.length === 6 && r.every(int) && LEVELS[r[4]]).sort((a, b) => b[0] - a[0]).slice(0, 5), skills };
+  return { storm: (Array.isArray(o?.storm) ? o.storm : []).filter(r => Array.isArray(r) && r.length === 6 && r.every(int) && LEVELS[r[4]]).sort((a, b) => b[0] - a[0]).slice(0, 5), skills, moments: cleanMoments(o?.moments) };
 }
 // Returns { book, first: it is a new record, was: the one before or null }.
 export function keepResult(A, r, now = Date.now()) {

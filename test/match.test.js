@@ -26,8 +26,8 @@ test('nobody jumps, leaves the ice or stands in the goalie', () => {
   const was = new Map(); let most = 0; play({ seed: 11, level: 5, each(M, ev, t) {
     for (const m of M.men) {
       const w = was.get(m), p = m.pose; for (const v of [m.x, m.z, p.yaw, p.puck.x, p.blade.th]) assert.ok(Number.isFinite(v), 'a number at ' + t);
-      if (m.on === 'ice') { if (M.owner === m && !m.act) assert.ok(!within(M.puck, 0.02), 'the puck in the boards at ' + t.toFixed(1)); assert.ok(!within(m, 0.1), `#${m.no} outside at ${t.toFixed(1)}`); if (w?.on === 'ice' && M.phase !== 'solo') { const v = Math.hypot(m.x - w.x, m.z - w.z) / DT; most = Math.max(most, v); assert.ok(v < 13, `#${m.no} jumped at ${t.toFixed(1)}: ${v.toFixed(1)} m/s`); const d = p.yaw - w.yaw; assert.ok(Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.2, 'turned at once at ' + t.toFixed(1)); } }
-      was.set(m, { x: m.x, z: m.z, yaw: p.yaw, on: m.on });
+      if (m.on === 'ice') { if (M.owner === m && !m.act) assert.ok(!within(M.puck, 0.02), 'the puck in the boards at ' + t.toFixed(1)); assert.ok(!within(m, 0.1), `#${m.no} outside at ${t.toFixed(1)}`); if (w?.on === 'ice' && M.phase !== 'solo' && w.phase !== 'solo') { const v = Math.hypot(m.x - w.x, m.z - w.z) / DT; most = Math.max(most, v); assert.ok(v < 13, `#${m.no} jumped at ${t.toFixed(1)}: ${v.toFixed(1)} m/s`); const d = p.yaw - w.yaw; assert.ok(Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.2, 'turned at once at ' + t.toFixed(1)); } }
+      was.set(m, { x: m.x, z: m.z, yaw: p.yaw, on: m.on, phase: M.phase });
     }
   } }); assert.ok(most > 5, 'they do skate');
 });

@@ -48,5 +48,5 @@ test('the three contests end when they should, and give medals', () => {
 });
 test('records: only the better one, for each league', () => {
   let A = cleanArcade(null), r = keepResult(A, { skill: 'hard', value: 90, medal: 2, level: 1 }); assert.ok(r.first); A = r.book; r = keepResult(A, { skill: 'hard', value: 80, medal: 1, level: 1 }); assert.ok(!r.first); assert.equal(r.was, 90); assert.equal(r.book, A); assert.deepEqual(medalsOf(A), [0, 1, 0]);
-  for (const points of [300, 900, 100, 500, 700, 200]) A = keepResult(A, { points, saves: 3, wave: 1, row: 2, level: 0 }, 6e7).book; assert.deepEqual(A.storm.map(s => s[0]), [900, 700, 500, 300, 200]); assert.deepEqual(cleanArcade(JSON.parse(JSON.stringify(A))), A); assert.deepEqual(cleanArcade({ storm: [[1]], skills: { 'x:1': [1, 1], 'hard:0': ['a', 9] } }), { storm: [], skills: {} });
+  for (const points of [300, 900, 100, 500, 700, 200]) A = keepResult(A, { points, saves: 3, wave: 1, row: 2, level: 0 }, 6e7).book; assert.deepEqual(A.storm.map(s => s[0]), [900, 700, 500, 300, 200]); assert.deepEqual(cleanArcade(JSON.parse(JSON.stringify(A))), A); assert.deepEqual(cleanArcade({ storm: [[1]], skills: { 'x:1': [1, 1], 'hard:0': ['a', 9] } }), { storm: [], skills: {}, moments: {} });
 });

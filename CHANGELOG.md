@@ -2,6 +2,29 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.31.0 (preview), 2026-12-31
+
+In a game:
+
+- **Big moments** (Extras): six games that begin when it counts, such as one goal up with 60 seconds left, five on three against you, or game seven in overtime. A bronze, silver or gold medal for each, in each league.
+- **Between the periods** you sit in the dressing room for 30 seconds. A board shows where the shots came from, the coach gives a tip, and you choose one change: block more shots, clear the crease, stay
+  back, go for goals, or stay out of the box. Your team then plays that way, and in the next break you see what came of it. Settings > Breaks turns it off.
+- **Scrums:** when you cover the puck with an attacker on top of you, your defenders step in. They push, the crowd roars, and sometimes somebody sits down for roughing. Push along with your blocker, but not too much.
+- **Your stick can go:** a hard bump knocks it out of your hand. Reach down for it, or wait until one of your men gives you his.
+
+Training:
+
+- **Crease routes** (Quick training, headset only): marks light up on the ice. Go to each and stand still; the shot comes right after the last one. It shows how often you were in place in time. The marks move closer together in a small play area.
+- **Shot of the day** (Extras): ten shots, the same for everyone on that date, one try. Compare your points with friends.
+
+Season and career:
+
+- **The morning paper** after every game: a headline, a picture of your best save or your worst goal, the other results and your place in the table.
+- **All-Star weekend:** have three stars from the scouts by the middle of a season of ten games or more and you are invited. Three contests against three other goalies, then a semifinal and a final, three on three against
+  the best scorers of the league. Nothing of it counts for the season; the winner gets a trophy and a new mask.
+
+The announcers and the crowd have something to say about scrums and lost sticks too.
+
 ## 0.30.0 (preview), 2026-12-31
 
 - **Six announcers, one for each kind of arena:** Mike (big arena), Old Eddie on local radio (old barn), Benny with too much coffee (small hall), Stella (glass hall), Arthur with his tea

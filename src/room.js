@@ -50,13 +50,13 @@ export function buildRoom(scene) {
     const group = new T.Group(), hall = new T.Mesh(new T.BufferGeometry(), new T.MeshLambertMaterial({ vertexColors: true })), gold = new T.Mesh(new T.BufferGeometry(), new T.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x9a9a9a, side: T.DoubleSide })), c = document.createElement('canvas'); c.width = 1024; c.height = 768; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const art = new T.MeshBasicMaterial({ map: tex, fog: false }), frames = FRAMES.map(([x, y, off = 0.06], i) => { const g = new T.PlaneGeometry(0.68, 0.51), uv = g.attributes.uv; for (let k = 0; k < 4; k++) uv.setXY(k, (uv.getX(k) + i % 2) / 2, (uv.getY(k) + 1 - Math.floor(i / 2)) / 2); const m = new T.Mesh(g, art); m.position.set(x, y, BACK + off); return m; });
     const lamps = new T.Mesh((() => { const P = pile(); for (const x of [-1.5, 1.5]) P.box(0xffffff, 0.2, 0.03, 2.6, x, HIGH - 0.03, -0.4); return P.done(); })(), new T.MeshBasicMaterial({ color: 0xfff6e6, fog: false }));
-    // the masks, five on each shelf; nobody is in them. The last one is the one you wear, on the stand
-    const heads = MASKS.slice(0, 10).map((m, i) => { const g = new T.Group(), H = buildHead(g, true); H.head.visible = true; g.position.set(SHELF.x + SHELF.w * (i % 5 + 0.5) / 5, SHELF.masks[Math.floor(i / 5)] + 0.205, SHELF.z + 0.06); g.rotation.y = Math.PI + 0.55 * (g.position.x - 0.4) / 2; group.add(g); return { id: m.id, g, H }; });
+    // the masks, six on each shelf; nobody is in them. The last one is the one you wear, on the stand
+    const heads = MASKS.slice(0, 12).map((m, i) => { const g = new T.Group(), H = buildHead(g, true); H.head.visible = true; g.position.set(SHELF.x + SHELF.w * (i % 6 + 0.5) / 6, SHELF.masks[Math.floor(i / 6)] + 0.205, SHELF.z + 0.06); g.rotation.y = Math.PI + 0.55 * (g.position.x - 0.4) / 2; group.add(g); return { id: m.id, g, H }; });
     const own = new T.Group(), H = buildHead(own, true); H.head.visible = true; const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.34, 12), new T.MeshLambertMaterial({ color: WOOD })); group.add(own, pole, hall, gold, lamps, ...frames); scene.add(group); return { group, hall, gold, frames, heads, own, H, pole, c, tex };
   }
   const ball = new T.Sphere(), hit = new T.Vector3();
   return {
-    get on() { return open; },
+    get on() { return open; }, get group() { return made?.group; },
     // paint: your team's colours, gear and mask: what you wear, has: whether a mask is yours, prizes: trophies.js, saves: the ones for the wall
     open({ paint, gear, mask, has, trophies, saves, left }) {
       made ??= make(); const R = made; open = true; R.group.visible = true; R.saves = saves; const key = JSON.stringify([paint, gear.jersey, mask, trophies, saves.map(o => o.id), left, MASKS.map(m => has(m.id))]); if (key === was) return; was = key;

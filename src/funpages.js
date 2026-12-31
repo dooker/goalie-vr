@@ -7,23 +7,26 @@ import { MASKS } from './masks.js';
 import { owns, howToGet } from './tasks.js';
 import { trophiesOf } from './trophies.js';
 import { titleOf } from './keeps.js';
+import { TEN, dayIn } from './daily.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
 export const onWall = keeps => [...keeps].sort((a, b) => b.kmh - a.kmh).slice(0, 4); // the four that hang on the wall of the dressing room
 export const METAL = ['#c98a55', '#d3dce2', '#ffcf3f']; // bronze, silver, gold
 
-export function buildFunPages({ text, fit, button, back, hovered }) {
+export function buildFunPages({ text, fit, button, back, hovered, end }) {
   const box = (g, x, y, w, h, c = DARK) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); };
   const left = (g, s, x, y, size, w, color = '#fff', weight = 600) => { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); };
   const medal = (g, x, y, r, m) => { g.beginPath(); g.arc(x, y, r, 0, 7); if (!m) { g.lineWidth = 3; g.strokeStyle = '#3f6480'; return g.stroke(); } g.fillStyle = METAL[m - 1]; g.fill(); g.lineWidth = r * 0.16; g.strokeStyle = 'rgba(11,34,51,.45)'; g.beginPath(); g.arc(x, y, r * 0.74, 0, 7); g.stroke(); };
 
-  // The four tiles.
+  // The six tiles.
   function extras(g, s) {
-    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length; text(g, 'Extras', 50, 60, 56);
-    [['page:tofix', 'Goals to fix', 'The goals you let in come back until you have stopped each one twice.', n ? `${n} ${n === 1 ? 'goal waits' : 'goals wait'} for you` : 'Nothing to fix right now', n ? YEL : SOFT],
-      ['page:storm', 'Puck storm', 'Faster and faster. Saves in a row multiply your points. Three goals and it is over.', best ? `Best: ${best[0]} points` : 'No record yet', best ? YEL : SOFT],
-      ['page:skills', 'Skills night', 'Breakaways, the hardest shot, and most saves in 60 seconds.', m.some(Boolean) ? `${m[2]} gold, ${m[1]} silver, ${m[0]} bronze` : 'No medals yet', m.some(Boolean) ? YEL : SOFT],
-      ['page:room', 'Your dressing room', 'Your gear, your masks, your trophies and your best saves.', all ? `${all} ${all === 1 ? 'trophy' : 'trophies'}` : 'An empty shelf, for now', all ? YEL : SOFT]].forEach(([id, name, about, say, c], i) => {
-      const y = 112 + i * 188; button(id, 50, y, 924, 174); text(g, name, 84, y + 46, 46); left(g, about, 84, y + 98, 29, 856, SOFT, 400); left(g, say, 84, y + 140, 32, 856, c);
+    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length, big = Object.values(s.arcade.moments), today = dayIn(s.daily, s.today), some = l => l.some(Boolean); text(g, 'Extras', 50, 60, 56);
+    [['page:moments', 'Big moments', ['One goal up, 60 seconds left.', 'Or five on three. Or game seven.'], big.length ? `${big.length} ${big.length === 1 ? 'medal' : 'medals'}, ${big.filter(v => v === 3).length} gold` : 'Six of them wait for you', big.length ? YEL : SOFT],
+      ['page:daily', 'Shot of the day', ['Ten shots, the same for', 'everyone today. One try.'], today ? today.marks.length === TEN ? `Today: ${today.points} points` : `${TEN - today.marks.length} shots to go` : 'Today’s ten are waiting', today?.marks.length === TEN ? SOFT : YEL],
+      ['page:storm', 'Puck storm', ['Faster and faster. Three', 'goals and it is over.'], best ? `Best: ${best[0]} points` : 'No record yet', best ? YEL : SOFT],
+      ['page:skills', 'Skills night', ['Breakaways, the hardest shot,', 'and 60 seconds of saves.'], some(m) ? `${m[2]} gold, ${m[1]} silver, ${m[0]} bronze` : 'No medals yet', some(m) ? YEL : SOFT],
+      ['page:tofix', 'Goals to fix', ['The goals you let in, until you', 'have stopped each one twice.'], n ? `${n} ${n === 1 ? 'goal waits' : 'goals wait'} for you` : 'Nothing to fix right now', n ? YEL : SOFT],
+      ['page:room', 'Your dressing room', ['Your gear, your masks and', 'your best saves.'], all ? `${all} ${all === 1 ? 'trophy' : 'trophies'}` : 'An empty shelf, for now', all ? YEL : SOFT]].forEach(([id, name, about, say, c], i) => {
+      const x = 50 + i % 2 * 468, y = 108 + Math.floor(i / 2) * 254; button(id, x, y, 456, 240); left(g, name, x + 26, y + 50, 44, 404, '#fff', 800); about.forEach((t, k) => left(g, t, x + 26, y + 104 + k * 36, 29, 404, SOFT, 400)); left(g, say, x + 26, y + 202, 31, 404, c);
     }); back(g);
   }
 
@@ -54,7 +57,7 @@ export function buildFunPages({ text, fit, button, back, hovered }) {
   // How a round ended.
   function funend(g, s) {
     const r = s.result, f = r.fun, best = r.best; text(g, f.title, 50, 62, 54); text(g, r.level, 974, 64, 30, SOFT, 'right', 400); let y = 330;
-    if (f.id === 'fix') {
+    if (f.id === 'moment') { end(g, f); y = 480; } else if (f.id === 'fix') {
       fit(g, f.fixed ? `${f.fixed} ${f.fixed === 1 ? 'goal' : 'goals'} fixed` : 'Not this time', 512, 160, 84, 924, f.fixed ? GREEN : '#fff', 800); fit(g, f.left ? `${f.left} still ${f.left === 1 ? 'waits' : 'wait'} for you.` : 'Nothing left to fix.', 512, 236, 36, 924);
       f.queue.forEach((q, i) => { const Y = 280 + i * 50, ok = q.stops >= STOPS; box(g, 50, Y, 924, 44); left(g, placeName(q.e), 72, Y + 24, 27, 260); left(g, fixText(q.e), 350, Y + 24, 25, 380, SOFT, 400); text(g, ok ? 'Fixed' : `${q.saved} of ${q.shots}`, 954, Y + 24, 27, ok ? GREEN : q.saved ? YEL : PINK, 'right'); }); y = 0;
     } else {

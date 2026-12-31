@@ -36,7 +36,7 @@ export function buildShow(scene, bodies, FACE, renderer) {
     // all: everybody is on the ice, and the benches are empty but for the coaches (the warm-up).
     open(mine, clubs, all = false) {
       if (!wore || clubs.some((c, i) => !sameKit(c, wore[i]))) { sat ??= buildBench(group, bodies, renderer); sat.dress(clubs); wore = clubs; walls.paint(clubs); } there ??= goalie(); const wear = cleanGear(null); for (const part in wear) { wear[part].make = MAKES.map(m => m.id).filter(id => id !== mine[part].make).at(-1); wear[part].name = clubs[0].name; }
-      dress(wear, clubs[0].paint); there.gear.wear(wear); there.head.wear(wear, MASKS[numberOf(clubs[0].name) % (MASKS.length - 2)].id); group.visible = true; there.gear.show(true); there.head.show(true); life = makeBenches({ front: frontNow() }); empty = all; this.benches(0, [], { phase: '', period: 0, puck: { x: 0, z: MID } });
+      dress(wear, clubs[0].paint); there.gear.wear(wear); there.head.wear(wear, MASKS[numberOf(clubs[0].name) % 8].id); group.visible = true; there.gear.show(true); there.head.show(true); life = makeBenches({ front: frontNow() }); empty = all; this.benches(0, [], { phase: '', period: 0, puck: { x: 0, z: MID } });
     },
     close() { group.visible = false; officials.forEach(o => o.show(false)); },
     // events: from match.js; S: see sitters.js. Never at the cost of the picture.

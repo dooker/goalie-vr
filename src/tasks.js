@@ -2,6 +2,7 @@
 import { ZONE_NAMES } from './logic.js';
 import { rng } from './dice.js';
 import { MASKS } from './masks.js';
+import { cleanLines } from './allstar.js';
 const between = (a, v, b) => Math.max(a, Math.min(b, Math.round(v))), th = n => ['first', 'second', 'third'][n - 1];
 export const shotsIn = long => 2 * long ** 0.75; // on your net, about, in a game of so many minutes
 // seed and day: the same game always has the same challenge. weak: where you let in most (scout.js); percent: how much you save of late, or null.
@@ -28,11 +29,11 @@ export function judge(t, log, over = false) {
 // at: after so many challenges. The last two masks are not for challenges: win a season, or reach the best league in a career.
 export const PRIZES = [{ at: 1, mask: 'stitches' }, { at: 2, paint: 12 }, { at: 3, mask: 'flames' }, { at: 5, set: 'gold' }, { at: 7, mask: 'tiger' }, { at: 9, paint: 13 }, { at: 11, mask: 'ice' }, { at: 14, set: 'aurora' }, { at: 17, mask: 'shark' }, { at: 20, paint: 14 }, { at: 24, mask: 'bolt' }, { at: 28, set: 'royal' }, { at: 32, paint: 15 }, { at: 40, mask: 'night' }];
 const count = n => (Number.isInteger(n) && n > 0 ? n : 0);
-export const cleanCoach = o => ({ done: count(o?.done), tried: Math.max(count(o?.tried), count(o?.done)), won: !!o?.won, pro: !!o?.pro }); // won: a season; pro: played in the best league
+export const cleanCoach = o => ({ done: count(o?.done), tried: Math.max(count(o?.tried), count(o?.done)), won: !!o?.won, pro: !!o?.pro, stars: cleanLines(o?.stars) }); // won: a season; pro: played in the best league; stars: your All-Star weekends (allstar.js)
 export const prizesAt = done => PRIZES.filter(p => p.at <= done), nextPrize = done => PRIZES.find(p => p.at > done) ?? null;
 // Is it yours? kind: mask, paint or set. What is not a prize always is.
 export function owns(coach, kind, id) {
-  if (kind === 'mask' && id === 'champion') return coach.won; if (kind === 'mask' && id === 'pro') return coach.pro; const p = PRIZES.find(p => p[kind] === id); return !p || p.at <= coach.done;
+  if (kind === 'mask' && id === 'champion') return coach.won; if (kind === 'mask' && id === 'pro') return coach.pro; if (kind === 'mask' && id === 'stars') return !!coach.stars?.some(l => l[2]); const p = PRIZES.find(p => p[kind] === id); return !p || p.at <= coach.done;
 }
-export function howToGet(coach, kind, id) { if (kind === 'mask' && id === 'champion') return 'Win a season'; if (kind === 'mask' && id === 'pro') return 'Play in SM-liiga'; const p = PRIZES.find(p => p[kind] === id), n = p ? p.at - coach.done : 0; return n > 0 ? `${n} more ${n === 1 ? 'challenge' : 'challenges'}` : ''; }
+export function howToGet(coach, kind, id) { if (kind === 'mask' && id === 'champion') return 'Win a season'; if (kind === 'mask' && id === 'pro') return 'Play in SM-liiga'; if (kind === 'mask' && id === 'stars') return 'Win the All-Star weekend'; const p = PRIZES.find(p => p[kind] === id), n = p ? p.at - coach.done : 0; return n > 0 ? `${n} more ${n === 1 ? 'challenge' : 'challenges'}` : ''; }
 export const maskName = id => MASKS.find(m => m.id === id)?.name;

@@ -27,6 +27,10 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Your coach pulls you: late for a sixth attacker, or for the other goalie; the others do it when a penalty is coming; and the setting](docs/coach.jpg)
 
+![Big moments, the dressing room between two periods, a scrum, and a stick on the ice](docs/moments.jpg)
+
+![The morning paper, All-Star weekend, the shot of the day, and crease routes](docs/weekend.jpg)
+
 ![Outdoor games: on a frozen lake and in an open stadium](docs/outdoors.jpg)
 
 ![In your crease: a man who bumps you, a puck to play, a goal under video review and a penalty shot](docs/crease.jpg)
@@ -232,6 +236,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   A routine save gets two quiet words, a great one is screamed, and a winner in overtime gets the works. The lines are recorded, so they sound the same on the headset and on a computer. They know the 30 teams of the game; a team
   with a name you typed is "the home team" or "the visitors".
 - **A warm-up before it**, if you like: 5, 7 or 10 minutes, the way a goalie coach, a team or a college does it. Your own team shoots at you, a new line in each part, and all the others are on the ice too: both teams warm up, each in its own half. Nothing counts, and B or Y starts the game at once. Choose it on the page of the game, or in the scouting report before a game of a season.
+- **Between two periods** you sit in the dressing room for up to 30 seconds: where the shots came from, a tip from the coach, and one change for your team. Each has a price, which is written on it. B or Y, or the red button, takes you back. Settings > Breaks turns it off.
+- **Scrums:** cover the puck with an attacker close and your defenders may step in. Push along with the blocker; more than two pushes, and your team may pay for it.
+- **Stick gone?** A bump can knock it out of your hand. Reach down and touch it with the blocker (on a computer: go down), or wait for a teammate to give you his.
 - **Loose puck?** Put the catcher down on it and close it: a whistle, and a face-off. Your stick can knock the puck off an attacker who comes close.
 - **You won:** your team skates to you one by one. Hold out a hand and tap gloves and helmets. B or Y ends it; on a computer the taps go by themselves.
 - **Leave and carry on:** a game is kept at every whistle. "Carry on" on the same page goes on from the last one, also after you closed the browser. Its highlights begin
@@ -253,6 +260,11 @@ Before each game, also in a career:
 - **Rivals:** one team from the start, others after close games, in the playoffs or when you used to play there. A louder crowd, more hits, more penalties.
 - **Your coach's challenge**, such as "Save 5 shots in a row". Doing it counts towards a prize: masks, colors and full sets, all listed under
   Settings > Your gear > Mask. You need not win the game for it.
+
+After each game, also in a career, **the morning paper** says what they think of you, with a picture from the game.
+
+**All-Star weekend:** in a season of ten games or more, three stars from the scouts by the middle get you an invitation on the season's page. Three contests against three other goalies, then a semifinal and a final, five minutes each, three on
+three against the league's best scorers. It does not count for the season. Winning on Sunday gives a mask and a trophy.
 
 ## A career
 
@@ -280,17 +292,22 @@ shots, and a score for wrist, snap, slap and backhand shots.
 **My level:** 20 shots. Each save makes the next one a little faster, each goal a good deal slower, until you stop about 85 of 100. That speed is your level; the page shows it
 week by week, and which league shoots like that.
 
+**Crease routes**, in the headset only: marks light up on the ice, two and later three for each shot. Go to each one and stand still on it. The last one is on the line of the shot, which comes at once: 2.7 seconds after the mark in U16,
+1.7 in SM-liiga. Best with 2.1 by 2.1 meters; with less room the marks move closer together.
+
 **Week by week**, a button in Stats: twelve weeks of save percentages, for all shots or for one place in the net, your records, and your days in a row.
 
 ## Extras
 
 "Extras" in the menu. None of these count in Stats.
 
+- **Big moments:** six games that begin when it counts: one goal up with a minute left, five on three, game seven in overtime, a last penalty kill, one goal down, and a shootout for the cup. Three medals each, in every league.
+- **Shot of the day:** ten shots, the same for everyone on that date, at the same speed. One try; when you leave you may go on later the same day with the shot you had come to. A save is worth 100 points and its speed, a catch 50 more.
 - **Goals to fix:** the goals you let in, in drills and games, wait in a list, up to 30. The same shots come back, at most ten in a round and three times each, until you have
   stopped each one twice. A goal from a game comes back with the shooter and the man who passed to him. Rebounds, and tips in games, are not kept.
 - **Puck storm:** every shot a little faster, and every 8 saves from somewhere new. Saves in a row count up to five times. Three goals and it is over.
 - **Skills night:** eight breakaways, the hardest shot you can stop, and as many saves as you can in 60 seconds. Bronze, silver and gold in each league.
-- **Your dressing room:** what you wear on a stand, ten masks in the cabinet (dark: not won yet), cups and medals, and your four hardest kept saves on the wall. Point at a mask
+- **Your dressing room:** what you wear on a stand, eleven masks in the cabinet (dark: not won yet), cups and medals, and your four hardest kept saves on the wall. Point at a mask
   and press to wear it, or at a save to watch it.
 
 ## Backup

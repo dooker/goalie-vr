@@ -7,6 +7,7 @@ import { PICTURES, pictureOf } from './picture.js';
 import { buildPages } from './pages.js';
 import { buildExtraPages, volumeAt } from './extrapages.js';
 import { buildFunPages } from './funpages.js';
+import { buildPlayPages } from './playpages.js';
 import { textOf } from './resume.js';
 import { hangCube } from './arena.js';
 const FONT = 'system-ui, sans-serif', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447';
@@ -43,7 +44,7 @@ export function buildMenu(scene) {
   function draw(state) {
     last = state; buttons = []; const { g } = p;
     g.fillStyle = NAVY; g.fillRect(0, 0, W, H); g.fillStyle = RED; g.fillRect(0, 0, W, 14);
-    const page = { settings, speeds, picture, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? state.result.fun ? pages.funend(g, state) : results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
+    const page = { settings, speeds, picture, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? state.result.fun ? pages.funend(g, state) : state.page === 'paper' && state.result.match?.paper ? pages.paper(g, state) : results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
     api.covered = !!(state.space || state.result); p.tex.needsUpdate = true;
   }
   function menu(g, s) {
@@ -92,13 +93,14 @@ export function buildMenu(scene) {
   const row = (g, title, y, list, h = 70) => { text(g, title, 50, y + h / 2, 32, '#dbe8f0', 'left', 400); const w = (730 - 14 * (list.length - 1)) / list.length; list.forEach(([id, t, on], i) => { button(id, 244 + i * (w + 14), y, w, h, on); fit(g, t, 244 + i * (w + 14) + w / 2, y + h / 2 + 1, 34, w - 24, '#fff', 600); }); };
   function settings(g, s) {
     text(g, 'Settings', 50, 72, 56);
-    row(g, 'Glove on', 104, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]], 62);
-    row(g, 'Go down', 174, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]], 62); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 256, 28, '#dbe8f0', 'left', 400);
-    row(g, 'Goal replay', 280, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']], 62);
-    row(g, 'Save replay', 350, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']], 62); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 432, 28, 730);
-    row(g, 'Pull me', 458, [['coach:off', 'Never', s.pulls === 'off'], ['coach:six', 'For a sixth man', s.pulls === 'six'], ['coach:on', 'Also on a bad day', s.pulls === 'on']], 62);
-    row(g, 'My crease', 528, [['crease:on', 'They crowd and bump me', s.crease !== 'off'], ['crease:off', 'They stay out', s.crease === 'off']], 62);
-    [['page:picture', 'Picture'], ['page:sound', 'Sound'], ['page:speeds', 'Speeds'], ['page:gear', 'Your gear'], ['page:cast', 'Other screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const wide = i === 6 ? 924 : 300, x = 50 + i % 3 * 312, y = 610 + Math.floor(i / 3) * 88; button(id, x, y, wide, 78); fit(g, t, x + wide / 2, y + 41, 38, wide - 30, '#fff', 600); }); back(g);
+    row(g, 'Glove on', 100, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]], 62);
+    row(g, 'Go down', 166, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]], 62); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 246, 27, '#dbe8f0', 'left', 400);
+    row(g, 'Goal replay', 266, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']], 62);
+    row(g, 'Save replay', 332, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']], 62); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 411, 27, 730);
+    row(g, 'Pull me', 432, [['coach:off', 'Never', s.pulls === 'off'], ['coach:six', 'For a sixth man', s.pulls === 'six'], ['coach:on', 'Also on a bad day', s.pulls === 'on']], 62);
+    row(g, 'My crease', 498, [['crease:on', 'They crowd and bump me', s.crease !== 'off'], ['crease:off', 'They stay out', s.crease === 'off']], 62);
+    row(g, 'Breaks', 564, [['rest:on', 'Dressing room, and a choice', s.rest !== 'off'], ['rest:off', 'Stay on the ice', s.rest === 'off']], 62);
+    [['page:picture', 'Picture'], ['page:sound', 'Sound'], ['page:speeds', 'Speeds'], ['page:gear', 'Your gear'], ['page:cast', 'Other screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const wide = i === 6 ? 924 : 300, x = 50 + i % 3 * 312, y = 642 + Math.floor(i / 3) * 77; button(id, x, y, wide, 69); fit(g, t, x + wide / 2, y + 36, 36, wide - 30, '#fff', 600); }); back(g);
   }
   // How sharp the picture is in the headset. picNow: what was chosen, or what auto thinks is right; picAt: what this visit to VR began with.
   function picture(g, s) {
@@ -193,15 +195,15 @@ export function buildMenu(scene) {
     const r = s.result, posts = r.log.filter(e => e.post).length, on = r.log.length - posts, pct = on ? Math.round(100 * r.saves / on) : 0; // off the post is not a shot on goal
     if (s.update) { button('update', 594, 44, 380, 90, false, YEL); text(g, `Get ${s.update}`, 784, 90, s.update.length > 8 ? 32 : 40, NAVY, 'center'); }
     const G = r.match; if (G) text(g, `${G.winner ? 'Won' : 'Lost'} ${G.score[1]}–${G.score[0]}${G.how ? ', ' + G.how : ''}`, 50, 95, G.how ? 66 : 84, G.winner ? '#5fd38a' : '#ff8a91'); else fit2(g, r.earn || `${pct}% saved`, 50, 95, 84, s.update ? 530 : 924, r.earn ? YEL : '#fff'); { const t = `${G ? `${pct}% saved, ` : ''}${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, average ${r.speed} km/h, ${r.level}${r.seen == null ? '' : `, puck seen ${Math.round(r.seen * 100)}%`}`, size = G ? 29 : r.seen == null ? 36 : 32; text(g, '', 0, 0, size, '#fff', 'left', 400); text(g, t, 50, 175, G ? Math.min(size, size * 715 / g.measureText(t).width) : size, '#dbe8f0', 'left', 400); }
-    const wide = G ? 924 : 730, tabs = [...(G ? [['stars', 'Stars'], ['coach', 'Coach'], ['sheet', 'Game']] : r.session ? [['session', 'Parts']] : []), ['main', 'Save %'], ['goals', 'Goals'], ['where', G || r.session ? 'Angle' : 'Position'], ['map', G || r.session ? 'Map' : 'Shot map'], ['bests', 'Saves']], step = wide / tabs.length, page = tabs.some(t => t[0] === s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); tabs.forEach(([id, t], i) => { button('page:' + id, 50 + i * step, 210, step - 8, 62, page === id); fit(g, t, 46 + (i + 0.5) * step, 242, 30, step - 22, '#fff', 600); });
+    const wide = G ? 924 : 730, tabs = [...(G ? [...(G.paper ? [['paper', 'Paper']] : []), ['stars', 'Stars'], ['coach', 'Coach'], ['sheet', 'Game']] : r.session ? [['session', 'Parts']] : []), ['main', 'Save %'], ['goals', 'Goals'], ['where', G || r.session ? 'Angle' : 'Position'], ['map', G || r.session ? 'Map' : 'Shot map'], ['bests', 'Saves']], step = wide / tabs.length, page = tabs.some(t => t[0] === s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); tabs.forEach(([id, t], i) => { button('page:' + id, 50 + i * step, 210, step - 8, 62, page === id); fit(g, t, 46 + (i + 0.5) * step, 242, 30, step - 22, '#fff', 600); });
     if (!['map', 'bests', 'sheet', 'stars', 'coach', 'session'].includes(page)) { const y = G ? 142 : 210, h = G ? 56 : 62; button(every ? 'span:round' : 'span:all', 784, y, 190, h, every); fit(g, 'All my rounds', 879, y + h / 2 + 1, 30, 170, '#fff', 600); }
     if (page === 'stars') pages.stars(g, s); else if (page === 'coach' || page === 'session') extra[page](g, s); else if (page === 'sheet') pages.sheet(g, s); else if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
     else goals(g, every ? s.places : r.log.reduce((n, e) => { if (e.place) n[e.place] = (n[e.place] ?? 0) + 1; return n; }, {}), r.gloveLeft);
-    button('again', 50, 850, 450, 126, false, RED); fit(g, G?.cup ? 'On with the World Cup' : G?.season ? G.career ? 'On with your career' : 'On with the season' : r.earn ? 'On with your career' : 'Again', 275, s.vr ? 898 : 914, 48, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 275, 948, 28, '#ffd0d3', 'center', 400);
+    button('again', 50, 850, 450, 126, false, RED); fit(g, G?.star ? 'On with the weekend' : G?.cup ? 'On with the World Cup' : G?.season ? G.career ? 'On with your career' : 'On with the season' : r.earn ? 'On with your career' : 'Again', 275, s.vr ? 898 : 914, 48, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 275, 948, 28, '#ffd0d3', 'center', 400);
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover }));
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }));
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,
