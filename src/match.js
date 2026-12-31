@@ -13,7 +13,8 @@ import { LEVELS, CARRY, SHOTS_BY, clamp, smooth, build, readKeys, readPath, read
 
 export const LENGTHS = [5, 10, 15, 20], MINOR = 120, EXTRA = 300; // minutes in a period; seconds of a penalty and of overtime
 export const MID = (RINK.near + RINK.far) / 2, NET_U = GOAL_Z - MID, BLUE_U = NET_U - 17.5, DOTS = { x: 6.7, end: NET_U - 6.1, blue: NET_U - 19 };
-export const BENCH = { x: RINK.x, us: MID + 7, them: MID - 7, long: 9 }, BOX = { x: -RINK.x - 1.1, us: MID + 3, them: MID - 3 }; // benches on the goalie's right, the penalty box across from them
+export const BENCH = { x: RINK.x, us: MID + 7, them: MID - 7, long: 9, floor: 0.2 }, BOX = { x: -RINK.x - 1.1, us: MID + 3, them: MID - 3 }; // benches on the goalie's right, the penalty box across from them
+export const TUNNEL = { us: MID + 14.2, them: MID - 14.2, wide: 3, high: 2.45 }; // the way to the dressing rooms, through the stand next to each bench (tunnels.js)
 export const ROSTER = [[['28', '29', '23', '14', '91'], ['10', '17', '71', '4', '25'], ['19', '86', '13', '7', '33']], [['62', '19', '77', '44', '55'], ['21', '9', '38', '5', '6'], ['16', '27', '93', '3', '24']]];
 const BARE = { before: POSTS, now: POSTS, pocket: null, open: false }; // your net without you
 const SIXTH = '88', ROLES = { 6: ['C', 'LW', 'RW', 'LD', 'RD', 'X'], 5: ['C', 'LW', 'RW', 'LD', 'RD'], 4: ['C', 'LW', 'LD', 'RD'], 3: ['C', 'LD', 'RD'] };
@@ -478,7 +479,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   }
   M.go = () => { if (M.phase === 'break') M.wait = 0; }; // no longer waiting for the next period
   M.step = (dt, goalie = null) => {
-    const eye = goalie?.now.find(s => s.name === 'mask') ?? goalie?.now.find(s => s.name === 'body'); M.eye = eye ? { x: eye.c.x, z: eye.c.z } : null; events = later; later = []; M.t += dt; if (M.phase === 'break') { if ((M.wait -= dt) <= 0) shootout || M.toSo ? startShootout() : nextPeriod(); }
+    const eye = goalie?.now.find(s => s.name === 'mask') ?? goalie?.now.find(s => s.name === 'body'); M.eye = eye ? { x: eye.c.x, z: eye.c.z } : null; events = later; later = []; M.t += dt; if (M.phase === 'break') { if (M.period && !M.toSo) for (const m of men) if (m.on === 'ice' && !m.leave) { m.leave = 'bench'; m.act = m.keys = m.go = null; } /* off to the dressing rooms */ if ((M.wait -= dt) <= 0) shootout || M.toSo ? startShootout() : nextPeriod(); }
     if (/live|dead|pre|face/.test(M.phase)) walk(dt); // also after a whistle: nobody waits on the bench for the next faceoff
     if (M.phase === 'live') {
       M.clock -= dt; for (const c of M.calls) if (c.left > 0 && boxed(c.team).includes(c) && (c.left -= dt) <= 0) { c.left = 0; fill(c.team); }

@@ -13,6 +13,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![A game as the goalie sees it: two teams, the officials, the benches and the scoreboard](docs/screenshot.jpg)
 
+![The benches after a goal, a team leaving through its tunnel, the crowd after a big save and after a soft goal](docs/benches.jpg)
+
 ![The show before a game: both teams in the dark arena, their names on the ice](docs/show.jpg)
 
 ![The scouting report before a game, the offers after a season, the three stars, and the masks you can win](docs/career.jpg)
@@ -177,10 +179,11 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   the save the same way, until the next shot. Settings > Goal replay (off, once, until I stop it) and Save replay. On screen: the buttons, or Enter.
 - Keep a save to watch it again later: A or X while it is shown, or Saves in the results, where the six best of the round are. Saves in
   the menu has all you kept (up to 24): watch one, watch all, or delete. They stay in this browser.
+- Settings > Picture: how sharp the picture is in the headset. Automatic finds what yours can keep up with; choose Smooth if it stutters.
 - Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
 - Same shot again: A or X while a goal of a drill is shown. It is for practice and does not count. In the results, B or Y (Enter on screen) starts the same again.
-- Settings > Sound and commentator: how loud the crowd, the music, the shots and the commentator are.
+- Settings > Sound: how loud the crowd, the music, the shots and the commentator are.
 - Side button of the stick hand, in a game: pass the puck in front of you to where you look; a quick sweep of the stick does it too. Side button of the catcher hand: point at an
   attacker, and your nearest defender takes him. On screen the right mouse button does both, on a phone "Pass it".
 - B or Y while a goal against you is shown in a game: ask for a video review, once a game.
@@ -197,6 +200,8 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 
 - **Teams:** eight ready sets of colours, or one each for jersey, stripes, pants and helmet. They count in the drills too. When both look alike, the
   others wear a second jersey. Each team has its own level: the better one has the puck more and shoots more.
+- **The hall reacts:** the benches follow the puck, bang their sticks and jump up; between two periods the teams leave through their tunnels. The home crowd claps and cheers
+  for a big save, and boos after a soft goal or in a bad game.
 - **Logo, arena and playstyle** (a button on the team's page): twelve logos, four kinds of hall with their own made-up sponsors, and six ways to play. The playstyle sets
   how much they shoot, pass and hit, how they defend and how their power play stands: the picture on the page shows it.
 - **Where:** your ice, theirs, a frozen lake or an open stadium. It snows outside, the sun is low, and it is your ice. The crowd is for the home team: it cheers, boos and sings, and the ultras stand behind the far net.
@@ -386,7 +391,8 @@ No real brands are included. What you type stays in the headset.
 - `src/logic.js`: drills, shot zones, speeds, size of the body and pads
 - `src/play.js`: how shooters skate, deke, fake and shoot, the levels (`LEVELS`) and shooting early or late (`STYLES`)
 - `src/team.js`: drills with several players: who stands where, passes, one-timers, screens and defenders; formations in `FORMS`
-- `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies and the benches
+- `src/match.js`: the game: rules, clock, what every player does with and without the puck, the other goalie, the officials; `src/show.js`: their bodies; `src/sitters.js`: what those on the benches do, `src/bench.js` draws them
+- `src/picture.js`: how sharp the picture is (`PICTURES`) and how automatic decides; `src/mirror.js`: what the ice mirrors; `src/net.js`, `src/tunnels.js`, `src/ads.js`, `src/spray.js`: nets, tunnels, the pictures of the sponsors, snow
 - `src/brain.js`: what a player sees and decides: which pass is safe, where the free ice is, how to get open, when to take risks
 - `src/outdoors.js`: the open sky: sun, snow, woods, masts and breath
 - `src/reader.js`: reading the shot, and my level; `src/vault.js`: which copies of your progress are kept, `src/shelf.js`: where

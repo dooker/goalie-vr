@@ -2,6 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.29.0 (preview), 2026-12-31
+
+- **A sharper picture:** Settings > Picture. Smooth, sharp (44 % more points) or finest (twice as many). Automatic, the usual choice, watches how many pictures come late in your headset
+  and goes down or up a step by itself. The page shows how well yours keeps up. A new number of points counts from the next time you enter VR.
+- **Nicer ice and light:** the ice mirrors the hall and the nearest players, there is snow along the boards and at the skates of whoever brakes hard, the nets have round pipes and
+  real cord, and light catches the edges of the players.
+- **The benches are alive:** ten players and three coaches on each. They follow the puck, talk and drink, bang their sticks for a big save, jump up for a goal and hang their
+  heads after one against. The coaches walk up and down, point and shout.
+- **Tunnels:** each team has its own, with its name and logo. Between two periods both teams leave through it and come back.
+- **The crowd judges you:** a big save brings cheers, clapping hands and a beat to clap along to. After a soft goal, several in a row or a bad period they boo. When a game is
+  lost late, some go home. When you play away it is the other way round.
+- **36 sponsors** (16 before), with pictures of their own: on boards that change after a whistle, on bands of light that run round the hall, and on the walls.
+
 ## 0.28.0 (preview), 2026-12-31
 
 - **Your progress is safe:** after every game and round the game makes a copy by itself, and keeps the one that got furthest in each season. When a season is gone, the menu offers

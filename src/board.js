@@ -3,6 +3,7 @@ import * as T from 'three';
 import { DRILLS, FOLDERS, inFolder, SHOTS, clampShots, PLACES, OPEN_NET, NET_W, NET_H, LANES, ON_ANGLE } from './logic.js';
 import { byPlace, byAngle, SOME } from './stats.js';
 import { LEVELS, STYLES, SPEEDS } from './play.js';
+import { PICTURES, pictureOf } from './picture.js';
 import { buildPages } from './pages.js';
 import { buildExtraPages, volumeAt } from './extrapages.js';
 import { buildFunPages } from './funpages.js';
@@ -42,7 +43,7 @@ export function buildMenu(scene) {
   function draw(state) {
     last = state; buttons = []; const { g } = p;
     g.fillStyle = NAVY; g.fillRect(0, 0, W, H); g.fillStyle = RED; g.fillRect(0, 0, W, 14);
-    const page = { settings, speeds, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? state.result.fun ? pages.funend(g, state) : results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
+    const page = { settings, speeds, picture, cast, ...pages }[state.page]; state.space ? space(g, state) : state.result ? state.result.fun ? pages.funend(g, state) : results(g, state) : page && state.page !== 'spot' ? page(g, state) : menu(g, state);
     api.covered = !!(state.space || state.result); p.tex.needsUpdate = true;
   }
   function menu(g, s) {
@@ -97,7 +98,13 @@ export function buildMenu(scene) {
     row(g, 'Save replay', 350, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']], 62); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 432, 28, 730);
     row(g, 'Pull me', 458, [['coach:off', 'Never', s.pulls === 'off'], ['coach:six', 'For a sixth man', s.pulls === 'six'], ['coach:on', 'Also on a bad day', s.pulls === 'on']], 62);
     row(g, 'My crease', 528, [['crease:on', 'They crowd and bump me', s.crease !== 'off'], ['crease:off', 'They stay out', s.crease === 'off']], 62);
-    [['page:speeds', 'Speeds'], ['page:sound', 'Sound and commentator'], ['page:gear', 'Your gear'], ['page:cast', 'Show on another screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const x = 50 + i % 2 * 468, y = 610 + Math.floor(i / 2) * 88; button(id, x, y, 456, 78); fit(g, t, x + 228, y + 41, 38, 420, '#fff', 600); }); back(g);
+    [['page:picture', 'Picture'], ['page:sound', 'Sound'], ['page:speeds', 'Speeds'], ['page:gear', 'Your gear'], ['page:cast', 'Other screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const wide = i === 6 ? 924 : 300, x = 50 + i % 3 * 312, y = 610 + Math.floor(i / 3) * 88; button(id, x, y, wide, 78); fit(g, t, x + wide / 2, y + 41, 38, wide - 30, '#fff', 600); }); back(g);
+  }
+  // How sharp the picture is in the headset. picNow: what was chosen, or what auto thinks is right; picAt: what this visit to VR began with.
+  function picture(g, s) {
+    text(g, 'Picture', 50, 72, 56);
+    [['auto', 'Automatic', `As sharp as your headset can keep up with. Now: ${PICTURES[pictureOf('auto', s.fine)].name.toLowerCase()}.`], ['smooth', 'Smooth', 'The lightest. Choose it if the picture stutters.'], ['sharp', 'Sharp', '44 % more points, and sharper towards the edges.'], ['finest', 'Finest', 'Twice the points. May be too much for a Quest 2.']].forEach(([id, name, about], i) => { const y = 120 + i * 138; button('picture:' + id, 50, y, 924, 124, s.picture === id); text(g, name, 86, y + 44, 42); fit2(g, about, 86, y + 92, 30, 850, '#dbe8f0'); });
+    const lines = [s.picAt && s.picAt !== s.picNow ? `Leave VR and come back to see it: you still have ${PICTURES[s.picAt].name.toLowerCase()}.` : 'It changes how many points are drawn, not how the game plays.', s.picLate == null ? 'After a few minutes of play you see here how well it keeps up.' : `${s.picRate ? Math.round(s.picRate) + ' pictures a second, ' : ''}${s.picLate < 0.005 ? 'none of them' : (s.picLate * 100).toFixed(s.picLate < 0.1 ? 1 : 0) + ' % of them'} late.`]; lines.forEach((t, i) => fit2(g, t, 50, 716 + i * 54, 32, 924, '#dbe8f0')); back(g, 'page:settings');
   }
   // How fast everything goes. A league sets all three; + and - change one.
   function speeds(g, s) {

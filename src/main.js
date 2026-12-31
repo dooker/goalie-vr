@@ -23,10 +23,12 @@ import { buildTape, buildDeck, clip, piece, SHOW, SLOTS as AT } from './tape.js'
 import { KEEPS, MOST, worth, best, isBig, titleOf, pack, unpack, readKeeps } from './keeps.js';
 import { NOTES, NOTE_MAX, noteOf, addNote, cleanNotes } from './notes.js';
 import { buildWorld, buildPuck } from './world.js';
-import { walls, crowdMoves } from './arena.js';
+import { walls, crowdMoves, calmCrowd, turnBoards } from './arena.js';
+import { reflect } from './mirror.js';
 import { hallKey, outsideOf } from './halls.js';
 import { weather, isOut } from './outdoors.js';
 import { makeFans } from './fans.js';
+import { PICTURES, cleanAuto, learn, makeWatch, pictureOf } from './picture.js';
 import { buildGear, POCKET, CUFF, BOARD } from './gear.js';
 import { SQUAD, REFS, loadPlayers, movePlayer } from './player.js';
 import { buildMenu, buildScoreboard } from './board.js';
@@ -34,6 +36,7 @@ import * as V from './version.js';
 import { murmur, wind, cheer, whistle, boo, ooh, applause, clap, drum, sung, VOWELS } from './crowd.js';
 import { makeMatch, mmss, onPuck, LENGTHS, MID, PULL, PLAY, REVIEW, ROSTER, BENCH } from './match.js';
 import { buildShow } from './show.js';
+import { buildSpray } from './spray.js';
 import { makeWarmup, ALL } from './warmup.js';
 import { buildFlock } from './flock.js';
 import { buildIntro } from './intro.js';
@@ -67,7 +70,7 @@ import { ARCADE, cleanArcade, keepResult, makeSkill, makeStorm } from './arcade.
 const $ = id => document.getElementById(id);
 const renderer = new T.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1);
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
 document.body.prepend(renderer.domElement);
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1, 0.05, 90);
 camera.position.set(0, 1.6, 0);
@@ -89,8 +92,9 @@ const ME = Math.random().toString(36).slice(2, 10), kept2 = { list: [], lost: nu
 const behind = () => { try { return localStorage.getItem(VA.LAST) !== mark; } catch { return false; } }, catchUp = () => { if (!behind() || game.mode === 'play') return false; location.reload(); return true; };
 function stash(k, v) { if (behind()) copyNow(true); try { localStorage.setItem(k, v); delete kept2.miss[k]; } catch (e) { if (!k.startsWith(VA.FILM)) { kept2.miss[k] = v; kept2.full = true; copyNow(); } throw e; } mark = `${ME}:${Date.now()}`; try { localStorage.setItem(VA.LAST, mark); } catch { mark = localStorage.getItem(VA.LAST); } }
 const KEY = 'goalie-trainer-v1'; // the app's first name; a new key would lose everyone's results
-const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms: {}, style: 'mixed', styles: {}, goals: {}, own: {}, gear: null, sounds: 'real', gloveLeft: true, tapDown: false, replay: 'loop', review: 'on', angle: 'on', seen: {}, best: {}, game: { minutes: 5, periods: 3 }, intro: 'full', prep: null, clubs: null, mask: 'usual', aims: 'on', coach: 'on', crease: 'on', vol: null }; // coach: takes you out for a sixth man (six), and also when you play badly (on); replay: off, once or loop; review: a button shows the last save again; angle: say after a shot whether you stood right; aims: the other coach goes for your weak spot; seen: the hidden puck, for each level
+const set = { drill: 'warmup', shots: L.SHOTS.usual, speed: 60, level: 0, forms: {}, style: 'mixed', styles: {}, goals: {}, own: {}, gear: null, sounds: 'real', gloveLeft: true, tapDown: false, replay: 'loop', review: 'on', angle: 'on', seen: {}, best: {}, game: { minutes: 5, periods: 3 }, intro: 'full', prep: null, clubs: null, mask: 'usual', aims: 'on', coach: 'on', crease: 'on', vol: null, picture: 'auto', fine: null }; // coach: takes you out for a sixth man (six), and also when you play badly (on); replay: off, once or loop; review: a button shows the last save again; angle: say after a shot whether you stood right; aims: the other coach goes for your weak spot; seen: the hidden puck, for each level
 try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+if (set.fine) set.fine = cleanAuto(set.fine);
 if (!L.DRILLS.some(d => d.id === set.drill)) set.drill = 'warmup';
 set.shots = L.clampShots(set.shots); set.best = set.best || {}; set.forms ||= {}; set.styles ||= {}; set.goals ||= {}; set.own = cleanOwn(set.own, L.DRILLS); setOwn(set.own); set.gear = cleanGear(set.gear); set.mask = maskOf(set.mask).id; if (set.aims !== 'off') set.aims = 'on'; if (!['off', 'six'].includes(set.coach)) set.coach = 'on'; if (set.crease !== 'off') set.crease = 'on'; const wearAll = () => { gear.wear(set.gear); replay.head.wear(set.gear, set.mask); }; wearAll(); if (!STYLES.some(s => s.id === set.style)) set.style = 'mixed'; if (!['off', 'once'].includes(set.replay)) set.replay = 'loop'; if (set.review !== 'off') set.review = 'on'; if (set.angle !== 'off') set.angle = 'on'; if (!set.seen || typeof set.seen !== 'object') set.seen = {};
 set.vol = cleanVolume(set.vol); set.prep = cleanPrep(set.prep); set.clubs = cleanClubs(set.clubs); if (!['short', 'off'].includes(set.intro)) set.intro = 'full'; // the two teams: [the others, yours]
@@ -291,7 +295,7 @@ const app = { folder: null, shown: null, span: 'round', seen: null, about: 'all'
 // how each attacker of the chosen drill and formation plays: his own way, or like all the others
 const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id = formId()) => set.drill + ':' + (id ?? ''), styleOf = i => set.styles[styleKey()]?.[i] ?? set.style;
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
-const redraw = () => { inRoom(); menu.draw({ ...set, ...app, pulls: set.coach, copies: kept2.list, lost: kept2.lost, full: kept2.full, at: location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'Mac' : 'web', fix, arcade, shelf: { past: league.past, career: league.career, arcade }, vr: renderer.xr.isPresenting, paused, talks: !talk.failed, today: dayOf(), reacts, reads: reads2, climbs, weeks, records: records(), streak: streak(), kept: app.page === 'backup' ? BK.aboutText(BK.about(BK.from(localStorage))) : '', record: S.record(games), plan: league.plan, season: league.now, own1: league.own, mode: league.at, career: league.career, cplan: league.cplan, coach, you: reads(), aims: set.aims !== 'off', task: app.page === 'scout' && league.now ? taskText(taskNow()) : '', paints: PAINTS.map((_, i) => i).filter(i => owns(coach, 'paint', i)), past: league.past, league: teamsNow(), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null }); };
+const redraw = () => { inRoom(); menu.draw({ ...set, ...app, pulls: set.coach, picNow: pictureOf(set.picture, set.fine), picAt: renderer.xr.isPresenting ? pic.at : null, picLate: pic.watch.share, picRate: renderer.xr.getSession()?.frameRate ?? null, copies: kept2.list, lost: kept2.lost, full: kept2.full, at: location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'Mac' : 'web', fix, arcade, shelf: { past: league.past, career: league.career, arcade }, vr: renderer.xr.isPresenting, paused, talks: !talk.failed, today: dayOf(), reacts, reads: reads2, climbs, weeks, records: records(), streak: streak(), kept: app.page === 'backup' ? BK.aboutText(BK.about(BK.from(localStorage))) : '', record: S.record(games), plan: league.plan, season: league.now, own1: league.own, mode: league.at, career: league.career, cplan: league.cplan, coach, you: reads(), aims: set.aims !== 'off', task: app.page === 'scout' && league.now ? taskText(taskNow()) : '', paints: PAINTS.map((_, i) => i).filter(i => owns(coach, 'paint', i)), past: league.past, league: teamsNow(), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null }); };
 // Your dressing room (room.js): there while its page is open. The rink goes out of sight, and what you wear stands on its stand.
 const den = buildRoom(scene); let hid = null;
 function inRoom() {
@@ -305,7 +309,7 @@ function inRoom() {
   } catch (e) { console.warn('dressing room:', e.message); leaveRoom(); app.page = 'extras'; } // never at the cost of the picture
 }
 function leaveRoom() { if (!hid && !den.on) return; den.close(); hid?.forEach(o => { o.visible = true; }); hid = null; gear.bodied = renderer.xr.isPresenting; gear.show(false); dress(); }
-function setMode(m) {
+function setMode(m) { if (m !== 'play') calmCrowd();
   if (m !== 'menu') leaveRoom();
   if (m !== 'play') { intro.close(); standOff(); if (game.work?.bout) { flock.close(); cast = null; } silence(); giveBack(); game.react = game.work = game.spree = null; lights.close(); glass.close(); } game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play' || m === 'show'; replay.close(); if (m !== 'play') { game.match = null; show.close(); crowd(0); $('stop').textContent = 'Stop round'; $('again').textContent = 'Watch it again'; game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
   seat2(false); game.cut2 = null; intro.veil(0); rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
@@ -367,7 +371,7 @@ function press(id) {
   if (id.startsWith('man:')) { const i = id.slice(4); set.styles[styleKey()] = { ...set.styles[styleKey()], [i]: nextStyle(styleOf(i)) }; }
   if (id.startsWith('sounds:')) set.sounds = id.slice(7);
   if (id.startsWith('hand:')) set.gloveLeft = id === 'hand:left';
-  if (id.startsWith('replay:')) set.replay = id.slice(7); if (id.startsWith('review:')) set.review = id.slice(7); if (id.startsWith('coach:')) set.coach = id.slice(6); if (id.startsWith('crease:')) set.crease = id.slice(7); if (id.startsWith('angle:')) set.angle = id.slice(6); if (id.startsWith('span:')) app.span = id.slice(5);
+  if (id.startsWith('replay:')) set.replay = id.slice(7); if (id.startsWith('review:')) set.review = id.slice(7); if (id.startsWith('coach:')) set.coach = id.slice(6); if (id.startsWith('crease:')) set.crease = id.slice(7); if (id.startsWith('picture:')) { set.picture = id.slice(8); if (set.picture === 'auto') set.fine = null; drawn(); } if (id.startsWith('angle:')) set.angle = id.slice(6); if (id.startsWith('span:')) app.span = id.slice(5);
   if (id === 'hold' || id === 'tap') set.tapDown = id === 'tap';
   if (id === 'menu') { app.page = game.result?.back ?? 'main'; game.result = null; } // the page of the results that was open does not exist without them
   if (id.startsWith('keep:')) { const f = game.result?.best[+id.slice(5)]; if (f) app.say = keepFilm(f); }
@@ -756,7 +760,8 @@ function drawReplay() {
 function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); if (game.match) { if (game.phase === 'replay') { const d = clock - (game.rolled ?? clock); if (game.end) game.end += d; for (const l of game.lines) l.at += d; } game.phase = 'match'; game.before = null; return; } puck.show(false); if (game.shots >= game.total) endRound(); else if (partOver()) nextPart(); else { game.phase = 'wait'; game.t = quickly() ? -0.05 : -0.3 - Math.random() * 0.7; } }
 
 /* ---------- a whole game ---------- */
-const flock = buildFlock(scene, bodies, renderer, camera), show = buildShow(scene, bodies, { glove: FACE.glove, blocker: FACE.blocker }), intro = buildIntro({ scene, hall: building, bodies, rig, camera, renderer, score: score.mesh }), who = t => game.bout.clubs[t].name, RED = '#ff8a91', GREEN = '#5fd38a', YELLOW = '#ffd447';
+const spray = buildSpray(scene), picSize = new T.Vector2(); function snowFlies(dt) { const M = game.match, on = game.mode === 'play' && !game.paused && !['replay', 'intro'].includes(game.phase), men = !on ? [] : M ? [...M.men, ...M.refs].filter(m => !m.on || m.on === 'ice').map(m => ({ key: m, x: m.x, z: m.z })) : team.filter(m => m.pose).map(m => ({ key: m, x: m.pose.x, z: m.pose.z })); spray.step(game.paused ? 0 : dt, men, pic.spray, renderer.getDrawingBufferSize(picSize).y); }
+const flock = buildFlock(scene, bodies, renderer, camera), show = buildShow(scene, bodies, { glove: FACE.glove, blocker: FACE.blocker }, renderer), intro = buildIntro({ scene, hall: building, bodies, rig, camera, renderer, score: score.mesh }), who = t => game.bout.clubs[t].name, RED = '#ff8a91', GREEN = '#5fd38a', YELLOW = '#ffd447';
 function carryOn(slot) { const p = paused[slot]; if (!p) return; try { startMatch(p.bout, p); } catch (e) { console.warn('paused game:', e.message); giveUp(slot); app.back = { single: 'game', cup: 'cup' }[slot] ?? 'season'; toMenu(); app.say = 'That game could not be opened.'; redraw(); } }
 // At every whistle the game is kept as it stands: whatever happens then, you can go on from there.
 function keepMatch() { const m = game.match.save(); if (m && begun(m)) setPaused(game.slot, { v: 1, key: keyNow(game.slot), at: Date.now(), bout: game.bout, match: { ...m, level: game.match.level }, log: game.log.map(e => ({ ...e })), judged: game.judged }); }
@@ -797,7 +802,7 @@ let odd = 0; function moveMatch(dt) {
     if (m.no !== now.no && paint-- > 0) m.body.wear(m.no = now.no); m.on = on; m.body.near(again ? 0 : d); if (again || jumped || d < 18 || (i & 1) === odd) movePlayer(m.body, p, clock + i * 1.3);
     const push = Math.floor((p.phase ?? 0) / Math.PI); if (push !== m.push && p.stride > 0.25 && !again && d < 16) sound('skate', p, Math.min(1.4, 0.5 + p.stride)); m.push = push;
   });
-  sceneOf(more); show.benches(dt, game.roar, clock);
+  sceneOf(more);
 }
 const moreNow = () => { const { far: f, refs } = game.match; return { far: { x: f.x, y: f.y, z: f.z, down: f.down, off: f.off, glove: { ...f.glove }, blocker: { ...f.blocker } }, refs: refs.map(r => ({ x: r.x, z: r.z, yaw: r.yaw, lean: r.lean, pitch: r.pitch, stride: r.stride, phase: r.phase, arm: r.arm, drop: r.drop })) }; };
 function pause(on) { game.paused = on; if (on) hush(); game.before = null; offerMatch(); }
@@ -848,7 +853,7 @@ function log2(s, saved, part, point) {
 // What your coach asked for: said at the first faceoff and in the breaks, and as soon as you have done it.
 const later = (wait, say, color, f) => { if (game.lines) game.lines.push({ at: clock + wait, say, color, f }); };
 function askCoach() { const t = game.bout.task; if (!t) return; const j = judge(t, game.log); if (j.state === 'done' && game.judged === 'open') later(1.3, `Coach: well done! ${taskText(t)}`, GREEN, () => { sound('news'); inHands('both', h => pulse(h, 0.5, 160)); }); if (game.judged !== 'done') game.judged = j.state; return j; }
-function sayLines() { const i = game.lines.findIndex(l => clock >= l.at); if (i < 0) return; const [l] = game.lines.splice(i, 1); say2(l.say, l.color); l.f?.(); }
+function sayLines() { const i = game.lines.findIndex(l => clock >= l.at); if (i < 0) return; const [l] = game.lines.splice(i, 1); if (l.say) say2(l.say, l.color); l.f?.(); }
 // The three stars, once the game is over.
 function starsNow() {
   const M = game.match, n = t => M.goals.filter(g => g.team === t).length, so = M.so?.list[1].filter(Boolean).length ?? 0; return game.stars ??= threeStars({ goals: M.goals, winner: M.winner, how: M.how, shots: [M.shots[0] - M.nets, M.shots[1] - M.theirNets], saves: [Math.max(0, M.shots[1] - n(1) - so), M.saves] });
@@ -865,9 +870,13 @@ let blows = null; function outThere() {
     if (!isOut()) return; const M = game.match, live = M && !['replay', 'intro'].includes(game.phase), men = live ? [...M.men.filter(m => m.on === 'ice'), ...M.refs].map(m => ({ x: m.x, z: m.z, vx: m.vx, vz: m.vz, yaw: m.yaw, hard: m.stride, up: M.refs.includes(m) })) : [], eye = headPos(); weather(clock, eye, live ? camera.getWorldDirection(aimV) : null, men);
   } catch (e) { if (!outThere.said) console.warn('weather:', e.message); outThere.said = true; }
 }
+// The benches: what happened, and how many have come off the ice between two periods. After a whistle the boards show other sponsors.
+function benchesLive(dt, events) {
+  const M = game.match, off = [0, 1].map(t => (M.phase === 'break' && M.period ? M.men.filter(m => m.team === t && m.on === 'bench').length : 0)); show.benches(dt, events, { phase: M.phase, period: M.period, puck: M.puck, wait: M.wait, so: !!M.toSo, came: off, sat: !!game.sat }); if (events.some(e => /^(whistle|horn|goal)$/.test(e.k))) later(1.2, null, null, turnBoards);
+}
 // The people in the hall: what happened, and where the puck is. They answer with their voices, and crowdMoves lets them stand up and jump.
 function hallLives(dt, events) {
-  const M = game.match, F = game.fans, h = F.home, P = M.puck; for (const o of F.step(dt, events, { phase: M.phase, clock: M.period === M.periods && !M.extra ? M.clock : null, lead: M.score[h] - M.score[1 - h], u: h ? MID - P.z : P.z - MID })) shout(o); crowd(F.loud); crowdMoves(F, F.t);
+  const M = game.match, F = game.fans, h = F.home, P = M.puck; const told = events.map(e => (e.k === 'save' && isBig(game.film?.worth ?? 0, game.worths ?? []) ? { ...e, big: true } : e)); for (const o of F.step(dt, told, { phase: M.phase, clock: M.period === M.periods && !M.extra ? M.clock : null, lead: M.score[h] - M.score[1 - h], u: h ? MID - P.z : P.z - MID })) shout(o); crowd(F.loud); crowdMoves(F, F.t);
 }
 const HAPPENS = {
   shot({ shot: s }) { game.released = clock; game.touched = null; if (s.near) letGo(s.from); sound(s.type === 'slap' ? 'slap' : 'wrist', s.from); },
@@ -950,7 +959,7 @@ function stepMatch(dt) {
     moveTeam(dt); puck.show(P.show); puck.set(P); if (!P.held && !M.owner) puck.puck.rotation.y += dt * Math.min(25, Math.hypot(P.vx, P.vz)); for (const e of events) HAPPENS[e.k]?.(e); comment(events); if (M.phase !== game.was || events.some(e => e.k === 'tried')) { game.was = M.phase; keepMatch(); }
     if (canRecord()) record(); const f = game.film; if (game.cut && clock >= game.cut) { game.cut = null; if (f) { f.tape = tape.copy(); bank(f); } }
     try { afterWin(M); coachLooks(M); sayCover(M); } catch (e) { console.warn('after the game:', e.message); game.party = null; if (M.party) M.party.done = true; } // never at the cost of the picture
-    sayLines(); hallLives(dt, events); if (game.due && clock >= game.due) { game.due = null; startReplay(); } else if (game.end && clock >= game.end) return endMatch();
+    sayLines(); hallLives(dt, events); benchesLive(dt, events); if (game.due && clock >= game.due) { game.due = null; startReplay(); } else if (game.end && clock >= game.end) return endMatch();
   } else crowd(0.02);
   try { atTheNet(dt, sat); } catch (e) { console.warn('at the net:', e.message); ringP.visible = ringM.visible = false; } offerMatch(); board(); game.before = now;
 }
@@ -1020,10 +1029,20 @@ function readArea(dt, xrFrame) { // the player can draw a new area at any time
 }
 
 /* ---------- loop ---------- */
+// How sharp the picture is (picture.js). The number of points can only change when VR starts, the rest at once.
+const pic = { now: pictureOf(set.picture, set.fine), at: null, mirrors: 5, spray: 1, watch: makeWatch(), last: 0 };
+function drawn(ease) { // ease: it was too much for the headset, so go easy until VR starts again
+  pic.now = pictureOf(set.picture, set.fine); const P = PICTURES[pic.now]; pic.mirrors = ease ? 2 : P.mirrors; pic.spray = ease ? 0.4 : P.spray; try { renderer.xr.setFoveation(ease ? 1 : P.blur); if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(P.scale); } catch (e) { console.warn('picture:', e.message); }
+}
+function watchPicture(ms, xr) { // only in a game or a drill, in VR
+  const gap = (ms - pic.last) / 1000; pic.last = ms; if (!xr || xr.visibilityState !== 'visible' || game.mode !== 'play' || game.paused) return pic.watch.skip(); const word = pic.watch.step(gap, xr.frameRate || 72); if (!word || set.picture !== 'auto') return;
+  set.fine = learn(set.fine, word, Object.keys(PICTURES).indexOf(pic.at ?? pic.now)); save(); if (word === 'slow') drawn(true); console.info('picture:', word, 'next time', pictureOf('auto', set.fine));
+}
+drawn();
 let last = 0;
 function frame(ms, xrFrame) {
   const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms; if (wear.to && clock > move) wear.to();
-  const xr = renderer.xr.getSession(), paused = xr ? xr.visibilityState !== 'visible' : document.hidden;
+  const xr = renderer.xr.getSession(), paused = xr ? xr.visibilityState !== 'visible' : document.hidden; watchPicture(ms, xr);
   if (xr) {
     try { readArea(dt, xrFrame); } catch (e) { area.space = null; console.warn('play area:', e.message); } // never at the cost of the picture
     let over = null;
@@ -1041,7 +1060,7 @@ function frame(ms, xrFrame) {
   preview.plane.visible = game.mode === 'menu' && /^(gear|masks)$/.test(app.page) && !menu.covered;
   if (preview.plane.visible && app.dirty) { app.dirty = false; try { preview.draw(renderer, set.gloveLeft, app.page === 'masks' ? 'mask' : app.part, set.gear, app.tryMask ?? set.mask); } catch (e) { console.warn('gear picture:', e.message); } } // never at the cost of the picture
   if (game.phase === 'replay' && game.replay.due <= 0) { try { drawReplay(); } catch (e) { console.warn('replay:', e.message); if (shown) { app.say = 'This save cannot be shown.'; closeShow(); } else { noReplay = true; nextUp(); } } }
-  if (isOut() || blows) outThere(); renderer.render(scene, camera);
+  if (isOut() || blows) outThere(); try { snowFlies(dt); reflect(bodies, headPos(), pic.mirrors); } catch (e) { console.warn('mirror:', e.message); } renderer.render(scene, camera);
 }
 function resize() {
   if (renderer.xr.isPresenting) return;
@@ -1076,7 +1095,7 @@ $('screen').onclick = () => { wakeSound(); holdOn(); $('start').hidden = true; t
 $('stop').onclick = () => leave(); $('again').onclick = () => { watch(); $('again').blur(); };
 const holdOn = () => { try { navigator.storage?.persist?.().catch(() => {}); } catch {} }; // the browser may not clear this on its own when the headset is full
 async function enterVR() {
-  wakeSound(); holdOn();
+  wakeSound(); holdOn(); drawn(); pic.at = pic.now; pic.watch = makeWatch();
   const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
   s.addEventListener('end', () => { hush(); if (game.mode === 'show') closeShow(); if (game.mode === 'play') { if (game.match?.phase === 'over') endMatch(); else if (game.match ? !paused[game.slot] : !game.react) keepRound(!!game.match || game.shots < game.total); } game.result = null; area.space = null; edge.visible = false; setMode('start'); $('start').hidden = false; camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); setTimeout(resize); });
   await renderer.xr.setSession(s); $('start').hidden = true; openArea(s); toMenu();
@@ -1090,4 +1109,4 @@ $('vr').onclick = () => enterVR().catch(e => { $('msg').textContent = 'VR did no
   if (ok && new URLSearchParams(location.search).has('app')) enterVR().catch(e => { console.warn('no VR by itself:', e.message); $('msg').textContent = 'Press Enter VR to begin.'; });
 })();
 renderer.setAnimationLoop(frame);
-window.goalie = { area, trace, app, copies: kept2, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, setCast, moveTeam, game, set, mouse, press, replay, tape, weak, watch, second, canWatch, get keeps() { return keeps; }, get notes() { return notes; }, hands, take, pull, drop, get rounds() { return rounds; }, get arcade() { return arcade; }, intro, tune, faceOff, get league() { return league; }, get coach() { return coach; }, openShow, nextShow, taskNow, talk, speak, get paused() { return paused; }, get reacts() { return reacts; }, get lent() { return lent; }, leave, get shown() { return shown; }, get worn() { return worn; }, tally, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console
+window.goalie = { area, trace, app, copies: kept2, lookForUpdate, gear, puckObj: puck, bodies, get team() { return team; }, show, reflect, spray, pic, drawn, setCast, moveTeam, game, set, mouse, press, replay, tape, weak, watch, second, canWatch, get keeps() { return keeps; }, get notes() { return notes; }, hands, take, pull, drop, get rounds() { return rounds; }, get arcade() { return arcade; }, intro, tune, faceOff, get league() { return league; }, get coach() { return coach; }, openShow, nextShow, taskNow, talk, speak, get paused() { return paused; }, get reacts() { return reacts; }, get lent() { return lent; }, leave, get shown() { return shown; }, get worn() { return worn; }, tally, step, menu, camera, renderer, scene, L, frame }; // handy in the browser console

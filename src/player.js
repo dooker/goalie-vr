@@ -4,6 +4,7 @@ import { makeRig, solve } from './pose.js';
 import { CLUBS, ink, sameKit, lookOf } from './clubs.js';
 import { crest } from './crests.js';
 import { hex } from './paint.js';
+import { sunk } from './mirror.js';
 
 // The shooters first, then the goalie's own defenders. Both wear the colours of their team (clubs.js): `kit` paints them anew.
 // Six of each team can be on the ice in a game (the sixth when a goalie is out); the last three are the officials.
@@ -14,8 +15,9 @@ const JERSEY = 0xf1f4f7, WHITE = 0xf4f7fa, ORANGE = 0xf26a21, NAVY = 0x1a2747; /
 export const SQUAD = NUMBERS.length, REFS = SQUAD + OWN.length; // from this body on they are defenders, and from here the officials
 const LOD = 9.5; // metres: from here on a simpler body is enough in a game (`near`)
 // The same body with far fewer triangles: all points in a small cube become one. Shares everything but the list of triangles.
-function coarse(pos, bone, index, cell) {
-  const rep = new Map(), to = new Uint16Array(pos.length / 3), out = [], seen = new Set(); for (let v = 0; v < to.length; v++) { const k = [0, 1, 2].map(i => Math.round(pos[v * 3 + i] / cell)).join() + ':' + bone[v * 4]; if (!rep.has(k)) rep.set(k, v); to[v] = rep.get(k); }
+// fine: a smaller cube for the head, where a rough shape looks worst; low: a bigger one for the legs.
+function coarse(pos, bone, index, wide, fine = wide, low = wide) {
+  const rep = new Map(), to = new Uint16Array(pos.length / 3), out = [], seen = new Set(); for (let v = 0; v < to.length; v++) { const cell = pos[v * 3 + 1] > 1.52 && Math.abs(pos[v * 3]) < 0.17 ? fine : pos[v * 3 + 1] < 1 ? low : wide, k = [0, 1, 2].map(i => Math.round(pos[v * 3 + i] / cell)).join() + ':' + bone[v * 4]; if (!rep.has(k)) rep.set(k, v); to[v] = rep.get(k); }
   for (let i = 0; i < index.length; i += 3) { const a = to[index[i]], b = to[index[i + 1]], c = to[index[i + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); out.push(a, b, c); } return out;
 }
 export async function loadPlayers(scene) {
@@ -32,8 +34,9 @@ export async function loadPlayers(scene) {
   const inked = map => new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), printed = [new Map(), new Map()], kits = [CLUBS[1], CLUBS[0]]; // numbers: made when somebody wears them, and kept until the team looks different
   const print = (own, no, size) => { const all = printed[+own]; if (!all.has(no)) { const { fill, rim } = ink(kits[+own].paint); all.set(no, inked(marksTexture(no, kits[+own], rim, fill, size))); } return all.get(no); };
   const marks = [...NUMBERS, ...OWN, ...Array(OFFICIALS).fill(null)], none = new T.MeshBasicMaterial({ visible: false });
-  const P0 = get(Float32Array, 'position'), all = get(Uint16Array, 'index'), few = coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.036), fewer = coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.075);
+  const P0 = get(Float32Array, 'position'), all = get(Uint16Array, 'index'), few = coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.036);
   const body = new T.MeshLambertMaterial({ vertexColors: true }), striped = stripes(), wood = new T.MeshLambertMaterial({ vertexColors: true }), tape = new T.MeshLambertMaterial({ color: 0xd8212f }), white = new T.MeshLambertMaterial({ color: 0xe9edf0 });
+  rimmed(body); rimmed(striped); const below = sunk(new T.MeshLambertMaterial({ vertexColors: true }));
   const soft = new T.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.5, depthWrite: false });
   const shaftGeo = tapedShaft(), bladeGeo = curvedBlade(), blobGeo = new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
 
@@ -60,21 +63,18 @@ export async function loadPlayers(scene) {
     const thin = g.clone(); for (const k in g.attributes) thin.setAttribute(k, g.attributes[k]); thin.clearGroups(); { const m = Array.from(all.subarray(cloth)); thin.setIndex([...few, ...m]); thin.addGroup(0, few.length, 0); thin.addGroup(few.length, m.length, 1); } const full = g;
     const shaft = new T.Mesh(shaftGeo, wood), blade = new T.Mesh(bladeGeo, i < SQUAD ? tape : white), shadow = new T.Mesh(blobGeo, soft); shadow.position.y = 0.008;
     scene.add(mesh); group.add(shaft, blade, shadow); scene.add(group); if (i >= REFS) group.remove(shaft, blade);
+    const down = new T.SkinnedMesh(thin, [below, none]); down.bindMode = T.DetachedBindMode; down.bind(bones2, new T.Matrix4()); down.frustumCulled = down.matrixAutoUpdate = false; down.matrix.makeScale(1, -1, 1); down.matrixWorldNeedsUpdate = true; down.visible = false; scene.add(down);
     const p = {
+      echo(v) { down.visible = v && group.visible; }, // his mirror image in the ice (mirror.js)
       // how much of him is drawn: all of it near the eyes, less far away
       near(d) { const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
       wear(n) { no = n ?? usual; mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
       tone, again() { this.wear(no); },
-      // a statue of him as he stands now, for the bench. paint: another colour for everything (a coach)
-      statue(paint) {
-        group.updateMatrixWorld(true); const N = get(Int8Array, 'normal'), used = new Map(), pos = [], nor = [], col = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Color(); const idx = fewer.map(v => { if (!used.has(v)) { used.set(v, pos.length / 3); a.set(P0[v * 3], P0[v * 3 + 1], P0[v * 3 + 2]); b.set(N[v * 4], N[v * 4 + 1], N[v * 4 + 2]).normalize().multiplyScalar(0.05).add(a); mesh.applyBoneTransform(v, a); mesh.applyBoneTransform(v, b); b.sub(a).normalize(); pos.push(a.x, a.y, a.z); nor.push(b.x, b.y, b.z); if (paint != null && !(v >= info.face[0] && v < info.face[1])) c.set(paint); else c.fromArray(out, v * 3); col.push(c.r, c.g, c.b); } return used.get(v); });
-        const s = new T.BufferGeometry(); s.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); s.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); s.setAttribute('color', new T.Float32BufferAttribute(col, 3)); s.setIndex(idx); return s;
-      },
-      colors: out, group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; } }; p.show(false); return p;
+      colors: out, group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; if (!v) down.visible = false; } }; p.show(false); return p;
   });
   // The colours and names of both teams: [theirs, yours]. Does nothing for a team that looks like that already.
   // What flock.js needs to draw many of them at once. few and fewer: two simpler bodies; marks: the triangles with number and name; print: their picture.
-  bodies.parts = { pos: P0, normal: get(Int8Array, 'normal'), bone: get(Uint8Array, 'skinIndex'), weight: get(Uint8Array, 'skinWeight'), uv: get(Uint16Array, 'uv'), few, fewer: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.055), marks: Array.from(all.subarray(cloth)), soft, rest: names.map(n => info.joints[n]), print(no, club, wide) { const { fill, rim } = ink(club.paint); return marksCanvas(no, club, rim, fill, wide); } };
+  bodies.parts = { pos: P0, normal: get(Int8Array, 'normal'), bone: get(Uint8Array, 'skinIndex'), weight: get(Uint8Array, 'skinWeight'), uv: get(Uint16Array, 'uv'), few, fewer: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.055), least: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.075, 0.026, 0.12), face: info.face, marks: Array.from(all.subarray(cloth)), soft, names, rest: names.map(n => info.joints[n]), print(no, club, wide) { const { fill, rim } = ink(club.paint); return marksCanvas(no, club, rim, fill, wide); } };
   bodies.kit = list => list.forEach((c, t) => { if (sameKit(c, kits[t])) return; kits[t] = { ...c, paint: [...c.paint] }; const old = [...printed[t].values()]; printed[t].clear(); bodies.slice(t ? SQUAD : 0, t ? REFS : SQUAD).forEach(b => { b.tone(); b.again(); }); for (const m of old) { m.map.dispose(); m.dispose(); } });
   return bodies;
 }
@@ -109,6 +109,10 @@ const GLYPH = {
   S: ['41 30 10 01 03 14 34 45 47 38 18 07'], T: ['00 40', '20 28'], U: ['00 07 18 38 47 40'], V: ['00 28 40'], W: ['00 08 23 48 40'], X: ['00 48', '40 08'], Y: ['00 24 40', '24 28'], Z: ['00 40 08 48'],
   Å: ['08 22 48', '16 36', '20 21'], Ä: ['08 22 48', '16 36', '10 11', '30 31'], Ö: ['13 33 44 47 38 18 07 04 13', '10 11', '30 31'], '-': ['14 34'], '.': ['27 28'], ',': ['27 18'], '!': ['20 25', '27 28'], '?': ['01 10 30 41 43 24 25', '27 28'],
 };
+// A little light along the edges, from the lamps behind him: he stands out against the ice and the crowd.
+export function rimmed(m) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? ''; m.onBeforeCompile = (s, r) => { was?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float edge2 = 1.0 - abs(dot(normalize(vViewPosition), normal)); outgoingLight += (vec3(0.05) + 0.5 * diffuseColor.rgb) * edge2 * edge2 * edge2 * smoothstep(-0.2, 0.7, (vec4(normal, 0.0) * viewMatrix).y);\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => key + 'rim'; return m;
+}
 // Black and white stripes for the officials. They are worked out for each pixel, from where it is on the resting body: the points are too far apart to paint them.
 function stripes() {
   const m = new T.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
