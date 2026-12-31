@@ -25,6 +25,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![Your team comes to you after a win, puck storm, goals to fix, and the national team](docs/extras.jpg)
 
+![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
+
 ![Your coach pulls you: late for a sixth attacker, or for the other goalie; the others do it when a penalty is coming; and the setting](docs/coach.jpg)
 
 ![Big moments, the dressing room between two periods, a scrum, and a stick on the ice](docs/moments.jpg)
@@ -292,6 +294,11 @@ shots, and a score for wrist, snap, slap and backhand shots.
 **My level:** 20 shots. Each save makes the next one a little faster, each goal a good deal slower, until you stop about 85 of 100. That speed is your level; the page shows it
 week by week, and which league shoots like that.
 
+**Goalie coach:** he stands on the ice beside you and talks. A ring shows the right spot; after each shot he says the one thing that matters most, and a red ring shows where you really stood. Twelve
+shots: your angle, being still, high shots, low shots. On a screen he judges only hands and timing.
+
+**Two-puck juggle:** a shot from one side, and at once one from the other. Ten pairs: 3 points for both, 1 for one of them. It shows which side you are slower to.
+
 **Crease routes**, in the headset only: marks light up on the ice, two and later three for each shot. Go to each one and stand still on it. The last one is on the line of the shot, which comes at once: 2.7 seconds after the mark in U16,
 1.7 in SM-liiga. Best with 2.1 by 2.1 meters; with less room the marks move closer together.
 
@@ -307,7 +314,7 @@ week by week, and which league shoots like that.
   stopped each one twice. A goal from a game comes back with the shooter and the man who passed to him. Rebounds, and tips in games, are not kept.
 - **Puck storm:** every shot a little faster, and every 8 saves from somewhere new. Saves in a row count up to five times. Three goals and it is over.
 - **Skills night:** eight breakaways, the hardest shot you can stop, and as many saves as you can in 60 seconds. Bronze, silver and gold in each league.
-- **Your dressing room:** what you wear on a stand, eleven masks in the cabinet (dark: not won yet), cups and medals, and your four hardest kept saves on the wall. Point at a mask
+- **Your dressing room:** what you wear on a stand, twelve masks in the cabinet (dark: not won yet; the last one you paint yourself), cups and medals, and your four hardest kept saves on the wall. Point at a mask
   and press to wear it, or at a save to watch it.
 
 ## Backup
@@ -391,7 +398,7 @@ Settings > Your gear. Choose a piece (pads, catcher, blocker, stick, jersey) or 
 - **Name on it:** the brand's, one you type, or none.
 - **Colors:** ready sets, or press an area and then a color. Each piece has up to eight areas. "Auto" lets an area follow the others.
 
-**Mask** shows the ten masks and all prizes, also those you have not won yet. In the headset you see your own in replays and highlights only.
+**Mask** shows the masks and all prizes, also those you have not won yet. In the headset you see your own in replays and highlights only.
 
 No real brands are included. What you type stays in the headset.
 
@@ -420,6 +427,8 @@ No real brands are included. What you type stays in the headset.
 - `src/career.js`: what the scouts think (`ratingOf`) and who makes an offer (`offersOf`); `src/scout.js`: your weak spots and how much more they shoot there (`aimAt`); `src/rivals.js`: who is a rival and how rough it gets
 - `src/tasks.js`: the coach's challenges and the prizes (`PRIZES`); `src/masks.js`: the masks; `src/stars.js`: the three stars and the order of the highlights; `src/gamepages.js`: the pages of all these
 - `src/opening.js`: the show before a game: who, what and where at each beat; `src/intro.js` draws it; `src/anthem.js`: its music
+- `src/snipers.js`: the star of each team and his trick; `src/lesson.js`: the goalie coach; `src/juggle.js`: two pucks; `src/coachpages.js`: the pages of these two
+- `src/brushes.js`: the mask you paint yourself, `src/easel.js`: the big helmet you paint on; `src/money.js`: contract, pay and shop, `src/moneypage.js`: its page
 - `src/pose.js`: how the body follows the skates and the stick
 - `src/body.js`: your own chest, arms and thighs, worked out from the head and the hands
 - `src/stats.js`: what is kept of each round, and the sums

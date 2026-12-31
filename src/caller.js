@@ -7,12 +7,12 @@ import { ANNOUNCERS, announcerOf } from './announcers.js';
 import { isSoft } from './fans.js';
 const spoken = s => s.toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase()); // TUNTURI would be spelled out
 export const pick = (list, n) => list[n % list.length], BREATH = '...'; // BREATH: a moment for the crowd
-const HOW = { 'power play': 'On the power play!', 'short-handed': 'Short-handed!', 'empty net': 'Into the empty net!' }, FOULS = ['Tripping', 'Hooking', 'Slashing', 'Holding', 'Interference', 'High-sticking', 'Cross-checking', 'Roughing'], NTH = ['first', 'second', 'third'], ENDS = { overtime: 'in overtime!', shootout: 'in the shootout!' }, ANYONE = ['the visitors', 'the home team'], MOST = 12, HAT = 'A hat trick! Throw your hats!', CALLS = { Offside: 'Offside.', Icing: 'Icing.' };
+const HOW = { 'power play': 'On the power play!', 'short-handed': 'Short-handed!', 'empty net': 'Into the empty net!' }, FOULS = ['Tripping', 'Hooking', 'Slashing', 'Holding', 'Interference', 'High-sticking', 'Cross-checking', 'Roughing'], NTH = ['first', 'second', 'third'], ENDS = { overtime: 'in overtime!', shootout: 'in the shootout!' }, ANYONE = ['the visitors', 'the home team'], MOST = 12, GOLD = 'That is why he wears the golden helmet!', HAT = 'A hat trick! Throw your hats!', CALLS = { Offside: 'Offside.', Icing: 'Icing.' };
 const KNOWN = [...CLUBS, ...MEN, ...TOP].map(c => spoken(c.name));
 // What all of them say, each with their own voice: [piece, size]. A name comes in three sizes: in a sentence, shouted (!), and screamed (!!).
 const SHARED = [
   ...[...KNOWN, ...ANYONE].flatMap(n => [[n + '!!', 4], [n + '!', 2], [n, 1]]), ...Object.values(HOW).map(t => [t, 2]), ...Object.values(ENDS).map(t => [t, 3]), [HAT, 3], ...Object.values(CALLS).map(t => [t, 0]),
-  ...['against', ...FOULS.map(f => f + '!'), ...NTH.flatMap(n => [`The ${n} period!`, `That is the end of the ${n} period!`, `The ${n} star:`]), 'Two minutes for', 'The goalie is out! Six attackers for', 'Still no goals!', 'you, the goalie!', 'the goalie of'].map(t => [t, 1]), ['Overtime! The next goal wins it!', 2], ['One minute to go!', 2], ['We are going to a shootout!', 2],
+  ...['against', ...FOULS.map(f => f + '!'), ...NTH.flatMap(n => [`The ${n} period!`, `That is the end of the ${n} period!`, `The ${n} star:`]), 'Two minutes for', 'The goalie is out! Six attackers for', 'Still no goals!', 'Watch out for', 'you, the goalie!', 'the goalie of'].map(t => [t, 1]), ['Overtime! The next goal wins it!', 2], ['One minute to go!', 2], [GOLD, 2], ['We are going to a shootout!', 2],
   ...Array.from({ length: 99 }, (_, i) => [`number ${i + 1}`, 1]), ...Array.from({ length: MOST }, (_, i) => [[`All tied up at ${i + 1}!`, 1], ...Array.from({ length: i + 1 }, (_, b) => [`It is now ${i + 1} to ${b || 'nothing'},`, 1])]).flat(),
 ]; for (let a = 1; a <= 9; a++) for (let b = 0; b < a; b++) SHARED.push([`The final score: ${a} to ${b || 'nothing'}!`, 1]);
 // Every piece of one announcer, and how big it is said.
@@ -46,7 +46,7 @@ export function makeCaller({ names, home = 1, hall = 'big' }) {
       case 'goal': {
         last = S.t; if (e.solo && !e.pen) return line([say('goal', 2), N[e.team] + '!'], 4, 2); const who = `${e.team}-${e.by}`; tally[who] = (tally[who] ?? 0) + 1; const hat = tally[who] === 3, size = sizeOfGoal(e, { ...S, hat }), sad = A.homer && e.team !== home; hero = S.extra;
         if (S.extra) return line([say(sad ? 'sad' : 'goal', 4), BREATH, N[e.team] + (sad ? '!' : '!!'), `number ${Number(e.by)}`, ENDS.overtime, ...(sad ? [] : [BREATH, say('hero')])], 6, 4);
-        return line([say(sad ? 'sad' : 'goal', size), size === 4 ? BREATH : '', HOW[e.how], N[e.team] + (size === 4 && !sad ? '!!' : '!'), `number ${Number(e.by)}`, hat && !sad ? HAT : '', ...score(S.score)], 5, size);
+        return line([say(sad ? 'sad' : 'goal', size), size === 4 ? BREATH : '', HOW[e.how], N[e.team] + (size === 4 && !sad ? '!!' : '!'), `number ${Number(e.by)}`, hat && !sad ? HAT : e.shot?.star && !sad ? GOLD : '', ...score(S.score)], 5, size);
       }
       case 'save': {
         const again = S.t - seen < 4; seen = S.t; const size = sizeOfSave(S.worth ?? 0, S.before ?? [], { again, alone: e.shot?.how === 'solo', close: S.close, extra: S.extra, speed: S.speed }); if (size < 2 && (S.t - last < (size ? 4 : 6) || !size && n % 2)) return null; last = S.t;
@@ -56,6 +56,7 @@ export function makeCaller({ names, home = 1, hall = 'big' }) {
       case 'post': last = S.t; return line([say('post')], 3, S.close || S.extra ? 3 : 2);
       case 'wide': return aside(S, () => say('wide')); case 'block': return aside(S, () => say('block'), 0, 10); case 'check': return aside(S, () => say('hit'), 1, 12); case 'whistle': return aside(S, () => CALLS[e.why], 0, 2);
       case 'penalty': last = S.t; return line(['Two minutes for', N[e.team], `number ${Number(e.no)}`, FOULS.find(f => f.toLowerCase() === e.name.toLowerCase()) + '!'], 3);
+      case 'gold': if (e.team || S.t - last < 5) return null; last = S.t; return line(['Watch out for', `number ${Number(e.no)}`], 1.5);
       case 'scrum': last = S.t; return line([say('scrum')], 3); case 'nostick': last = S.t; return line([say('bare')], 3, 2);
       case 'sixth': last = S.t; return line(['The goalie is out! Six attackers for', N[e.team] + '!'], 3, 2);
       case 'period': last = S.t; return e.extra ? line(['Overtime! The next goal wins it!'], 2, 2) : e.period === 1 ? line([A.hello[0], N[0], 'against', N[1] + '!', A.hello[1]], 2) : line([`The ${NTH[e.period - 1]} period!`, ...score(S.score)], 2);

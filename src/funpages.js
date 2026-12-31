@@ -4,6 +4,7 @@ import { LEVELS } from './play.js';
 import { SKILLS, MEDALS, STORM, aimsFor, medalsOf } from './arcade.js';
 import { ROUND, STOPS, LAPS, fixText, placeName } from './tofix.js';
 import { MASKS } from './masks.js';
+import { euro } from './money.js';
 import { owns, howToGet } from './tasks.js';
 import { trophiesOf } from './trophies.js';
 import { titleOf } from './keeps.js';
@@ -78,7 +79,7 @@ export function buildFunPages({ text, fit, button, back, hovered, end }) {
     all.slice(0, 5).forEach((t, i) => { const y = 284 + i * 42; medal(g, 74, y + 20, 14, t.metal); left(g, t.name, 104, y + 21, 28, 520); text(g, t.when, 974, y + 21, 26, SOFT, 'right', 400); }); if (all.length > 5) text(g, `and ${all.length - 5} more`, 974, 262, 26, SOFT, 'right', 400);
     text(g, 'Best saves on the wall', 50, 534, 28, SOFT, 'left', 400); const best = onWall(s.keeps); if (!best.length) fit(g, 'Keep a save after a round, and it hangs here.', 512, 620, 32, 924);
     best.forEach((o, i) => { const x = 50 + i % 2 * 468, y = 556 + Math.floor(i / 2) * 96; button('watch:' + o.id, x, y, 456, 86); left(g, '▶  ' + titleOf(o), x + 22, y + 44, 31, 414); });
-    button('page:gear', 50, 764, 456, 96, false, BLUE); text(g, 'Change your gear', 278, 814, 38, '#fff', 'center'); button('page:keeps', 518, 764, 456, 96); text(g, `All saves (${s.keeps.length})`, 746, 814, 38, '#fff', 'center'); back(g, 'page:extras');
+    [['page:gear', 'Your gear'], ['page:keeps', `All saves (${s.keeps.length})`], ['page:shop', `Shop: ${euro(s.purse.money)}`]].forEach(([id, t], i) => { button(id, 50 + i * 312, 764, 300, 96, false, i ? undefined : BLUE); fit(g, t, 200 + i * 312, 814, 36, 276, '#fff', 600); }); back(g, 'page:extras');
   }
   return { extras, tofix, storm, skills, funend, room };
 }

@@ -13,6 +13,7 @@ export function buildAnnouncer({ url, ac, out, duck = () => {} }) {
   } catch (e) { if (id !== who) return; console.warn('commentator:', e.message); A.failed = true; loading = null; } })());
   const piece = t => { const had = open.get(t); if (had) { open.delete(t); open.set(t, had); return had; } const [at, n] = bank.list[t], p = ac().decodeAudioData(bank.b.slice(bank.from + at, bank.from + at + n)); open.set(t, p); p.catch(() => open.delete(t)); if (open.size > KEEP) open.delete(open.keys().next().value); return p; };
   const stop = () => { turn++; for (const { n, g } of playing) try { g.gain.setTargetAtTime(0, ac().currentTime, 0.02); n.stop(ac().currentTime + 0.12); } catch {} playing = []; };
+  A.busy = () => ac()?.state === 'running' && ac().currentTime < A.until; // somebody is speaking
   A.hush = () => { stop(); A.rank = A.until = 0; if (ac()) duck(false); };
   A.speak = async line => { // { bits, rank, wait, size }: see caller.js
     const c = ac(); if (!line?.bits.length || !c || c.state !== 'running') return; if (!bank) { const id = who, asked = c.currentTime; return void A.load().then(() => { if (bank && id === who && ac() && c.currentTime - asked < NEVER) A.speak(line); }); } const now = c.currentTime, busy = now < A.until; if (busy && !line.wait && line.rank <= A.rank) return;

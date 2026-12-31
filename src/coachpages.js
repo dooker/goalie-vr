@@ -1,0 +1,44 @@
+// The menu pages for the lesson with the goalie coach and for the two pucks. board.js hands in the brushes; lesson.js and juggle.js have what is on them.
+import { LEVELS } from './play.js';
+import { COACH, EACH, FAULTS, PARTS, sumLesson } from './lesson.js';
+import { GAP, PAIRS, bestOf } from './juggle.js';
+import { wrap } from './notes.js';
+const SOFT = '#dbe8f0', RED = '#d8212f', YEL = '#ffd447', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91', ids = Object.keys(FAULTS);
+export function buildCoachPages({ text, fit, button }) {
+  const box = (g, x, y, w, h, c = DARK) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); };
+  const left = (g, s, x, y, size, w, color = '#fff', weight = 600) => { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); };
+  const lines = (g, s, x, y, size, w, color = SOFT, most = 3) => { g.font = `400 ${size}px system-ui, sans-serif`; const l = wrap(s, w, t => g.measureText(t).width).slice(0, most); l.forEach((t, i) => text(g, t, x, y + i * size * 1.25, size, color, 'left', 400)); return y + l.length * size * 1.25; };
+  const levels = (g, s, y) => LEVELS.forEach((l, i) => { button('level:' + i, 50 + i * 155.6, y, 146, 62, s.level === i); fit(g, l.name, 123 + i * 155.6, y + 32, 30, 130, '#fff', 600); });
+  const foot = (g, id, t) => { button(id, 50, 866, 450, 120, false, RED); text(g, t, 275, 927, 48, '#fff', 'center'); button('page:training', 524, 866, 450, 120); text(g, 'Back', 749, 927, 48, '#fff', 'center'); };
+
+  function lesson(g, s) {
+    const l = s.lastLesson, o = l?.length ? sumLesson(l) : null, all = s.lessons; text(g, 'Goalie coach', 50, 56, 54); text(g, COACH.name, 974, 58, 30, YEL, 'right'); levels(g, s, 98);
+    if (o) {
+      box(g, 50, 178, 924, 236); text(g, `${o.clean} of ${o.shots}`, 76, 236, 80, YEL, 'left', 800); left(g, 'shots he had nothing to say about', 76, 300, 28, 420, '#fff', 400); left(g, `${o.saves} of ${o.shots} saved`, 76, 344, 28, 420, SOFT, 400);
+      text(g, 'Work on this', 540, 208, 24, SOFT, 'left', 400); if (o.worst) { left(g, FAULTS[o.worst].name, 540, 250, 38, 414, '#fff', 800); lines(g, FAULTS[o.worst].say[0], 540, 296, 27, 414, SOFT, 4); } else lines(g, 'Nothing stood out. Try a harder league.', 540, 256, 32, 414, GREEN);
+      text(g, 'What he saw', 50, 446, 26, SOFT, 'left', 400); if (!o.faults.length) left(g, 'Only good things.', 50, 500, 36, 924, GREEN); o.faults.slice(0, 5).forEach(([id, n], i) => { const y = 466 + i * 50; box(g, 50, y, 924, 44); left(g, FAULTS[id].name, 72, y + 24, 28, 500); for (let k = 0; k < n; k++) { g.beginPath(); g.arc(944 - k * 30, y + 22, 10, 0, 7); g.fillStyle = PINK; g.fill(); } });
+    } else {
+      lines(g, 'He stands on the ice beside you and shows you the right spot with a ring. After each shot he says the one thing that matters most.', 50, 206, 32, 924, '#fff', 3);
+      PARTS.forEach((p, i) => { const y = 330 + i * 92, off = p.vr && !s.vr; box(g, 50, y, 924, 82, off ? '#10293a' : DARK); text(g, i + 1, 92, y + 43, 42, off ? '#5b7386' : YEL, 'center', 800); left(g, p.name, 136, y + 28, 32, 800, off ? '#8fa5b5' : '#fff', 800); left(g, off ? 'In the headset only: a screen cannot see where you stand' : { place: 'Where to stand: on the line to the puck, a meter out', still: 'On your feet and quiet until he shoots', hands: 'Hands up and in front of you', low: 'Down in time, nothing between the legs' }[p.id], 136, y + 61, 26, 800, SOFT, 400); });
+    }
+    const list = all.slice(-12); if (list.length) { text(g, 'Your lessons: good shots of all', 50, 744, 24, SOFT, 'left', 400); list.forEach((r, i) => { const h = Math.max(4, 62 * r[3] / r[1]); g.fillStyle = i === list.length - 1 ? YEL : '#3f7aa3'; g.fillRect(50 + i * 77, 828 - h, 66, h); text(g, `${r[3]}/${r[1]}`, 83 + i * 77, 845, 22, '#fff', 'center', 400); }); } else fit(g, `${s.vr ? PARTS.length * EACH : PARTS.filter(p => !p.vr).length * EACH} shots, about ${s.vr ? 4 : 2} minutes. Leave the voice on: he talks to you.`, 512, 786, 30, 924, YEL, 600);
+    foot(g, 'spree:lesson', o ? 'Another lesson' : 'Start');
+  }
+
+  function juggle(g, s) {
+    const o = s.lastJuggle, best = bestOf(s.juggles, s.level), pct = v => (v == null ? '–' : v + '%'); text(g, 'Two-puck juggle', 50, 56, 54); if (best) text(g, `Best: ${best[1]} points`, 974, 58, 30, YEL, 'right'); levels(g, s, 98);
+    if (o) {
+      box(g, 50, 178, 924, 236); text(g, o.points, 76, 250, 100, YEL, 'left', 800); left(g, `of ${PAIRS * 3} points`, 76, 322, 30, 300, SOFT, 400); left(g, `Both saved: ${o.both} of ${o.pairs}`, 76, 368, 30, 300, '#fff', 600);
+      [['First puck', o.first], ['Second puck', o.second]].forEach(([t, v], i) => { const y = 204 + i * 98; text(g, t, 420, y + 22, 28, SOFT, 'left', 400); g.fillStyle = '#0f2a3c'; g.fillRect(420, y + 44, 400, 26); g.fillStyle = i ? YEL : '#3f7aa3'; g.fillRect(420, y + 44, 400 * (v ?? 0) / 100, 26); text(g, pct(v), 950, y + 56, 44, '#fff', 'right', 800); });
+      [['left', 'Pushing to your left', o.left], ['right', 'Pushing to your right', o.right]].forEach(([k, t, v], i) => { const x = 50 + i * 468, weak = o.left != null && o.right != null && v < (i ? o.left : o.right) - 10; box(g, x, 432, 456, 130, weak ? '#5b2430' : DARK); left(g, t, x + 24, 466, 29, 408, SOFT, 400); text(g, pct(v), x + 24, 522, 54, weak ? PINK : '#fff', 'left', 800); if (weak) text(g, 'Work on this side', x + 432, 524, 26, PINK, 'right', 600); });
+      fit(g, `At the end there were ${o.gap.toFixed(1)} seconds between the two shots.`, 512, 602, 30, 924);
+    } else {
+      lines(g, 'One shot from one side, and right after it one from the other. Stop the first, forget it, get up and push across.', 50, 214, 34, 924, '#fff', 3);
+      [['Both saved', '3 points', GREEN], ['One of them', '1 point', YEL], ['None', '0 points', PINK]].forEach(([t, p, c], i) => { const x = 50 + i * 312; box(g, x, 362, 300, 130); fit(g, t, x + 150, 404, 32, 270, '#fff', 600); fit(g, p, x + 150, 454, 40, 270, c, 800); });
+      fit(g, `${PAIRS} pairs. In ${LEVELS[s.level].name} you get ${GAP[s.level]} seconds, and less after every pair you stop.`, 512, 548, 29, 924); fit(g, 'Caught the first one? Open your hand again for the second.', 512, 594, 27, 924);
+    }
+    const list = s.juggles.filter(r => r[7] === s.level).slice(-12); if (list.length) { text(g, `Your rounds in ${LEVELS[s.level].name}, in points`, 50, 656, 26, SOFT, 'left', 400); list.forEach((r, i) => { const h = Math.max(4, 126 * r[1] / (PAIRS * 3)); g.fillStyle = r === best ? YEL : '#3f7aa3'; g.fillRect(50 + i * 77, 812 - h, 66, h); text(g, r[1], 83 + i * 77, 832, 24, '#fff', 'center', 400); }); } else fit(g, 'No round in this league yet.', 512, 730, 36, 924, '#fff', 600);
+    foot(g, 'spree:juggle', o ? 'Again' : 'Start');
+  }
+  return { lesson, juggle };
+}

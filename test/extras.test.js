@@ -5,7 +5,7 @@ import { threeStars, reelOf, GOALS } from '../src/stars.js';
 import { rivalOf, heatOf, whyRival, meetings, rough, RIVAL } from '../src/rivals.js';
 import { readYou, aimAt, shareOf, planWent, tipFor, watchFor, EVERY } from '../src/scout.js';
 import { taskFor, taskText, judge, isTask, shotsIn, PRIZES, prizesAt, nextPrize, owns, howToGet, cleanCoach } from '../src/tasks.js';
-import { MASKS, maskOf, paintMask } from '../src/masks.js';
+import { MASKS, maskOf, paintMask, setArt } from '../src/masks.js';
 import { PAINTS, SETS, AREAS, cleanGear, dress, plain, setOf } from '../src/paint.js';
 import { ZONE_NAMES } from '../src/logic.js';
 import { TACTICS } from '../src/tactics.js';
@@ -51,7 +51,7 @@ test('the coach sees at once when it is done, and when it cannot be done any mor
 });
 test('prizes: more and more challenges, everything can be won, and nothing you had is taken away', () => {
   PRIZES.forEach((p, i) => { assert.ok(!i || p.at > PRIZES[i - 1].at); assert.ok(p.mask ? maskOf(p.mask).id === p.mask : p.set ? SETS.some(s => s.id === p.set && s.prize) : PAINTS[p.paint]); }); const none = cleanCoach(null), all = cleanCoach({ done: 40, tried: 50, won: true, pro: true, stars: [[1, 3, 1, 0]] }); assert.deepEqual(none, { done: 0, tried: 0, won: false, pro: false, stars: [] }); assert.deepEqual(cleanCoach({ done: 'x', tried: NaN }), none); assert.equal(cleanCoach({ done: 5, tried: 2 }).tried, 5);
-  for (let i = 0; i < 12; i++) assert.ok(owns(none, 'paint', i)); assert.ok(owns(none, 'mask', 'usual')); for (const s of SETS) assert.equal(owns(none, 'set', s.id), !s.prize); for (const m of MASKS) { assert.ok(owns(all, 'mask', m.id)); if (m.id !== 'usual') { assert.ok(!owns(none, 'mask', m.id), m.id); assert.ok(howToGet(none, 'mask', m.id)); } } for (let i = 12; i < PAINTS.length; i++) assert.ok(!owns(none, 'paint', i) && owns(all, 'paint', i));
+  for (let i = 0; i < 12; i++) assert.ok(owns(none, 'paint', i)); assert.ok(owns(none, 'mask', 'usual')); for (const s of SETS) assert.equal(owns(none, 'set', s.id), !s.prize); for (const m of MASKS.filter(m => m.id !== 'own')) { assert.ok(owns(all, 'mask', m.id)); if (m.id !== 'usual') { assert.ok(!owns(none, 'mask', m.id), m.id); assert.ok(howToGet(none, 'mask', m.id)); } } for (let i = 12; i < 16; i++) assert.ok(!owns(none, 'paint', i) && owns(all, 'paint', i));
   assert.equal(nextPrize(40), null); assert.equal(nextPrize(0).at, 1); assert.equal(prizesAt(7).length, 5); for (const s of SETS) { const g = dress(plain(), s.id); assert.equal(setOf(g), s.id); assert.deepEqual(cleanGear(JSON.parse(JSON.stringify(g))), g); } assert.ok(AREAS.pads);
 });
 test('every mask can be painted', () => {

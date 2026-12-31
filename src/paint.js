@@ -1,7 +1,7 @@
 // Colours, brands and names of your own gear. Pure: makes.js has the shapes and pictures of each brand, gear.js puts them on, pages.js
 // lets you choose. The brands are made up; a real one may be typed in by whoever owns the headset, but none is shipped here: the repository is public.
 export const PAINTS = [['White', 0xf3f5f6], ['Cream', 0xe9e4d8], ['Black', 0x1b1f24], ['Navy', 0x16293a], ['Blue', 0x1d5fb8], ['Sky', 0x6fc3ea], ['Green', 0x1f7a4a], ['Red', 0xc4202c], ['Orange', 0xee7623], ['Yellow', 0xf2c230], ['Brown', 0x8a5a34], ['Pink', 0xe86aa6],
-  ['Gold', 0xd9a21b], ['Silver', 0xa9b6c0], ['Purple', 0x6a35a8], ['Mint', 0x35d0b0]]; // from the 13th on they are prizes (tasks.js). Saved by place: only ever add at the end
+  ['Gold', 0xd9a21b], ['Silver', 0xa9b6c0], ['Purple', 0x6a35a8], ['Mint', 0x35d0b0], ['Lime', 0xb4e02c], ['Copper', 0xb96a3c]]; // from the 13th on they are prizes (tasks.js), and the last two are in the shop (money.js). Saved by place: only ever add at the end
 const [W, C, K, N, B, Y, G, R, O, S, T] = PAINTS.map((p, i) => i);
 export const PARTS = [['pads', 'Pads'], ['glove', 'Catcher'], ['blocker', 'Blocker'], ['stick', 'Stick'], ['jersey', 'Jersey']];
 // What can be painted. The first four are the same for every piece, so they can be set for all at once. Saved by place in the list: only ever add at the end.
@@ -55,8 +55,9 @@ export function cleanGear(g) {
     const was = g?.[p], list = Array.isArray(was) ? was : was?.paint, o = out[p]; o.name = (typeof was?.name === 'string' ? was.name : one).slice(0, NAME_MAX); o.make = makeOf(was?.make).id;
     if (Array.isArray(list) && list.slice(0, FIXED).length === FIXED && list.slice(0, FIXED).every(fine)) o.paint = AREAS[p].map((a, i) => (fine(list[i]) ? list[i] : null));
   }
-  return out;
+  if (CAGES.includes(g?.cage)) out.cage = g.cage; return out;
 }
+export const CAGES = ['black', 'gold']; // of the mask, from the shop; without one it is steel
 export const hex = i => PAINTS[i][1], css = c => '#' + c.toString(16).padStart(6, '0');
 export const luma = c => 0.3 * (c >> 16) + 0.59 * (c >> 8 & 255) + 0.11 * (c & 255); // how light it looks: 0..255
 // The colour of every area of a piece, as numbers. A name nobody painted is dark on a light colour and light on a dark one.

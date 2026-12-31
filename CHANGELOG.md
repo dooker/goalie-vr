@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.32.0 (preview), 2026-12-31
+
+- **Star shooters:** every team has one with a golden helmet and a trick of his own: a one-timer, top shelf, a bomb from the blue line, patient hands, between the legs, or a quick release. The scouting
+  report says who he is; after three of his shots it also says what his trick is and how to stop it. Your own team has one too.
+- **Goalie coach** (Quick training): he stands on the ice beside you and talks to you. A ring shows the right spot. After each shot he says the one thing that matters most, and a red ring shows where you
+  really stood. Twelve shots in four parts: your angle, being still, high shots, low shots. On a screen he only judges hands and timing (six shots).
+- **Two-puck juggle** (Quick training): one shot, and at once one from the other side. Ten pairs, faster after each pair you stop. It shows which side you are slower to.
+- **Paint your own mask** (Settings > Your gear > Mask): draw on a big helmet with your controller or the mouse. Mirror, four brushes, undo, or start from a ready mask. You wear it in replays, in the
+  highlights and on the shelf of your dressing room.
+- **Contract and money:** in a career you are paid for each game you play, with bonuses for a win, a shutout, 92% or better, a star, the coach's challenge and the title. When you sign you choose full pay, or 60%
+  with double bonuses. The shop has twelve things: a sofa, a fridge, an arcade machine and more for your dressing room, two cages for your mask and two new colors. Nothing that was free costs money now.
+
 ## 0.31.1 (preview), 2026-12-31
 
 - **Fixed:** Big moments and Shot of the day did not open after an update. The headset had got a few files of the old version among the new ones, because the web host still handed them out just after publishing.

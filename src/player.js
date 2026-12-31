@@ -40,13 +40,15 @@ export async function loadPlayers(scene) {
   const soft = new T.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.5, depthWrite: false });
   const shaftGeo = tapedShaft(), bladeGeo = curvedBlade(), blobGeo = new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
 
+  let golds = [null, null]; // the numbers with a golden helmet: [theirs, yours]
   const bodies = marks.map((usual, i) => {
     // same shape, own colours: only the face is tinted
     const g = geo.clone(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.groups = geo.groups;
     const col = new Uint8Array(get(Uint8Array, 'color')), tint = new T.Color().setHex(SKINS[i % 3], T.LinearSRGBColorSpace), lin = new T.Color();
     const out = new Float32Array(info.vertices * 3), own = i >= SQUAD, colors = new T.BufferAttribute(out, 3);
-    const tone = () => {
-      const p = kits[+own].paint.map(hex), cloth = { [JERSEY]: p[0], [ORANGE]: p[1], [NAVY]: p[2], [WHITE]: p[3] };
+    const tone = () => { // the colours of his team
+
+      const p = track ?? kits[+own].paint.map(hex), cloth = { [JERSEY]: p[0], [ORANGE]: p[1], [NAVY]: p[2], [WHITE]: p[3] };
       for (let v = 0; v < info.vertices; v++) {
         const paint = col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2], swap = v >= info.face[1] && (i >= REFS ? official(paint, P0[v * 3 + 1], i === REFS) : cloth[paint]); if (swap) { lin.set(swap).toArray(out, v * 3); continue; }
         lin.setRGB(col[v * 4] / 255, col[v * 4 + 1] / 255, col[v * 4 + 2] / 255, T.SRGBColorSpace);
@@ -54,7 +56,12 @@ export async function loadPlayers(scene) {
         lin.toArray(out, v * 3);
       }
       colors.needsUpdate = true;
-    }; tone();
+      gilt = false; if (gold) gild(true);
+    };
+    // The star of the team wears a golden helmet, like the best scorer in Finland. Only its points get another colour.
+    let track = null; // the goalie coach (lesson.js) comes in a track suit: the colours of it, or null
+    let gold = false, gilt = false; const helmet = []; for (let v = info.face[1]; v < info.vertices; v++) if (P0[v * 3 + 1] > 1.63 && (col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2]) === WHITE) helmet.push(v);
+    const gild = on => { gold = on; if (on === gilt) return; if (!on) { tone(); return; } gilt = true; lin.set(0xffb81c); for (const v of helmet) lin.toArray(out, v * 3); colors.needsUpdate = true; }; tone();
     g.setAttribute('color', colors); let no = usual; const mark = usual && print(own, usual, 1024);
 
     const group = new T.Group(), rig = makeRig(info.joints), bones = names.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; group.add(b); return b; });
@@ -68,14 +75,16 @@ export async function loadPlayers(scene) {
       echo(v) { down.visible = v && group.visible; }, // his mirror image in the ice (mirror.js)
       // how much of him is drawn: all of it near the eyes, less far away
       near(d) { const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
-      wear(n) { no = n ?? usual; mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
-      tone, again() { this.wear(no); },
+      wear(n) { no = n ?? usual; gild(n != null && n === golds[+own]); mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
+      suit(paint) { if (track === paint) return; track = paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; tone(); },
+      regild() { gild(no != null && no === golds[+own]); }, tone, again() { this.wear(no); },
       colors: out, group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; if (!v) down.visible = false; } }; p.show(false); return p;
   });
   // The colours and names of both teams: [theirs, yours]. Does nothing for a team that looks like that already.
   // What flock.js needs to draw many of them at once. few and fewer: two simpler bodies; marks: the triangles with number and name; print: their picture.
   bodies.parts = { pos: P0, normal: get(Int8Array, 'normal'), bone: get(Uint8Array, 'skinIndex'), weight: get(Uint8Array, 'skinWeight'), uv: get(Uint16Array, 'uv'), few, fewer: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.055), least: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.075, 0.026, 0.12), face: info.face, marks: Array.from(all.subarray(cloth)), soft, names, rest: names.map(n => info.joints[n]), print(no, club, wide) { const { fill, rim } = ink(club.paint); return marksCanvas(no, club, rim, fill, wide); } };
   bodies.kit = list => list.forEach((c, t) => { if (sameKit(c, kits[t])) return; kits[t] = { ...c, paint: [...c.paint] }; const old = [...printed[t].values()]; printed[t].clear(); bodies.slice(t ? SQUAD : 0, t ? REFS : SQUAD).forEach(b => { b.tone(); b.again(); }); for (const m of old) { m.map.dispose(); m.dispose(); } });
+  bodies.stars = (list = [null, null]) => { golds = list; if (list[0] == null) bodies.forEach(b => b.regild()); };
   return bodies;
 }
 

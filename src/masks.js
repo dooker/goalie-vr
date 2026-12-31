@@ -2,6 +2,7 @@
 // highlights show it, and so does the page where you choose. All designs are our own.
 // The picture runs round the head: x is the way round the opening for the face (0 the goalie's right, a quarter the crown, a half the left, three quarters the chin),
 // and y goes from the back of the head (0) to the edge of the opening (1).
+import { paintArt } from './brushes.js';
 const css = v => '#' + v.toString(16).padStart(6, '0'), WHITE = '#f1f4f7', DARK = '#12181d';
 const R = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 function crown(g, W, H, a, b) { for (const [half, c] of [[0.05, b], [0.03, a]]) { g.fillStyle = c; g.fillRect((0.25 - half) * W, 0, 2 * half * W, H); } }
@@ -24,7 +25,10 @@ const DRAW = {
   pro(g, W, H, a, b) { const c = g.createLinearGradient(0, 0, 0, H); c.addColorStop(0, '#5f6b75'); c.addColorStop(0.45, '#f3f7fa'); c.addColorStop(0.6, '#8b98a3'); c.addColorStop(1, '#dfe7ec'); g.fillStyle = c; g.fillRect(0, 0, W, H); for (const x of [0.02, 0.4]) poly(g, W, H, [[x, 1], [x + 0.03, 1], [x + 0.08, 0], [x + 0.05, 0]], css(a)); crown(g, W, H, css(a), DARK); chin(g, W, H, css(a), css(b)); },
   stars(g, W, H) { const c = g.createLinearGradient(0, 0, 0, H); c.addColorStop(0, '#2a1458'); c.addColorStop(1, '#7a2fa8'); g.fillStyle = c; g.fillRect(0, 0, W, H); for (let i = 0; i < 12; i++) star(g, (i + 0.5) / 12 * W, H * (i % 2 ? 0.78 : 0.5), H * (i % 2 ? 0.17 : 0.11), i % 2 ? '#ffd447' : '#f6f2ff'); const r = R(41); for (let i = 0; i < 40; i++) star(g, r() * W, r() * H * 0.4, H * (0.012 + 0.02 * r()), '#d9c8ff'); },
   champion(g, W, H) { const c = g.createLinearGradient(0, 0, 0, H); c.addColorStop(0, '#8a5d10'); c.addColorStop(0.5, '#ffe27a'); c.addColorStop(1, '#d9a21b'); g.fillStyle = c; g.fillRect(0, 0, W, H); const n = 9; g.fillStyle = '#7a1420'; g.fillRect(0, H * 0.86, W, H * 0.14); for (let i = 0; i < n; i++) { const x = i / n + 0.5 / n; poly(g, W, H, [[x - 0.05, 0.86], [x + 0.05, 0.86], [x, 0.42]], '#7a1420'); star(g, x * W, H * 0.33, H * 0.07, '#fff6cf'); } },
+  own(g, W, H, a, b) { DRAW.usual(g, W, H, a, b); paintArt(g, W, H, art, id => { g.save(); (DRAW[id === 'own' ? 'usual' : id] ?? DRAW.usual)(g, W, H, a, b); g.restore(); }); },
 };
-export const MASKS = [['usual', 'Classic', 'In the colors of your jersey'], ['stitches', 'Stitches', 'One for every save that would have hurt'], ['flames', 'Flames', 'Fire from the cage back'], ['tiger', 'Tiger', 'Stripes all round'], ['ice', 'Cracked ice', 'Blue ice, white cracks'], ['shark', 'Shark', 'The cage is its mouth'], ['bolt', 'Lightning', 'A bolt on each side'], ['night', 'Northern lights', 'Stars, and green light'], ['pro', 'Pro', 'Chrome, for a goalie of the best league'], ['champion', 'Champion', 'Gold, for a season you won'], ['stars', 'All-Star', 'For winning the All-Star weekend']].map(([id, name, note]) => ({ id, name, note }));
+let art = [], artNo = 0; // what you painted yourself (brushes.js)
+export const setArt = list => { art = list; artNo++; }, painted = () => art.length > 0, artCount = () => artNo;
+export const MASKS = [['usual', 'Classic', 'In the colors of your jersey'], ['stitches', 'Stitches', 'One for every save that would have hurt'], ['flames', 'Flames', 'Fire from the cage back'], ['tiger', 'Tiger', 'Stripes all round'], ['ice', 'Cracked ice', 'Blue ice, white cracks'], ['shark', 'Shark', 'The cage is its mouth'], ['bolt', 'Lightning', 'A bolt on each side'], ['night', 'Northern lights', 'Stars, and green light'], ['pro', 'Pro', 'Chrome, for a goalie of the best league'], ['champion', 'Champion', 'Gold, for a season you won'], ['stars', 'All-Star', 'For winning the All-Star weekend'], ['own', 'Your own', 'Painted by you']].map(([id, name, note]) => ({ id, name, note }));
 export const maskOf = id => MASKS.find(m => m.id === id) ?? MASKS[0];
 export function paintMask(g, W, H, id, a, b) { g.save(); DRAW[maskOf(id).id](g, W, H, a, b); g.restore(); }

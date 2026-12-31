@@ -270,7 +270,7 @@ export function buildGear(scene) {
     hands(gloveLeft) { if (gloveLeft === left) return; left = gloveLeft; glove.scale.x = blocker.scale.x = stick.scale.z = gloveLeft ? 1 : -1; byHand(); },
     // puts on a set from paint.js
     wear(g) {
-      worn = g; const color = Object.fromEntries(Object.keys(g).map(p => [p, tints(p, g[p])])); shape(glove, 'glove'); shape(blocker, 'blocker'); shape(stick, 'stick'); pads.forEach(p => shape(p, 'pads'));
+      worn = g; const color = Object.fromEntries(Object.keys(g).filter(p => g[p]?.paint).map(p => [p, tints(p, g[p])])); shape(glove, 'glove'); shape(blocker, 'blocker'); shape(stick, 'stick'); pads.forEach(p => shape(p, 'pads'));
       dyeShape(glove.children[0].geometry, color.glove); dyeShape(blocker.children[1].geometry, color.blocker); dyeShape(stick.children[0].geometry, color.stick); dyeShape(pads[0].children[0].geometry, color.pads); byHand();
       redo(glove.children[1], (c, w) => palmArt(c, w, g.glove.make, color.glove[6], color.glove[7])); pads.forEach((p, i) => redo(p.children[1], (c, w, h) => PAD_ART[g.pads.make](c, w, h, color.pads, g.pads.name, i === FLIPPED)));
       const { make } = g.jersey; if (own.made !== make) { own.made = make; own.cut(make); badge.geometry.dispose(); badge.geometry = own.badge(make); } only(badge, 'jersey', 118, false);

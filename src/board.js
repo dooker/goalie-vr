@@ -8,6 +8,9 @@ import { buildPages } from './pages.js';
 import { buildExtraPages, volumeAt } from './extrapages.js';
 import { buildFunPages } from './funpages.js';
 import { buildPlayPages } from './playpages.js';
+import { buildCoachPages } from './coachpages.js';
+import { buildPaintPage } from './paintpage.js';
+import { buildMoneyPage } from './moneypage.js';
 import { textOf } from './resume.js';
 import { hangCube } from './arena.js';
 const FONT = 'system-ui, sans-serif', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447';
@@ -203,7 +206,7 @@ export function buildMenu(scene) {
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }));
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }), buildCoachPages({ text, fit, button }), buildMoneyPage({ text, fit, button }), buildPaintPage({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }) }));
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,
