@@ -70,9 +70,11 @@ export async function loadPlayers(scene) {
         group.updateMatrixWorld(true); const N = get(Int8Array, 'normal'), used = new Map(), pos = [], nor = [], col = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Color(); const idx = fewer.map(v => { if (!used.has(v)) { used.set(v, pos.length / 3); a.set(P0[v * 3], P0[v * 3 + 1], P0[v * 3 + 2]); b.set(N[v * 4], N[v * 4 + 1], N[v * 4 + 2]).normalize().multiplyScalar(0.05).add(a); mesh.applyBoneTransform(v, a); mesh.applyBoneTransform(v, b); b.sub(a).normalize(); pos.push(a.x, a.y, a.z); nor.push(b.x, b.y, b.z); if (paint != null && !(v >= info.face[0] && v < info.face[1])) c.set(paint); else c.fromArray(out, v * 3); col.push(c.r, c.g, c.b); } return used.get(v); });
         const s = new T.BufferGeometry(); s.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); s.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); s.setAttribute('color', new T.Float32BufferAttribute(col, 3)); s.setIndex(idx); return s;
       },
-      group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; } }; p.show(false); return p;
+      colors: out, group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; } }; p.show(false); return p;
   });
   // The colours and names of both teams: [theirs, yours]. Does nothing for a team that looks like that already.
+  // What flock.js needs to draw many of them at once. few and fewer: two simpler bodies; marks: the triangles with number and name; print: their picture.
+  bodies.parts = { pos: P0, normal: get(Int8Array, 'normal'), bone: get(Uint8Array, 'skinIndex'), weight: get(Uint8Array, 'skinWeight'), uv: get(Uint16Array, 'uv'), few, fewer: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.055), marks: Array.from(all.subarray(cloth)), soft, rest: names.map(n => info.joints[n]), print(no, club, wide) { const { fill, rim } = ink(club.paint); return marksCanvas(no, club, rim, fill, wide); } };
   bodies.kit = list => list.forEach((c, t) => { if (sameKit(c, kits[t])) return; kits[t] = { ...c, paint: [...c.paint] }; const old = [...printed[t].values()]; printed[t].clear(); bodies.slice(t ? SQUAD : 0, t ? REFS : SQUAD).forEach(b => { b.tone(); b.again(); }); for (const m of old) { m.map.dispose(); m.dispose(); } });
   return bodies;
 }
@@ -116,7 +118,8 @@ function stripes() {
 }
 // What an official wears instead: black helmet, trousers and socks, a white jersey for the stripes. The referee has orange bands on the sleeves.
 function official(paint, y, head) { if (paint === JERSEY) return y < 0.8 ? 0x15191d : 0xffffff; if (paint === WHITE) return y > 1.5 || y < 0.8 ? 0x15191d : 0xffffff; if (paint === ORANGE) return y < 1.2 ? 0x15191d : head ? ORANGE : 0xffffff; return paint === NAVY ? 0x15191d : 0; }
-function marksTexture(number, club, rim, fill, wide = 1024) { // left half: the number; right half, middle quarter: the name, and below it the logo
+function marksTexture(...a) { const t = new T.CanvasTexture(marksCanvas(...a)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
+function marksCanvas(number, club, rim, fill, wide = 1024) { // left half: the number; right half, middle quarter: the name, and below it the logo
   const { name } = club;
   const c = document.createElement('canvas'); c.width = wide; c.height = wide / 2; const g = c.getContext('2d'); g.scale(wide / 1024, wide / 1024); g.lineJoin = 'miter'; g.miterLimit = 3; g.lineCap = 'butt';
   const word = (text, x, y, w, h, thick, edge) => { // x, y, w, h: box for the middle of the strokes
@@ -126,8 +129,7 @@ function marksTexture(number, club, rim, fill, wide = 1024) { // left half: the 
       [...text].forEach((ch, i) => (GLYPH[ch] ?? []).forEach(s => { const P = s.split(' ').map(p => [x + (i * 6.4 + +p[0]) * cell, y + +p[1] / 8 * h]); g.beginPath(); P.forEach(p => g.lineTo(...p)); if (s.slice(0, 2) === s.slice(-2)) g.closePath(); g.stroke(); }));
     }
   };
-  word(number, 62, 62, 388, 388, 58, 13); if (name) word(name.toUpperCase(), 540, 212, 456, 88, name.length > 7 ? 14 : 17, 5); const look = lookOf(club); crest(g, look.logo, 608, 416, 164, look, name);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+  word(number, 62, 62, 388, 388, 58, 13); if (name) word(name.toUpperCase(), 540, 212, 456, 88, name.length > 7 ? 14 : 17, 5); const look = lookOf(club); crest(g, look.logo, 608, 416, 164, look, name); return c;
 }
 function blobTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32);

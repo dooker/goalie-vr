@@ -18,6 +18,7 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 ![The scouting report before a game, the offers after a season, the three stars, and the masks you can win](docs/career.jpg)
 
 ![The warm-up before a game: choosing one, and your own team shooting at you](docs/warmup.jpg)
+![Both whole teams warm up, and you stand in your net during the show](docs/warmup-teams.jpg)
 ![Quick training, the coach after a game, a save percentage week by week, and the reaction lights](docs/training.jpg)
 
 ![The four kinds of hall: a big arena, an old barn, a small hall and a glass hall](docs/halls.jpg)
@@ -200,7 +201,7 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 
 - **The coach** in the results: one thing that went well, one to work on, and a button that starts 20 shots of the drill for it.
 - **The commentator** calls goals, big saves, penalties and the stars, loud and excited. His lines are recorded, so he sounds the same on the headset and on a computer. He knows the 30 teams of the game; a team with a name you typed is "the home team" or "the visitors".
-- **A warm-up before it**, if you like: 5, 7 or 10 minutes, the way a goalie coach, a team or a college does it. Your own team shoots at you. Nothing counts, and B or Y starts the game at once. Choose it on the page of the game, or in the scouting report before a game of a season.
+- **A warm-up before it**, if you like: 5, 7 or 10 minutes, the way a goalie coach, a team or a college does it. Your own team shoots at you, a new line in each part, and all the others are on the ice too: both teams warm up, each in its own half. Nothing counts, and B or Y starts the game at once. Choose it on the page of the game, or in the scouting report before a game of a season.
 - **Leave and carry on:** a game is kept at every whistle. "Carry on" on the same page goes on from the last one, also after you closed the browser. Its highlights begin
   where you came back. A new game replaces it; its shots still count in Stats.
 

@@ -40,9 +40,10 @@ export function buildShow(scene, bodies, FACE) {
     group, officials,
     // mine: the player's gear. The other goalie wears other brands: pieces of the same brand share their shapes, and so their colours.
     // clubs: [the others, yours]. The players on the benches are statues with their colours in them: a new kit needs new ones.
-    open(mine, clubs) {
+    // all: everybody is on the ice, and the benches are empty but for the coaches (the warm-up).
+    open(mine, clubs, all = false) {
       if (!wore || clubs.some((c, i) => !sameKit(c, wore[i]))) { if (sat) for (const o of sat.all) { group.remove(o); o.geometry.dispose(); o.material.dispose(); o.dispose(); } sat = bench(); wore = clubs; walls.paint(clubs); } there ??= goalie(); const wear = cleanGear(null); for (const part in wear) { wear[part].make = MAKES.map(m => m.id).filter(id => id !== mine[part].make).at(-1); wear[part].name = clubs[0].name; }
-      dress(wear, clubs[0].paint); there.gear.wear(wear); there.head.wear(wear, MASKS[numberOf(clubs[0].name) % (MASKS.length - 2)].id); group.visible = true; there.gear.show(true); there.head.show(true);
+      dress(wear, clubs[0].paint); there.gear.wear(wear); there.head.wear(wear, MASKS[numberOf(clubs[0].name) % (MASKS.length - 2)].id); group.visible = true; there.gear.show(true); there.head.show(true); for (const o of sat) o.m.visible = !all;
     },
     close() { group.visible = false; officials.forEach(o => o.show(false)); },
     // cheer: which team jumps up on its bench (0, 1 or null)

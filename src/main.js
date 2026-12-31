@@ -31,6 +31,8 @@ import * as V from './version.js';
 import { murmur, cheer, whistle, boo, ooh, applause, clap, drum, sung, VOWELS } from './crowd.js';
 import { makeMatch, mmss, LENGTHS, MID, ROSTER, BENCH } from './match.js';
 import { buildShow } from './show.js';
+import { makeWarmup, ALL } from './warmup.js';
+import { buildFlock } from './flock.js';
 import { buildIntro } from './intro.js';
 import { CALLED, THEIRS, LINE, END } from './opening.js';
 import { voice, song, INSTRUMENTS, LEVEL } from './anthem.js';
@@ -261,7 +263,7 @@ const formId = () => formOf(drill(), set.forms[set.drill])?.id, styleKey = (id =
 const players = () => castOf(drill(), formId()).men.map((m, i) => ({ i, ...m.home, front: m.front, defend: m.defend, style: styleOf(i), walk: castOf(drill(), formId()).walk?.[i] }));
 const redraw = () => menu.draw({ ...set, ...app, vr: renderer.xr.isPresenting, paused, talks: !talk.failed, today: dayOf(), reacts, weeks, records: records(), streak: streak(), kept: app.page === 'backup' ? BK.aboutText(BK.about(BK.from(localStorage))) : '', record: S.record(games), plan: league.plan, season: league.now, own1: league.own, mode: league.at, career: league.career, cplan: league.cplan, coach, you: reads(), aims: set.aims !== 'off', task: app.page === 'scout' && league.now ? taskText(taskNow()) : '', paints: PAINTS.map((_, i) => i).filter(i => owns(coach, 'paint', i)), past: league.past, league: teamsNow(), tally, notes: { weak: weakNote(), hidden: seenNote() }, trend: (d, l) => S.trend(rounds, d, levelKey(l)), places: allPlaces(), written: notes, keeps, speaks: !!renderer.xr.getSession()?.isSystemKeyboardSupported, forms: formsOf(drill()), form: formId(), men: players().filter(m => !m.defend && !m.front), own: players().filter(m => m.defend || m.front), result: game.result, space: renderer.xr.isPresenting && !area.ok && area.known && tooSmall(area.size) ? area : null });
 function setMode(m) {
-  if (m !== 'play') { intro.close(); silence(); giveBack(); game.react = game.work = null; lights.close(); } game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play' || m === 'show'; replay.close(); if (m !== 'play') { game.match = null; show.close(); crowd(0); $('stop').textContent = 'Stop round'; $('again').textContent = 'Watch it again'; game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
+  if (m !== 'play') { intro.close(); standOff(); if (game.work?.bout) { flock.close(); cast = null; } silence(); giveBack(); game.react = game.work = null; lights.close(); } game.mode = m; dress(); menu.mesh.visible = m === 'menu'; gear.bodied = renderer.xr.isPresenting; gear.show(m === 'play'); score.mesh.visible = m === 'play' || m === 'show'; replay.close(); if (m !== 'play') { game.match = null; show.close(); crowd(0); $('stop').textContent = 'Stop round'; $('again').textContent = 'Watch it again'; game.phase = ''; game.film = null; $('again').hidden = true; game.offered = false; }
   seat2(false); game.cut2 = null; intro.veil(0); rig.position.y = 0; down.ready = down.was = down.on = false; down.k = 0; hands.forEach(h => { h.line.visible = m === 'menu'; }); puck.show(false); $('stop').hidden = !(m === 'play' && !renderer.xr.isPresenting);
 }
 function toMenu(result = null) { giveBack(); game.shownAt = clock; wear(); setCast(drill()); score.hint(''); if (!result) team.forEach(m => { m.play = null; }); game.result = result; say.blur(); Object.assign(app, { page: result?.match ? 'stars' : result?.session ? 'session' : result ? 'main' : app.back ?? 'main', back: null, span: 'round', say: '', held: null, sure: false, from0: 0 }); setMode('menu'); redraw(); if (!result) score.draw('I Gooli!', 'Pick a drill to begin'); lookForUpdate(); }
@@ -375,7 +377,7 @@ function startWork(minutes) {
 }
 function startPart() {
   const W = game.work, p = W.parts[W.i], { best } = W; lend({ drill: p.drill, speed: clampSpeed('speed', W.speed * p.pace, set.level) }); W.t = 0; W.said = false;
-  Object.assign(game, { total: Infinity, shots: 0, saves: 0, posts: 0, knocks: 0, miss: null, log: p.log, entry: null, film: null, best, before: null, practice: false, told: false, phase: 'wait', t: W.i ? -3.5 : -3, last: -1 }); tape.clear(); setCast(drill()); team.forEach(m => { m.play = null; }); puck.show(false); score.hint(usual()); score.draw(p.title, p.note, '#ffd447'); if (W.i) { sound('news'); inHands('both', h => pulse(h, 0.4, 160)); }
+  Object.assign(game, { total: Infinity, shots: 0, saves: 0, posts: 0, knocks: 0, miss: null, log: p.log, entry: null, film: null, best, before: null, practice: false, told: false, phase: 'wait', t: W.bout && W.i ? -4.5 : W.i ? -3.5 : -3, last: -1 }); tape.clear(); if (W.bout) callMen(); else { setCast(drill()); team.forEach(m => { m.play = null; }); } puck.show(false); score.hint(usual()); score.draw(p.title, p.note, '#ffd447'); if (W.i) { sound('news'); inHands('both', h => pulse(h, 0.4, 160)); }
 }
 const partOver = () => game.work && game.work.t >= game.work.parts[game.work.i].seconds;
 function nextPart() { const W = game.work; W.best = game.best; keepRound(false); if (++W.i < W.parts.length) startPart(); else if (W.bout) endPrep(); else endWork(true); }
@@ -387,13 +389,25 @@ function endWork(whole = false) { // whole: all of its parts are played
 /* The warm-up before a game (prep.js): the same, but your own team shoots, nothing is replayed or kept, and then the game begins. */
 function toGame(bout) {
   if (!set.prep.minutes || bout.solo) return startMatch(bout); const parts = prepFor(set.prep).map(p => ({ ...p, log: [] })), us = bout.level[1], from = bout.season ? 'season' : 'game'; startRound(); talk.load();
-  lend({ level: us, skate: bout.skate[1], pass: bout.pass[1] }); wear(bout.clubs, bout.home, true); bodies.kit([bout.clubs[1], bout.clubs[1]]); worn = null; game.work = { bout, from, parts, i: 0, t: 0, minutes: set.prep.minutes, best: [], speed: bout.kmh[1], before: {} }; startPart(); prepButtons();
+  lend({ level: us, skate: bout.skate[1], pass: bout.pass[1] }); wear(bout.clubs, bout.home, true); const nos = (bout.rosters ?? ROSTER).map(l => l.flat().slice(0, ALL));
+  try { show.open(set.gear, bout.clubs, true); show.officials.forEach(o => o.show(false)); flock.open(bout.clubs, nos); } catch (e) { console.warn('warm-up:', e.message); } // before your men get the bodies of the others
+  bodies.kit([bout.clubs[1], bout.clubs[1]]); worn = null; game.work = { nos: nos[1], hall: makeWarmup({ skate: bout.skate[1] }), ids: [], dress: [], bout, from, parts, i: 0, t: 0, minutes: set.prep.minutes, best: [], speed: bout.kmh[1], before: {} }; startPart(); prepButtons();
+}
+// The men for the next part come out of the others, another line each time: they skate to their places, and the ones before them go back to the rest.
+function callMen() {
+  const W = game.work, was = Object.fromEntries(W.ids.map((id, i) => [id, { x: team[i].pose.x, z: team[i].pose.z, yaw: team[i].pose.yaw }])), first = !W.i; cast = null; setCast(drill()); team.forEach(m => { m.play = null; }); const n = team.length;
+  W.ids = team.map((_, i) => (W.i * 5 + i) % ALL); W.hall.call(W.ids, team.map(m => { const p = idlePose(m.man); return { x: p.x, z: p.z }; }), first, was); W.dress = team.map((m, i) => () => m.body.wear(W.nos[W.ids[i]])); if (first) W.dress.splice(0).forEach(f => f()); W.seated = first; if (!first) team.forEach(m => m.body.show(false)); return n;
+}
+function stepAll(dt) { // the whole hall: everybody who is not shooting at you
+  const W = game.work; if (!W.seated && game.t > -0.12) { W.seated = true; W.dress.splice(0).forEach(f => f()); W.hall.seated(); team.forEach(m => m.body.show(true)); } W.dress.shift()?.();
+  flock.work(); W.hall.step(dt, W.seated ? team.map(m => m.pose).filter(Boolean) : []); flock.step(W.hall.men); for (const m of team) if (m.pose) m.body.near(Math.hypot(m.pose.x, m.pose.z)); show.far(W.hall.far); for (const h of W.hall.heard) sound(h.k, h.at, h.loud);
 }
 const prepLeft = () => { const W = game.work; return W.parts.reduce((s, p, i) => s + (i < W.i ? 0 : p.seconds), 0) - W.t; }, prepHint = () => `${game.work.parts[game.work.i].title}, ${mmss(Math.max(0, prepLeft()))} left${renderer.xr.isPresenting ? '    B or Y: game    A or X: leave' : ''}`;
 function prepButtons() { const xr = renderer.xr.isPresenting, a = $('again'); if (xr) return; $('stop').textContent = 'Leave'; a.textContent = 'Start the game'; a.hidden = false; }
-function endPrep() { const { bout } = game.work; cutFilm(); silence(0.8); crowd(0); giveBack(); game.work = null; sound('goal'); inHands('both', h => pulse(h, 0.4, 250)); startMatch(bout); }
+function endPrep() { const { bout } = game.work; flock.close(); cutFilm(); silence(0.8); crowd(0); giveBack(); game.work = null; sound('goal'); inHands('both', h => pulse(h, 0.4, 250)); startMatch(bout); }
 // The hall fills up, and the music plays round and round.
-function stepPrep(dt) { const W = game.work; W.all = (W.all ?? 0) + dt; const t = W.all % SONG; if (t < W.song) silence(0.1); W.song = t; music(t, 0.4); crowd(0.02 + 0.05 * Math.min(1, W.all / (W.minutes * 60))); W.tick = (W.tick ?? 0) - dt; if (W.tick <= 0) { W.tick = 1; score.hint(prepHint(), true); } }
+function stepPrep(dt) { const W = game.work; try { stepAll(dt); } catch (e) { if (!W.said2) { W.said2 = true; console.warn('warm-up:', e.message); } flock.close(); W.seated = true; team.forEach(m => m.body.show(true)); } // never at the cost of the picture
+  W.all = (W.all ?? 0) + dt; const t = W.all % SONG; if (t < W.song) silence(0.1); W.song = t; music(t, 0.4); crowd(0.02 + 0.05 * Math.min(1, W.all / (W.minutes * 60))); W.tick = (W.tick ?? 0) - dt; if (W.tick <= 0) { W.tick = 1; score.hint(prepHint(), true); } }
 /* The reaction trainer (react.js): no puck and no shooters, only you and the lights. */
 const lights = buildLights(scene);
 function startReact() {
@@ -632,7 +646,7 @@ function drawReplay() {
 function nextUp() { cutFilm(); replay.close(); gear.show(true); if (game.phase === 'replay' && !renderer.xr.isPresenting) gear.seeThrough(true); if (game.match) { if (game.phase === 'replay') { const d = clock - (game.rolled ?? clock); if (game.end) game.end += d; for (const l of game.lines) l.at += d; } game.phase = 'match'; game.before = null; return; } puck.show(false); if (game.shots >= game.total) endRound(); else if (partOver()) nextPart(); else { game.phase = 'wait'; game.t = drill().rapid || game.work?.bout ? -0.05 : -0.3 - Math.random() * 0.7; } }
 
 /* ---------- a whole game ---------- */
-const show = buildShow(scene, bodies, { glove: FACE.glove, blocker: FACE.blocker }), intro = buildIntro({ scene, hall: building, bodies, rig, camera, renderer, score: score.mesh }), who = t => game.bout.clubs[t].name, RED = '#ff8a91', GREEN = '#5fd38a', YELLOW = '#ffd447';
+const flock = buildFlock(scene, bodies, renderer, camera), show = buildShow(scene, bodies, { glove: FACE.glove, blocker: FACE.blocker }), intro = buildIntro({ scene, hall: building, bodies, rig, camera, renderer, score: score.mesh }), who = t => game.bout.clubs[t].name, RED = '#ff8a91', GREEN = '#5fd38a', YELLOW = '#ffd447';
 function carryOn(slot) { const p = paused[slot]; if (!p) return; try { startMatch(p.bout, p); } catch (e) { console.warn('paused game:', e.message); giveUp(slot); app.back = slot === 'single' ? 'game' : 'season'; toMenu(); app.say = 'That game could not be opened.'; redraw(); } }
 // At every whistle the game is kept as it stands: whatever happens then, you can go on from there.
 function keepMatch() { const m = game.match.save(); if (m && begun(m)) setPaused(game.slot, { v: 1, key: keyNow(game.slot), at: Date.now(), bout: game.bout, match: { ...m, level: game.match.level }, log: game.log.map(e => ({ ...e })), judged: game.judged }); }
@@ -649,12 +663,19 @@ function startMatch(bout, back = null) { // back: a game you left (resume.js)
 function stepIntro(dt) {
   try {
     const { heard, done } = intro.step(dt); music(intro.t); for (const h of heard) if (h.words) score.draw(...h.words); else sound(h.what, null, h.loud); crowd(Math.min(0.11, 0.012 + intro.t * 0.0035));
-    if (intro.lights && renderer.xr.isPresenting) { gear.show(true); moveGear(dt); game.before = shapes(dt); } if ($('stop').textContent !== 'Skip') $('stop').textContent = 'Skip'; if (done) faceOff();
+    if (intro.inNet) inTheNet(dt); if ($('stop').textContent !== 'Skip') $('stop').textContent = 'Skip'; if (done) faceOff();
   } catch (e) { console.warn('intro:', e.message); faceOff(); }
 }
+// You are in the goal from the moment the rink is there. On a screen, where nobody moves you, you stand ready, and the cameras see you with your mask on.
+let posed = false; function inTheNet(dt) {
+  if (renderer.xr.isPresenting) { gear.show(true); moveGear(dt); game.before = shapes(dt); return; } if (intro.homing) { standOff(); return; }
+  const s = set.gloveLeft ? -1 : 1, eyes = { x: 0, y: 1.54, z: 0.1 }; if (!posed) { posed = true; gear.hands(set.gloveLeft); gear.seeThrough(false); gear.bodied = true; gear.show(true); } gear.glove.position.set(s * 0.42, 0.92, -0.28); gear.blocker.position.set(-s * 0.4, 0.8, -0.26); for (const [o, f] of [[gear.glove, FACE.glove], [gear.blocker, FACE.blocker]]) o.quaternion.copy(f[o.scale.x]);
+  follow(eyes, 0, 0, { x: 0, z: 0.1 }, wristsNow(), true); replay.head.put(eyes, HQ.set(0, 0, 0, 1), stands.neck, stands.q); replay.head.show(true);
+}
+function standOff() { if (!posed) return; posed = false; gear.bodied = renderer.xr.isPresenting; gear.show(false); gear.seeThrough(true); replay.head.show(false); }
 // The show is over, or you skipped it: from where they stand now they skate to the first faceoff.
 function faceOff() {
-  const M = game.match, over = intro.t >= END - 0.1; intro.close(); silence(over ? 1.6 : 0.3); score.hint(''); game.phase = 'match'; game.before = null; gear.show(true); M.wait = 0.8;
+  const M = game.match, over = intro.t >= END - 0.1; intro.close(); standOff(); silence(over ? 1.6 : 0.3); score.hint(''); game.phase = 'match'; game.before = null; gear.show(true); M.wait = 0.8;
   for (const m of M.men) if (m.on === 'ice') Object.assign(m, m.team ? { x: CALLED.find(c => c.slot === m.slot).x, z: LINE.us, yaw: Math.PI } : { x: THEIRS[m.slot] ?? 0, z: LINE.them, yaw: 0 }); offerMatch();
 }
 // How everybody stands goes to their bodies. Far away a simpler body is enough, and there every second picture.

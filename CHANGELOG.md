@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.25.0 (preview), 2026-12-31
+
+- **Both whole teams warm up:** all 30 skaters are on the ice, each team in its own half. The others skate laps, come in on two lines and shoot from a half circle at
+  their own goalie, who stops most of it. Your own men skate round behind your net, pass in pairs and wait in line. Another line comes to shoot at you in each part.
+- **You are in the net for the whole show before a game,** on the ice like everybody else, no longer on a platform behind it. When you are called, the light is on you and
+  your five turn round to you. On a screen the camera now sees you there, with your gear and your mask, instead of an empty net.
+
 ## 0.24.0 (preview), 2026-12-31
 
 - **A warm-up before a game:** 5, 7 or 10 minutes, in three ways, each after what real teams do. Goalie coach: hands, pads, then moving. Team: hash marks, half circle,

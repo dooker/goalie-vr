@@ -53,6 +53,14 @@ const chance = (d, a, how, tier) => (d < 3 ? 0.2 : d < 6.5 ? 0.15 : d < 10 ? 0.0
 // from: a game that was left, as M.save() wrote it: it goes on with a faceoff at its last whistle.
 // speeds that are set, all averages. tactics: how they play (tactics.js), one or both. rosters: the numbers of both teams, three lines of five.
 const both = v => (Array.isArray(v) ? v : [v, v]);
+// A goalie who plays by himself, in the coordinates of our own net: always on the line to the puck p, and there in time for what is a save (F.save).
+export const standsBy = () => ({ x: 0, z: 0, y: 1.6, glove: { x: -0.45, y: 0.9, z: -0.35 }, blocker: { x: 0.45, y: 0.75, z: -0.35 }, down: 0, off: false, save: null });
+export function keepNet(F, p, dt, gone = false, hold = false) {
+  const d = Math.hypot(p.x, GOAL_Z - p.z) || 1, out = d < 3 ? 0.55 : 1.05, want = gone ? { x: 10, z: -10 } : { x: clamp(p.x / d * out, -0.75, 0.75), z: Math.min(0.55, GOAL_Z - Math.max(0.35, (GOAL_Z - p.z) / d * out)) }, e = 1 - Math.exp(-dt * 5), ex = want.x - F.x, ez = want.z - F.z, l = Math.hypot(ex, ez), v = Math.min(l * 5, gone ? 6 : 2.6) * dt; if (l > 1e-4) { F.x += ex / l * v; F.z += ez / l * v; } F.off = gone && l < 1;
+  const s = F.save; if (s && (s.t += dt) > s.at + 0.6) F.save = null; const low = s ? (s.p.y < 0.5 ? 1 : 0.35) : hold ? 1 : 0, q = 1 - Math.exp(-dt * (s ? 11 : 4)); F.down += (low - F.down) * q; F.y += (1.62 - 0.45 * F.down - 0.1 - F.y) * q;
+  const at = { glove: { x: F.x - 0.45, y: 0.85 - 0.45 * F.down, z: F.z - 0.38 }, blocker: { x: F.x + 0.45, y: 0.75 - 0.25 * F.down, z: F.z - 0.36 } }; if (s) { const k = s.p.x < F.x ? 'glove' : 'blocker', g = at[k]; g.x = clamp(s.p.x, F.x - 0.85, F.x + 0.85); g.y = clamp(s.p.y, 0.25, 1.25); }
+  for (const k of ['glove', 'blocker']) for (const c of ['x', 'y', 'z']) F[k][c] += (at[k][c] - F[k][c]) * (c === 'z' ? e : q);
+}
 export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pass, gloveLeft = true, shootout = false, rosters = ROSTER, tactics = 'round', zones = EVERY, heat = 0, from = null, rnd = Math.random }) {
   const levels = both(level), lvs = levels.map(i => LEVELS[i]), kmhs = both(kmh ?? lvs.map(l => l.kmh)), passes = both(pass ?? lvs.map(l => l.pass)), tops = both(skate ?? lvs.map(l => l.skate)).map(v => Math.max(5, v / 3.6 * 1.32)), worse = rough(heat), tac = both(tactics).map(tacticOf).map(t => (heat ? { ...t, hit: t.hit * worse.hit, foul: t.foul * worse.foul } : t)), better = t => clamp(levels[t] - levels[1 - t], -4, 4); // better: how many leagues above the others
   const between = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
@@ -60,7 +68,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
   const M = {
     minutes, periods, level: levels[0], levels, phase: 'break', period: 0, clock: minutes * 60, t: 0, wait: 3, score: [0, 0], shots: [0, 0], saves: 0, byPeriod: [], goals: [], calls: [], fouls: [0, 0], line: [0, 0], shift: [0, 0], faces: [0, 0], delayed: null, out: [false, false], six: [false, false], swap: null, nets: 0, theirNets: 0, chain: { team: null, list: [] }, pims: [], side1: [1, 1], // out: that net is empty; six: a sixth man plays; nets: goals in yours while you were on the bench, theirNets: in theirs; chain: who had the puck since one team has it (assists); pims: every penalty; side1: which side a power play leans to
     puck: { x: 0, y: PUCK_R, z: MID, vx: 0, vy: 0, vz: 0, by: null, to: null, shot: null, show: true }, owner: null, last: null, side: null, zone: 0, at: { x: 0, z: MID }, so: null, winner: null, extra: false, time: 0, why: '',
-    far: { x: 0, z: 0, y: 1.6, glove: { x: -0.45, y: 0.9, z: -0.35 }, blocker: { x: 0.45, y: 0.75, z: -0.35 }, down: 0, off: false, save: null }, refs: [],
+    far: standsBy(), refs: [],
   };
   const man = (team, slot) => ({ team, slot, no: rosters[team][0][slot] ?? SIXTH, role: ROLES[6][slot], s: [1, -1, 1, -1, 1, 1][slot] * (team ? -1 : 1), on: slot > 4 ? 'bench' : 'ice', x: 0, z: 0, vx: 0, vz: 0, ax: 0, az: 0, yaw: team ? Math.PI : 0, lean: 0, pitch: 0, stride: 0, phase: rnd(), h: { ...CARRY }, act: null, keys: null, go: null, think: 0, beat: rnd() * 9, touchedAt: -9, mark: null, off: false, tired: 0, ease: null });
   const men = M.men = [...Array.from({ length: 6 }, (_, i) => man(0, i)), ...Array.from({ length: 6 }, (_, i) => man(1, i))], P = M.puck;
@@ -326,13 +334,7 @@ export function makeMatch({ minutes = 5, periods = 3, level = 0, kmh, skate, pas
       steer(m, to, dt, hot); body(m, dt); handsOf(m, dt);
     }
   }
-  // The other goalie, in the coordinates of our own net: always on the line to the puck, and there in time for what is a save.
-  function farGoalie(dt) {
-    const F = M.far, p = flip(P), d = Math.hypot(p.x, GOAL_Z - p.z) || 1, out = d < 3 ? 0.55 : 1.05, want = M.out[0] ? { x: 10, z: -10 } : { x: clamp(p.x / d * out, -0.75, 0.75), z: Math.min(0.55, GOAL_Z - Math.max(0.35, (GOAL_Z - p.z) / d * out)) }, e = 1 - Math.exp(-dt * 5), ex = want.x - F.x, ez = want.z - F.z, l = Math.hypot(ex, ez), v = Math.min(l * 5, M.out[0] ? 6 : 2.6) * dt; if (l > 1e-4) { F.x += ex / l * v; F.z += ez / l * v; } F.off = M.out[0] && l < 1;
-    const s = F.save; if (s && (s.t += dt) > s.at + 0.6) F.save = null; const low = s ? (s.p.y < 0.5 ? 1 : 0.35) : P.hold ? 1 : 0, q = 1 - Math.exp(-dt * (s ? 11 : 4)); F.down += (low - F.down) * q; F.y += (1.62 - 0.45 * F.down - 0.1 - F.y) * q;
-    const at = { glove: { x: F.x - 0.45, y: 0.85 - 0.45 * F.down, z: F.z - 0.38 }, blocker: { x: F.x + 0.45, y: 0.75 - 0.25 * F.down, z: F.z - 0.36 } }; if (s) { const k = s.p.x < F.x ? 'glove' : 'blocker', g = at[k]; g.x = clamp(s.p.x, F.x - 0.85, F.x + 0.85); g.y = clamp(s.p.y, 0.25, 1.25); }
-    for (const k of ['glove', 'blocker']) for (const c of ['x', 'y', 'z']) F[k][c] += (at[k][c] - F[k][c]) * (c === 'z' ? e : q);
-  }
+  function farGoalie(dt) { keepNet(M.far, flip(P), dt, M.out[0], P.hold); }
 
   /* ---------- the officials ---------- */
   // One referee who follows the play, two linesmen at the blue lines; one of them drops the puck.
