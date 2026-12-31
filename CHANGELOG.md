@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.33.1 (preview), 2026-12-31
+
+- **Fixed:** the update button said "Not all of 0.33.0 is online yet" and never finished, although all of it was there. The web host had written the files two seconds apart, and the check asked for the very same second.
+
 ## 0.33.0 (preview), 2026-12-31
 
 - **Goalie coach:** he stands further away, off to the side of your catching glove and out of every shot. He looks like a coach now: upright, in a cap and a track suit, without a stick. He crosses his arms and
