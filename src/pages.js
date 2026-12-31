@@ -25,7 +25,7 @@ export function buildPages({ text, fit, button, area, row, back, goals, saves, p
 
   /* ---------- stats ---------- */
   function stats(g, s) {
-    const every = s.tally(null, s.seen); text(g, 'Stats', 50, 56, 52); if (s.tally(null, null).since) text(g, `since ${day(s.tally(null, null).since)}`, 974, 58, 28, SOFT, 'right', 400);
+    const every = s.tally(null, s.seen); text(g, 'Stats', 50, 56, 52); if (s.tally(null, null).since) text(g, `since ${day(s.tally(null, null).since)}`, 660, 58, 26, SOFT, 'right', 400); button('page:progress', 690, 22, 284, 62, false, '#1f7a4a'); fit(g, 'Week by week', 832, 55, 32, 260, '#fff', 600);
     levels(g, s, 94); [['Rounds', 508], ['Shots', 624], ['Saved', 742], ['Best', 844]].forEach(([t, x]) => text(g, t, x, 174, 26, SOFT, 'right', 400)); text(g, 'Lately', 960, 174, 26, SOFT, 'right', 400);
     // the folders, and under the open one its drills; thinner when the longest is open
     const high = s.shown ? 52 : 56;

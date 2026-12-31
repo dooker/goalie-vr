@@ -17,6 +17,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![The scouting report before a game, the offers after a season, the three stars, and the masks you can win](docs/career.jpg)
 
+![Quick training, the coach after a game, a save percentage week by week, and the reaction lights](docs/training.jpg)
+
 ![The four kinds of hall: a big arena, an old barn, a small hall and a glass hall](docs/halls.jpg)
 
 > **Preview.** Runs at 90 frames per second on a real Quest 2. Still being tuned.
@@ -158,7 +160,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   the menu has all you kept (up to 24): watch one, watch all, or delete. They stay in this browser.
 - Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
-- A or X: leave the round. In a game: pause, and once more to leave
+- Same shot again: A or X while a goal of a drill is shown. It is for practice and does not count. In the results, B or Y (Enter on screen) starts the same again.
+- Settings > Sound and commentator: how loud the crowd, the music, the shots and the commentator are.
+- A or X: leave the round. In a game: pause, and once more to leave; you can carry on with it later
 - B or Y in a game: play on after a pause, start the next period, or see your last save again after a whistle
 - In Tips and rebounds, Behind the net, 3 on 1 and 3 on 2, a rebound shot counts as a shot of its own. Catch the loose puck and it is dead.
 - Stand facing the shooters when you press Start; your standing height is measured then.
@@ -188,6 +192,11 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 
 - **Three stars** at the end, on the scoreboard and in the results. "Watch the highlights" there shows the goals at both ends and your best saves.
 
+- **The coach** in the results: one thing that went well, one to work on, and a button that starts 20 shots of the drill for it.
+- **The commentator** calls goals, big saves, penalties and the stars, with a voice of the headset or computer itself. Where the browser has none, he is silent.
+- **Leave and carry on:** a game is kept at every whistle. "Carry on" on the same page goes on from the last one, also after you closed the browser. Its highlights begin
+  where you came back. A new game replaces it; its shots still count in Stats.
+
 Shots, saves and places count in Stats, under Games.
 
 ## A season
@@ -195,7 +204,7 @@ Shots, saves and places count in Stats, under Games.
 "Season" in the menu. Choose 4 to 10 teams, 5 to 44 games, the periods, the level and the playoffs, and change any team you like. Then play the games
 one by one, or skip those you have no time for: the game works out a result from both levels. A win gives 3 points, after overtime or a shootout 2, and losing there 1.
 The first four play semifinals and a final. "Leaders" shows the best of the league in points, goals, save percentage and penalty minutes; press a list to see all of it. Games you
-did not play are worked out, scorers too, and those you skip do not count for your own save percentage. The season stays in this browser; a game you leave halfway waits for you.
+did not play are worked out, scorers too, and those you skip do not count for your own save percentage. The season stays in this browser; a game you leave halfway waits at its last whistle, until you skip it.
 
 Before each game, also in a career:
 
@@ -210,6 +219,22 @@ Before each game, also in a career:
 "Career" in the menu. You are 16 and play in U18. When a season is over, scouts have seen how much you saved, how often you were a star and where your team came,
 and teams make their offers: press the one you sign for. Good seasons take you to SM-liiga in two to four years, poor ones keep you where you are. Skipped
 games show the scouts nothing. A career stands next to your own season; neither changes the other.
+
+## Quick training
+
+"Quick training" in the menu. Press 5, 10 or 15 minutes and it starts: a warm-up a little slower than you set, about half of the shots to the place where you save least
+(after 20 shots the game knows it), and a hard finish a little faster. It goes on by itself; replays do not use up the time. The results show each part, and
+what you saved at your weak spot before.
+
+**Reaction lights**, on the same page: 20 lights, one at a time, round you. Touch each with the catcher or the blocker. They can all be seen when you look a little down, and
+each is heard from its side. The results show milliseconds for each hand and place, and your last rounds.
+
+**Week by week**, a button in Stats: twelve weeks of save percentages, for all shots or for one place in the net, your records, and your days in a row.
+
+## Backup
+
+Everything is kept in the browser you play in, and the web version and the one from your computer each have their own. On the first page, outside VR, "Save a backup" writes
+all of it to a file, and "Load a backup" puts it in place of what is there, after asking. A backup is read before anything changes; a broken one changes nothing.
 
 ## Drills
 

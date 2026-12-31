@@ -2,6 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.23.0 (preview), 2026-12-31
+
+- **Carry on with a game you left:** a game is kept at every whistle. Leave it, close the browser or take the headset off, and "Carry on" goes on from there with
+  the same score, clock, penalties and shots. One single game, one of your season and one of your career can wait at the same time.
+- **Quick training:** 5, 10 or 15 minutes with one press: a warm-up, the place where you save least, and a hard finish. Your own drill and speed are back afterwards.
+- **Reaction lights:** eight lights round you go on one at a time, and you touch them with the catcher or the blocker. It measures milliseconds, for each hand and each place.
+- **The coach after a game:** one thing that went well, one to work on, and a button that starts the drill for it.
+- **Week by week** (Stats): your save percentage over twelve weeks, for each place in the net, with your records and how many days in a row you trained.
+- **Same shot again:** A or X during the replay of a goal in a drill. It is for practice and does not count. In the results, B or Y starts the same again.
+- **A slider for each sound:** crowd, music, shots and saves, commentator (Settings > Sound and commentator).
+- **A commentator** in games: goals, big saves, penalties, the score and the three stars. He uses a voice of the device itself; a browser without one stays silent, and the page says so.
+- **Backup:** save everything to a file on the first page, and load it on another headset, on the computer or in the web version.
+
 ## 0.22.0 (preview), 2026-12-31
 
 - **Three stars and highlights:** after a game the scoreboard names its three stars, and you can be one of them. "Watch the highlights" then shows

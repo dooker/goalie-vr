@@ -19,6 +19,7 @@ p{margin:0;max-width:52ch}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 button{font:600 18px/1 system-ui,sans-serif;min-height:52px;padding:0 24px;border-radius:8px;border:2px solid #fff;background:#0b2233;color:#fff;cursor:pointer}
 button.main{background:#d8212f;border-color:#d8212f}
+button.small{font-size:15px;min-height:40px;padding:0 16px;border-width:1px}
 button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
 #version{align-self:flex-start;min-height:0;padding:4px 0;border:0;background:none;font:14px/1.4 system-ui,sans-serif;color:#dbe8f0;text-align:left}
 #play{position:absolute;right:16px;bottom:16px;display:flex;gap:12px}
@@ -33,6 +34,9 @@ button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
   <p>Stop the puck with your glove, blocker, stick and pads. 5 to 100 shots per round.</p>
   <div class="row"><button id="vr" class="main" hidden>Enter VR</button><button id="screen">Play on screen</button></div>
   <p id="msg" aria-live="polite">Loading the rink…</p>
+  <div class="row" id="files"><button id="keep" class="small">Save a backup</button><button id="load" class="small">Load a backup</button></div>
+  <div class="row" id="ask" hidden><button id="yes" class="main">Replace it</button><button id="no">Cancel</button></div>
+  <input type="file" id="file" accept=".json,application/json" aria-label="Backup file" hidden>
   <button id="version"></button>
 </div>
 <div id="play"><button id="again" hidden>Watch it again</button><button id="stop" hidden>Stop round</button></div>

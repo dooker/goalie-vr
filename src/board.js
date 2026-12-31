@@ -4,6 +4,8 @@ import { DRILLS, FOLDERS, inFolder, SHOTS, clampShots, PLACES, OPEN_NET, NET_W, 
 import { byPlace, byAngle, SOME } from './stats.js';
 import { LEVELS, STYLES, SPEEDS } from './play.js';
 import { buildPages } from './pages.js';
+import { buildExtraPages, volumeAt } from './extrapages.js';
+import { textOf } from './resume.js';
 import { hangCube } from './arena.js';
 const FONT = 'system-ui, sans-serif', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447';
 
@@ -52,8 +54,8 @@ export function buildMenu(scene) {
     button('more:speed', 432, 582, 84, 66); text(g, '+', 474, 615, 54, '#fff', 'center');
     button('page:speeds', 146, 582, 274, 66); fit(g, `average ${s.speed} km/h`, 283, 616, 34, 254, '#fff', 600);
     [['stats', 'Stats'], ['keeps', 'Saves'], ['settings', 'Settings']].forEach(([id, t], i) => { button('page:' + id, 532 + i * 150, 582, 142, 66); fit(g, t, 603 + i * 150, 616, 34, 124, '#fff', 600); });
-    button('page:team', 50, 664, 924, 72); const F = s.forms.find(f => f.id === s.form), all = new Set(s.men.map(m => m.style)); // one line says what is set
-    fit(g, `Formation and players: ${F ? F.name + ', ' : ''}${all.size > 1 ? 'each his own way' : STYLES.find(x => x.id === [...all][0]).name.toLowerCase()}`, 512, 701, 34, 880, '#fff', 600);
+    button('page:team', 50, 664, 456, 72); const F = s.forms.find(f => f.id === s.form), all = new Set(s.men.map(m => m.style)); // one line says what is set
+    fit(g, `Players: ${F ? F.name + ', ' : ''}${all.size > 1 ? 'each his own way' : STYLES.find(x => x.id === [...all][0]).name.toLowerCase()}`, 278, 701, 34, 420, '#fff', 600); button('page:training', 518, 664, 456, 72, false, '#1f7a4a'); fit(g, 'Quick training', 746, 701, 36, 420, '#fff', 600);
     // slider: press or drag anywhere on the row
     const at = BAR.x + BAR.w * (s.shots - SHOTS.min) / (SHOTS.max - SHOTS.min), on = hover === 'shots';
     buttons.push({ id: 'shots', x: 200, y: BAR.y - 41, w: 660, h: 82 }); text(g, 'Shots', 50, BAR.y, 32, '#dbe8f0', 'left', 400);
@@ -62,7 +64,7 @@ export function buildMenu(scene) {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(at, BAR.y, 27, 0, 7); g.fill(); if (on) { g.lineWidth = 7; g.strokeStyle = YEL; g.stroke(); }
     text(g, s.shots, 974, BAR.y, 48, '#fff', 'right');
     button('start', 50, 846, 366, 140, false, RED); fit(g, `Start ${s.shots} shots`, 233, 918, 48, 330, '#fff', 600);
-    const how = S => (!S ? '' : S.champion != null ? 'over' : S.playoff ? 'playoffs' : `game ${Math.min(S.day + 1, S.rounds.length)} of ${S.rounds.length}`); [['page:game', 'Game', ''], ['go:season', 'Season', how(s.own1)], ['go:career', 'Career', s.career ? s.career.now.champion != null ? 'offers' : `${LEVELS[s.career.level].name}, ${how(s.career.now)}` : '']].forEach(([id, t, sub], i) => { const x = 428 + i * 184; button(id, x, 846, 178, 140, false, '#1d5fb8'); fit(g, t, x + 89, sub ? 902 : 918, 38, 160, '#fff', 600); if (sub) fit(g, sub, x + 89, 948, 25, 160); });
+    const how = S => (!S ? '' : S.champion != null ? 'over' : S.playoff ? 'playoffs' : `game ${Math.min(S.day + 1, S.rounds.length)} of ${S.rounds.length}`); const half = k => (s.paused[k] ? 'carry on ' + textOf(s.paused[k]).split(',')[0] : ''); [['page:game', 'Game', half('single')], ['go:season', 'Season', half('season') || how(s.own1)], ['go:career', 'Career', half('career') || (s.career ? s.career.now.champion != null ? 'offers' : `${LEVELS[s.career.level].name}, ${how(s.career.now)}` : '')]].forEach(([id, t, sub], i) => { const x = 428 + i * 184; button(id, x, 846, 178, 140, false, '#1d5fb8'); fit(g, t, x + 89, sub ? 902 : 918, 38, 160, '#fff', 600); if (sub) fit(g, sub, x + 89, 948, 25, 160); });
   }
   // The folders with the drills. The sixth place says which drill is chosen, and opens its folder.
   function folders(g, s, now) {
@@ -88,11 +90,9 @@ export function buildMenu(scene) {
     text(g, 'Settings', 50, 72, 56);
     row(g, 'Glove on', 112, [['hand:left', 'Left hand', s.gloveLeft], ['hand:right', 'Right hand', !s.gloveLeft]]);
     row(g, 'Go down', 192, [['hold', 'Hold the trigger', !s.tapDown], ['tap', 'Tap the trigger', !!s.tapDown]]); text(g, 'Stick hand: down. Catcher: close it on the puck to catch.', 244, 284, 28, '#dbe8f0', 'left', 400);
-    row(g, 'Sounds', 316, [['sounds:real', 'Real hockey', s.sounds !== 'few'], ['sounds:few', 'Only shots and saves', s.sounds === 'few']]);
-    text(g, 'Real hockey adds skates, passes and the posts.', 244, 408, 28, '#dbe8f0', 'left', 400);
-    row(g, 'Goal replay', 440, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']]);
-    row(g, 'Save replay', 520, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']]); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 612, 28, 730);
-    [['page:speeds', 'Speeds'], ['page:gear', 'Your gear'], ['page:cast', 'Show on another screen'], ['page:notes', 'Feedback']].forEach(([id, t], i) => { const x = 50 + i % 2 * 468, y = 650 + Math.floor(i / 2) * 104; button(id, x, y, 456, 92); fit(g, t, x + 228, y + 48, 38, 420, '#fff', 600); }); back(g);
+    row(g, 'Goal replay', 326, [['replay:off', 'Off', s.replay === 'off'], ['replay:once', 'Once', s.replay === 'once'], ['replay:loop', 'Until I stop it', s.replay === 'loop']]);
+    row(g, 'Save replay', 406, [['review:off', 'Off', s.review === 'off'], ['review:on', 'When I press B or Y', s.review !== 'off']]); fit(g, 'In slow motion, each time from another side. B or Y also stops it.', 609, 498, 28, 730);
+    [['page:speeds', 'Speeds'], ['page:sound', 'Sound and commentator'], ['page:gear', 'Your gear'], ['page:cast', 'Show on another screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const x = 50 + i % 2 * 468, y = 546 + Math.floor(i / 2) * 104; button(id, x, y, 456, 92); fit(g, t, x + 228, y + 48, 38, 420, '#fff', 600); }); back(g);
   }
   // How fast everything goes. A league sets all three; + and - change one.
   function speeds(g, s) {
@@ -181,20 +181,21 @@ export function buildMenu(scene) {
     const r = s.result, posts = r.log.filter(e => e.post).length, on = r.log.length - posts, pct = on ? Math.round(100 * r.saves / on) : 0; // off the post is not a shot on goal
     if (s.update) { button('update', 594, 44, 380, 90, false, YEL); text(g, `Get ${s.update}`, 784, 90, s.update.length > 8 ? 32 : 40, NAVY, 'center'); }
     const G = r.match; if (G) text(g, `${G.winner ? 'Won' : 'Lost'} ${G.score[1]}–${G.score[0]}${G.how ? ', ' + G.how : ''}`, 50, 95, G.how ? 66 : 84, G.winner ? '#5fd38a' : '#ff8a91'); else text(g, `${pct}% saved`, 50, 95, 84); { const t = `${G ? `${pct}% saved, ` : ''}${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, average ${r.speed} km/h, ${r.level}${r.seen == null ? '' : `, puck seen ${Math.round(r.seen * 100)}%`}`, size = G ? 29 : r.seen == null ? 36 : 32; text(g, '', 0, 0, size, '#fff', 'left', 400); text(g, t, 50, 175, G ? Math.min(size, size * 715 / g.measureText(t).width) : size, '#dbe8f0', 'left', 400); }
-    const wide = G ? 924 : 730, tabs = [...(G ? [['stars', 'Stars'], ['sheet', 'Game']] : []), ['main', 'Save %'], ['goals', 'Goals'], ['where', 'Position'], ['map', 'Shot map'], ['bests', 'Saves']], step = wide / tabs.length, page = tabs.some(t => t[0] === s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); tabs.forEach(([id, t], i) => { button('page:' + id, 50 + i * step, 210, step - 8, 62, page === id); fit(g, t, 46 + (i + 0.5) * step, 242, 30, step - 22, '#fff', 600); });
-    if (!['map', 'bests', 'sheet', 'stars'].includes(page)) { const y = G ? 142 : 210, h = G ? 56 : 62; button(every ? 'span:round' : 'span:all', 784, y, 190, h, every); fit(g, 'All my rounds', 879, y + h / 2 + 1, 30, 170, '#fff', 600); }
-    if (page === 'stars') pages.stars(g, s); else if (page === 'sheet') pages.sheet(g, s); else if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
+    const wide = G ? 924 : 730, tabs = [...(G ? [['stars', 'Stars'], ['coach', 'Coach'], ['sheet', 'Game']] : r.session ? [['session', 'Parts']] : []), ['main', 'Save %'], ['goals', 'Goals'], ['where', G || r.session ? 'Angle' : 'Position'], ['map', G || r.session ? 'Map' : 'Shot map'], ['bests', 'Saves']], step = wide / tabs.length, page = tabs.some(t => t[0] === s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); tabs.forEach(([id, t], i) => { button('page:' + id, 50 + i * step, 210, step - 8, 62, page === id); fit(g, t, 46 + (i + 0.5) * step, 242, 30, step - 22, '#fff', 600); });
+    if (!['map', 'bests', 'sheet', 'stars', 'coach', 'session'].includes(page)) { const y = G ? 142 : 210, h = G ? 56 : 62; button(every ? 'span:round' : 'span:all', 784, y, 190, h, every); fit(g, 'All my rounds', 879, y + h / 2 + 1, 30, 170, '#fff', 600); }
+    if (page === 'stars') pages.stars(g, s); else if (page === 'coach' || page === 'session') extra[page](g, s); else if (page === 'sheet') pages.sheet(g, s); else if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
     else goals(g, every ? s.places : r.log.reduce((n, e) => { if (e.place) n[e.place] = (n[e.place] ?? 0) + 1; return n; }, {}), r.gloveLeft);
-    button(G ? (G.season ? 'toseason' : G.periods ? 'play' : 'solo') : 'start', 50, 850, 450, 126, false, RED); fit(g, G?.season ? G.career ? 'On with your career' : 'On with the season' : 'Again', 275, 914, 48, 410, '#fff', 600);
-    button('menu', 524, 850, 450, 126); text(g, G ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
+    button('again', 50, 850, 450, 126, false, RED); fit(g, G?.season ? G.career ? 'On with your career' : 'On with the season' : 'Again', 275, s.vr ? 898 : 914, 48, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 275, 948, 28, '#ffd0d3', 'center', 400);
+    button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, progress: extra.progress, react: extra.react, backup: extra.backup });
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,
     spot(uv) { return uv ? pages.spot(uv.x * W, (1 - uv.y) * H) : null; }, // where on the drawn ice, in metres
     at(uv) { if (!uv) return null; const x = uv.x * W, y = (1 - uv.y) * H; return buttons.findLast(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.id ?? null; },
-    slide(uv) { return uv ? clampShots(SHOTS.min + (uv.x * W - BAR.x) / BAR.w * (SHOTS.max - SHOTS.min)) : null; },
+    slide(uv, id = 'shots') { return !uv ? null : id !== 'shots' ? volumeAt(uv.x * W) : clampShots(SHOTS.min + (uv.x * W - BAR.x) / BAR.w * (SHOTS.max - SHOTS.min)); },
     hover(id) { if (id !== hover) { hover = id; if (last) draw(last); } },
   };
   return api;

@@ -8,6 +8,8 @@ const HZ = 45, SLOW = 29; // poses each second (the puck and the gear: every fra
 
 // How good a save was: a hard shot, little time, far from the body. time: seconds from the blade to the save, reach: metres from the head to where it was going.
 export const worth = ({ kmh, time, reach, caught }) => kmh / 100 + 1.2 * Math.min(0.7, Math.max(0, 0.9 - time)) + 1.2 * Math.min(1, Math.abs(reach)) + (caught ? 0.15 : 0);
+// Is this save one to shout about? Compared with the others of the same game, so it works in every league. before: how good they were.
+export const isBig = (w, before) => (before.length < 3 ? w > 1.25 : before.filter(v => v < w).length >= 0.6 * before.length);
 export const best = (list, film, most = BEST) => [...list, film].sort((a, b) => b.worth - a.worth).slice(0, most);
 
 const place = id => (id === 'TC' ? 'Top center' : PLACES.find(p => p[0] === id)?.[1] ?? 'Save');
