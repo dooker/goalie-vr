@@ -2,6 +2,24 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.37.0 (preview), 2027-01-01
+
+- **Overtime is fair:** when a penalty ended in overtime your man came back, but another one of yours had to leave, so the others kept a man more. Now it is four against four until the next whistle, and then three against three again.
+- **Breakaways:** whoever is alone with the goalie goes straight at him and shoots. He no longer passes the puck away, also not with somebody at his heels.
+- **Fist bumps:** after a save a teammate skates up to you and holds out his fist, two of them after a big one. Touch it with a glove. At the whistle, and while your team has the puck at the other end. Settings > After a save switches it off.
+- **Ice machine:** slower, with softer turns and a darker edge while you turn, so that it does not make you dizzy. You have 100 seconds.
+- **Settings > At a whistle:** "Get on with it" makes the stops almost a third shorter (about 6 seconds and not 8).
+- **What is new:** once after an update the menu tells you in five lines.
+- **Settings > Picture** now also tells how smooth it was with the fans, on draft day and on the ice machine.
+- **Fixed:**
+  - After lifting the cup the evening never ended by itself.
+  - Saying goodbye to a career emptied its trophy shelf. Careers that are already over get their titles and gold medals back.
+  - A trade with a half-played game: its result counted for the new team.
+  - Draft day was skipped after a World Cup, or after saying no to it.
+  - A third man in the penalty box came out at once.
+  - In the locker room the things on the wall did nothing while a result was open.
+  - Scenes outside a game ran at double speed. The old enemy could ask for you in a trade. Plays of the week missed quick training. A game you go on with remembers your rituals. The effect of an interview was lost when you left before the first faceoff. Some scenes did not say how to leave them.
+
 ## 0.36.0 (preview), 2027-01-01
 
 In a game:

@@ -19,7 +19,7 @@ test('you know a trick after a few of his shots, not before', () => {
   assert.deepEqual(cleanBook({ a: [3, 4], b: [2, 1], c: 'x', d: [1.5, 1] }), { b: [2, 1] });
 });
 // Whole games without a goalie's gear: how the star shoots against how the others do.
-function games(id, n = 8) {
+function games(id, n = 30) {
   const T = trickOf(id), shots = []; let named = 0; for (let g = 0; g < n; g++) { const M = makeMatch({ minutes: 5, periods: 1, level: 3, rnd: rng(g * 977 + 5), stars: [{ no: ROSTER[0][0][T.slot], trick: T }, null] }); for (let t = 0; t < 420 && M.phase !== 'over'; t += 1 / 24) for (const e of M.step(1 / 24, null)) { if (e.k === 'shot' && e.shot.near) shots.push(e.shot); if (e.k === 'gold') named++; } }
   return { star: shots.filter(s => s.star), rest: shots.filter(s => !s.star), named, games: n };
 }

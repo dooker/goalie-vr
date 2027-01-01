@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.37: teammates bump your fist after a save](docs/fists.jpg)
+
 ![New in 0.36: the cup, draft day, fans at the glass, the ice machine, every shot in the air, and the plan for four weeks](docs/nine.jpg)
 
 ![New in 0.35: the mascots, the interview after a game, your number going up in the roof, and the other goalie with the paper on the wall](docs/gameday.jpg)
@@ -254,6 +256,8 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - **Rituals:** while the puck is not in play, tap both posts, scrape the ice in your crease with your stick, or close the catcher on the water bottle on the net and bring it to your mouth.
   What you did before a win becomes your lucky ritual. On a computer: W.
 - **One of the three stars?** A reporter asks two questions. Your answers change the crowd and the other team in your next game, your coach's trust and the paper.
+- **Fist bumps:** after a save a teammate comes by and holds out his fist, two of them after a big one. Touch it with a glove. Settings > After a save.
+- **Shorter stops:** Settings > At a whistle > Get on with it.
 - **Leave and carry on:** a game is kept at every whistle. "Carry on" on the same page goes on from the last one, also after you closed the browser. Its highlights begin
   where you came back. A new game replaces it; its shots still count in Stats.
 
@@ -326,7 +330,7 @@ shots: your angle, being still, high shots, low shots. On a screen he judges onl
   stopped each one twice. A goal from a game comes back with the shooter and the man who passed to him. Rebounds, and tips in games, are not kept.
 - **Puck storm:** every shot a little faster, and every 8 saves from somewhere new. Saves in a row count up to five times. Three goals and it is over.
 - **Skills night:** eight breakaways, the hardest shot you can stop, and as many saves as you can in 60 seconds. Bronze, silver and gold in each league.
-- **Ice machine:** clean your end of the ice in 80 seconds. Hold the wheel with both hands, trigger to go, side button to go back. 60, 78 and 92 percent for the medals. Also between two periods.
+- **Ice machine:** clean your end of the ice in 100 seconds. Hold the wheel with both hands, trigger to go, side button to go back. 60, 78 and 92 percent for the medals. Also between two periods.
 - **Fans at the glass:** three pucks for the children behind the glass. Take one with the trigger or the side button and throw it over. Also after every game you win; A or X skips it.
 - **Your dressing room**, where the main menu hangs: four teammates on the benches, a door to the ice (it starts the chosen drill), what you wear on a stand, twelve masks in the cabinet (dark: not won yet; the last one you paint yourself), cups and medals, and your four hardest kept saves on the wall. Point at a mask
   and press to wear it, at your gear to change it, or at a save to watch it.

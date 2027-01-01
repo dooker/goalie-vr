@@ -4,6 +4,7 @@
 import { ROSTER } from './match.js';
 import { numbersOf } from './clubs.js';
 import { starOf } from './snipers.js';
+import { rivalOf } from './rivals.js';
 import { rng } from './dice.js';
 export const SUBS = ['98', '97', '96'], STOP = 0.7, RATE = { hurt: 0.045, mine: 0.1, trade: 0.14, us: 0.11 }; // the numbers of those who come in; after this part of the season nobody is traded any more; how likely each day: hurt in another team, in yours; a trade between others, with yours
 const WHERE = ['knee', 'shoulder', 'hand', 'ankle', 'back', 'jaw', 'ribs'], cap = s => s[0] + s.slice(1).toLowerCase();
@@ -35,13 +36,13 @@ export function happen(S) {
 // Who would take you now: { t, place, why }. pct: what you save, or null. The best teams want proof.
 export function takersOf(S, table, pct) {
   if (!canTrade(S) || S.day < 2 || (S.news ?? []).some(e => e.k === 'you')) return []; const rows = table.filter(o => o.i), good = pct == null ? 0 : pct >= 86 ? 2 : pct >= 76 ? 1 : 0, r = rng((S.seed + S.day * 31 + 3) >>> 0); r(); const third = rows.length / 3;
-  const from = good === 2 ? 0 : good === 1 ? Math.floor(third) : Math.floor(2 * third), l = rows.slice(from).filter(o => o.i !== S.rival); const out = []; while (l.length && out.length < 3) out.push(l.splice(Math.floor(r() * l.length), 1)[0]);
+  const from = good === 2 ? 0 : good === 1 ? Math.floor(third) : Math.floor(2 * third), l = rows.slice(from).filter(o => o.i !== rivalOf(S)); const out = []; while (l.length && out.length < 3) out.push(l.splice(Math.floor(r() * l.length), 1)[0]);
   return out.sort((a, b) => a.place - b.place).map(o => ({ t: o.i, place: o.place, why: o.place <= 2 ? 'They play for the title and want you in goal.' : o.place > rows.length - 1 ? 'They let in too many. You would save them.' : 'Their goalie is out of form.' }));
 }
 // You change teams in the middle of the season: you stay team 0, so the two change places everywhere. Your saves come along, and their goalie goes the other way.
 export function tradeYou(was, t) {
   const S = structuredClone(was); if (!t || !S.clubs[t]) return S; const to = i => (i === 0 ? t : i === t ? 0 : i), from = S.clubs[0].name; [S.clubs[0], S.clubs[t]] = [S.clubs[t], S.clubs[0]];
-  for (const d of S.rounds) for (const m of d) { m.a = to(m.a); m.b = to(m.b); } for (const T of S.stats) [T.men[0], T.men[t]] = [T.men[t], T.men[0]]; S.news = (S.news ?? []).map(e => (e.k === 'trade' ? { ...e, t: e.t.map(to) } : e.t == null ? e : { ...e, t: to(e.t) })); delete S.nos; S.me.scorers = {}; S.former = [...new Set([...(S.former ?? []), from])];
+  for (const d of S.rounds) for (const m of d) { m.a = to(m.a); m.b = to(m.b); } for (const T of S.stats) [T.men[0], T.men[t]] = [T.men[t], T.men[0]]; S.news = (S.news ?? []).map(e => (e.k === 'trade' ? { ...e, t: e.t.map(to) } : e.t == null ? e : { ...e, t: to(e.t) })); delete S.nos; for (const e of S.news) if (e.k === 'hurt' && e.until > clockOf(S)) e.no = numbersNow(S, e.t)[e.i]; S.me.scorers = {}; S.former = [...new Set([...(S.former ?? []), from])];
   S.news.push({ k: 'you', at: clockOf(S), from, to: S.clubs[0].name }); return S;
 }
 /* ---------- in words ---------- */

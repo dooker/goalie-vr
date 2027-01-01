@@ -12,7 +12,7 @@ export const HOLD = { stick: 1.322, grip: 0.635, slide: 0.103, widest: 0.7, x: -
 // the hand. tilt: a relaxed fist holds a stick at 90 deg minus this to the forearm, not square.
 export const GRIP = { x: 0.092, y: -0.026, tilt: 0.33 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-const m0 = new Matrix4(), m1 = new Matrix4(), bx = V(), by = V(), bz = V();
+const FQ = new Quaternion(), m0 = new Matrix4(), m1 = new Matrix4(), bx = V(), by = V(), bz = V();
 
 // rotation that brings the direction+side pair (d0, s0) onto (d1, s1)
 function basis(m, d, s) { bx.copy(d).normalize(); by.crossVectors(s, bx).normalize(); bz.crossVectors(bx, by); return m.makeBasis(bx, by, bz); }
@@ -143,5 +143,8 @@ function pose(r, S, clock) {
       if (i < 3) b.multiplyScalar(0.4).addScaledVector(f, 0.6).addScaledVector(T5, 0.6);
     }
     if (far > r.miss) { r.miss = far; r.pull.copy(wrist).sub(pos['arm' + n]).setLength(far); }
+  }
+  if (S.fist) { // the lower hand lets go of the stick and is held out to somebody (match.js, FIST). k: how far, 0 to 1
+    const { k, x, y, z } = S.fist, n = low, sg = n === 'L' ? 1 : -1; wrist.copy(pos['hand' + n]).lerp(T1.set(x, y, z), k); FQ.copy(rot['hand' + n]); reach(r, 'arm' + n, 'fore' + n, 'hand' + n, wrist, pole.set(sg * 0.7, -0.5, -0.5), BACK, 'elbow' + n); rot['hand' + n].copy(FQ).slerp(rot['fore' + n], k);
   }
 }

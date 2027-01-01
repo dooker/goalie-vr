@@ -19,6 +19,8 @@ export function makeWatch() {
     },
   }; return W;
 }
+// How it looked in a place, in words. share: how many of its pictures came late.
+export const smoothWord = share => (share < 0.02 ? 'smooth' : share < 0.08 ? 'nearly smooth' : 'it stutters');
 // What auto makes of it: the step for the next time VR starts.
 export function learn(auto, word, at) { const A = cleanAuto(auto); if (word === 'slow') { const to = Math.max(0, at - 1); return { step: to, most: to }; } if (word === 'fine') return { step: Math.min(A.most, at + 1), most: A.most }; return A; }
 

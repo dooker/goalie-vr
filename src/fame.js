@@ -9,11 +9,17 @@ export const worthy = C => !!C && (C.past.length > 0 || C.now?.champion != null)
 // Everything about a career that anybody will ask about later.
 export function lifeOf(C, { no = 1, name = '', now = Date.now() } = {}) {
   const own = C.now.me.games ? [...C.past, lineOf(C)] : [...C.past], sum = f => own.reduce((s, p) => s + (f(p) ?? 0), 0), games = sum(p => p.games), counted = own.filter(p => p.percent != null), n = counted.reduce((s, p) => s + p.games, 0), top = own.reduce((b, p) => Math.max(b, p.level), 0), clubs = [...new Set(own.map(p => p.name))];
-  return { v: 1, at: now, no, name: name.slice(0, NAME_MAX), club: { ...cleanClub(C.club, CLUBS[0]) }, seasons: own.length, games, percent: n ? Math.round(counted.reduce((s, p) => s + p.percent * p.games, 0) / n) : null, titles: own.filter(p => p.champion).length, golds: C.medals.filter(m => m.place === 1).length, medals: C.medals.filter(m => m.place < 4).length, stars: sum(p => p.stars), top, clubs: clubs.length, age: ageOf(C) };
+  const shelf = { past: own.filter(p => p.champion).map(({ name, level, year }) => ({ champion: true, name, level, year })), medals: C.medals.filter(m => m.place < 4), draft: C.draft ?? null }; // what stays on your shelf (trophies.js)
+  return { v: 1, at: now, shelf, no, name: name.slice(0, NAME_MAX), club: { ...cleanClub(C.club, CLUBS[0]) }, seasons: own.length, games, percent: n ? Math.round(counted.reduce((s, p) => s + p.percent * p.games, 0) / n) : null, titles: own.filter(p => p.champion).length, golds: C.medals.filter(m => m.place === 1).length, medals: C.medals.filter(m => m.place < 4).length, stars: sum(p => p.stars), top, clubs: clubs.length, age: ageOf(C) };
+}
+// An evening from before 0.37 knows only how many there were.
+function shelfOf(o) {
+  const S = o.shelf, ok = l => (Array.isArray(l) ? l : []), year = n => (int(n) && n > 0 ? n : o.seasons), draft = S?.draft; if (!S) return { past: Array.from({ length: Math.min(o.titles, 20) }, () => ({ champion: true, name: o.club.name, level: o.top, year: o.seasons })), medals: Array.from({ length: Math.min(o.golds, 20) }, () => ({ place: 1, kind: '', name: 'national team', year: o.seasons })), draft: null };
+  return { past: ok(S.past).filter(p => p && typeof p.name === 'string' && LEVELS[p.level]).slice(0, 40).map(p => ({ champion: true, name: p.name.slice(0, 20), level: p.level, year: year(p.year) })), medals: ok(S.medals).filter(m => m && [1, 2, 3].includes(m.place) && typeof m.kind === 'string' && typeof m.name === 'string').slice(0, 30).map(m => ({ place: m.place, kind: m.kind, name: m.name.slice(0, 20), year: year(m.year) })), draft: draft && int(draft.no) && draft.no > 0 && typeof draft.team === 'string' ? { no: draft.no, team: draft.team.slice(0, 24), year: year(draft.year) } : null };
 }
 export function cleanFame(list) {
   return (Array.isArray(list) ? list : []).filter(o => o?.v === 1 && Number.isFinite(o.at) && int(o.no) && o.no > 0 && o.no < 100 && typeof o.name === 'string' && typeof o.club?.name === 'string' && ['seasons', 'games', 'titles', 'golds', 'medals', 'stars', 'top', 'clubs', 'age'].every(k => int(o[k]) && o[k] >= 0) && LEVELS[o.top] && (o.percent === null || int(o.percent)))
-    .map(o => ({ ...o, name: o.name.slice(0, NAME_MAX), club: cleanClub(o.club, CLUBS[0]) })).sort((a, b) => b.at - a.at).slice(0, MOST);
+    .map(o => ({ ...o, name: o.name.slice(0, NAME_MAX), club: cleanClub(o.club, CLUBS[0]), shelf: shelfOf(o) })).sort((a, b) => b.at - a.at).slice(0, MOST);
 }
 // How great it was, in a word.
 export function rankOf(L) { const p = L.seasons + 4 * L.titles + 3 * L.golds + L.medals + L.top * 1.5 + L.stars / 12; return p >= 26 ? 'A legend' : p >= 16 ? 'One of the greats' : p >= 8 ? 'A crowd favourite' : 'One of us, for ever'; }

@@ -10,6 +10,7 @@ import { PREPS, PREP_MINUTES, prepFor } from './prep.js';
 import { READ, CLIMB, sumRead, everRead, levelText, weekly } from './reader.js';
 import { LEVELS } from './play.js';
 import { wrap } from './notes.js';
+import { FRESH } from './fresh.js';
 import { SHOTS as EYE_SHOTS, gradeOf } from './gaze.js';
 const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91';
 const BAR = { x: 390, w: 440, y: i => 262 + i * 142 }; // the sliders for the sound
@@ -21,6 +22,10 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
   const left = (g, s, x, y, size, w, color = '#fff', weight = 600) => { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); };
   const lines = (g, s, x, y, size, w, color = '#fff', weight = 400, most = 4) => { g.font = `${weight} ${size}px system-ui, sans-serif`; const l = wrap(s, w, t => g.measureText(t).width).slice(0, most); l.forEach((t, i) => text(g, t, x, y + i * size * 1.28, size, color, 'left', weight)); return y + l.length * size * 1.28; };
 
+  // Once after an update (fresh.js).
+  function fresh(g) {
+    fit(g, `New in ${FRESH.v.replace(/\.0$/, '')}`, 512, 72, 60, 900, '#fff', 800); FRESH.news.forEach(([t, about], i) => { const y = 130 + i * 142; box(g, 50, y, 924, 130); g.fillStyle = YEL; g.beginPath(); g.roundRect(50, y, 12, 130, 6); g.fill(); left(g, t, 90, y + 44, 42, 850, '#fff', 800); left(g, about, 90, y + 92, 30, 860, SOFT, 400); }); button('page:main', 50, 860, 924, 126, false, RED); fit(g, 'Let me play', 512, 925, 52, 800, '#fff', 700);
+  }
   /* ---------- sound ---------- */
   function sound(g, s) {
     text(g, 'Sound', 50, 72, 56); row(g, 'Sounds', 112, [['sounds:real', 'Real hockey', s.sounds !== 'few'], ['sounds:few', 'Only shots and saves', s.sounds === 'few']]);
@@ -129,5 +134,5 @@ export function buildExtraPages({ text, fit, button, area, row, back, hovered })
     let y = 640; for (const [head, t] of [['The web and the Mac each keep their own', `To bring it here, leave VR and press “Get progress from ${s.at === 'Mac' ? 'the web' : 'the Mac'}” on the first page.`], ['To another headset, or to be safe', '“Save a backup” on the first page makes a file, “Load a backup” reads it.']]) { box(g, 50, y, 924, 104); text(g, head, 76, y + 32, 30, YEL); fit(g, t, 512, y + 74, 26, 880, '#fff', 400); y += 112; }
     if (s.lost) { button('copies:no', 518, 880, 456, 106); fit(g, 'It is fine as it is', 746, 935, 38, 420, '#fff', 600); button('page:settings', 50, 880, 456, 106); text(g, 'Back', 278, 935, 46, '#fff', 'center'); } else back(g, 'page:settings');
   }
-  return { sound, training, prep, session, coach, progress, react: reaction, backup, read, climb, eyes };
+  return { fresh, sound, training, prep, session, coach, progress, react: reaction, backup, read, climb, eyes };
 }

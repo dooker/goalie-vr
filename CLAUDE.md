@@ -105,3 +105,10 @@ WebXR ice hockey goalie trainer, target device Meta Quest 2 with Touch controlle
 - New in 0.36, each with a pure part: the cup `src/lift.js` (drawn by `src/chalice.js`), eyes `src/gaze.js`, shots in the air `src/arcs.js` (`src/shotmap.js`), four weeks `src/course.js` (`src/coursepages.js`), injuries and trades `src/news.js`, draft day `src/draft.js` (`src/hall.js`), fans at the glass `src/kids.js` (`src/glassfans.js`), ice machine `src/polish.js` (`src/machine.js`).
 - In `src/news.js` a player is his place in the team; `S.nos` holds the numbers of those who were traded, and who is traded takes his goals along. A substitute wears a number nobody in the team has, and his goals count for place 15. After your own trade you are still team 0: the teams change places.
 - The ice machine moves the player: keep it slow (`JOB` in `src/polish.js`), with dark edges in a turn.
+- Overtime (since 0.37): `M.more` in `src/match.js` is how many men more than three each team has after a penalty ran out (`served`): both fill up, until the next whistle. Never give only one team a man back in 3 on 3.
+- Breakaways: `away(m)` decides that he keeps the puck and goes (`m.run`); `alone` in `decide` is stricter (nobody at his heels) and makes a shot a `solo`. Loosening `alone` makes every third shot a breakaway: `test/brain.test.js` guards it.
+- Fist bumps: `FIST`, `M.fist`, `M.knock` in `src/match.js`, `o.fist` in `src/pose.js`, `atFists` in `src/main.js`. At a whistle the faceoff waits for them.
+- `brisk` (Settings, At a whistle) only shortens the stops, never the game clock.
+- `src/fresh.js` is what the menu says once after an update: write it with every version that is shared, for somebody who plays, at most five lines. A test checks its number.
+- A career that is over keeps its trophies in `shelf` (`src/fame.js`).
+- How smooth the places outside a game are: `watchPlace` in `src/main.js` (needs `name` in `toScene`), shown on the page Picture.
