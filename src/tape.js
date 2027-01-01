@@ -21,7 +21,7 @@ export function mix(a, b, k) {
     for (let i = q; i < q + 4; i++) { n[i] = a.n[i] + (s * b.n[i] - a.n[i]) * k; l += n[i] ** 2; } l = Math.sqrt(l) || 1; for (let i = q; i < q + 4; i++) n[i] /= l;
   }
   // a player who started something else in between is shown as he was
-  return { n, more: blend(a.more, b.more, k), men: a.men.map((m, i) => (m.pose ? { no: m.no, pose: m.no === b.men[i]?.no ? blend(m.pose, b.men[i].pose, k) : m.pose } : m.play && b.men[i]?.play === m.play ? { play: m.play, t: m.t + (b.men[i].t - m.t) * k } : m)) };
+  return { n, more: blend(a.more, b.more, k), men: a.men.map((m, i) => (m.pose ? { no: m.no, ...(m.bare ? { bare: m.bare } : {}), pose: m.no === b.men[i]?.no ? blend(m.pose, b.men[i].pose, k) : m.pose } : m.play && b.men[i]?.play === m.play ? { play: m.play, t: m.t + (b.men[i].t - m.t) * k } : m)) };
 }
 const read = list => t => {
   if (!list.length) return null; let lo = 0, hi = list.length - 1; if (t <= list[0].at) return list[0]; if (t >= list[hi].at) return list[hi];
@@ -38,7 +38,7 @@ export function buildTape() {
   return {
     // what was recorded so far, to be kept; the tape goes on empty
     cut() { const was = list; list = []; return piece(was); }, copy: () => piece(list),
-    at: t => read(list)(t), add(t, moment) { list.push({ at: t, ...moment }); while (list[0].at < t - KEEP) list.shift(); }, clear() { list = []; }, get from() { return list[0]?.at ?? null; }, get size() { return list.length; },
+    at: t => read(list)(t), add(t, moment) { list.push({ at: t, ...moment }); while (list[0].at < t - KEEP) list.shift(); }, near(t) { let lo = 0, hi = list.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (list[m].at <= t) lo = m; else hi = m; } return !list.length ? null : t - list[lo].at < list[hi].at - t ? list[lo] : list[hi]; }, /* the recorded moment closest to t: cheap */ clear() { list = []; }, get from() { return list[0]?.at ?? null; }, get size() { return list.length; },
   };
 }
 // shot: when the puck left the blade, goal: when it went in or was saved, first and last: the oldest and the newest moment there is. All on the game's clock.

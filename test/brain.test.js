@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WIT, carryWay, chanceAt, gapSide, getOpen, mood, safe, worth, between } from '../src/brain.js';
-import { BLUE_U, CUT, NET_U, makeMatch } from '../src/match.js';
+import { WIT, carryWay, chanceAt, gapSide, getOpen, mood, purpose, safe, worth, between } from '../src/brain.js';
+import { BLUE_U, CUT, NET_U, makeMatch, up } from '../src/match.js';
 import { LEVELS } from '../src/play.js';
 import { tacticOf } from '../src/tactics.js';
 const man = (u, l, vu = 0, vl = 0) => ({ u, l, vu, vl }), rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
@@ -25,5 +25,15 @@ test('one against two: between them, nearer to the net; and room beside a goalie
 test('whole periods look like hockey: most passes arrive, some are cut off, few offsides and few alone', () => {
   const WALL = [{ name: 'body', c: { x: 0, y: 0.6, z: 0.72 }, h: { x: 0.95, y: 0.65, z: 0.1 }, q: { x: 0, y: 0, z: 0, w: 1 } }], G = { before: WALL, now: WALL, pocket: { x: 0, y: 1, z: 0 }, open: false };
   for (const level of [0, 5]) { const n = { pass: 0, got: 0, cut: 0, offside: 0, shot: 0, solo: 0 }; let play = 0; for (const seed of [77, 154, 231, 308]) { const M = makeMatch({ minutes: 15, periods: 1, level, rnd: rng(seed) }); while (M.phase !== 'over' && M.period < 2 && !(M.phase === 'break' && M.period)) { if (M.phase === 'live') play += 1 / 60; for (const e of M.step(1 / 60, G)) { if (e.k === 'pass') { if (e.get) n.got++; else if (M.puck.to) n.pass++; } if (e.k === 'cut') n.cut++; if (e.k === 'whistle' && e.why === 'Offside') n.offside++; if (e.k === 'shot') { n.shot++; if (e.shot.how === 'solo') n.solo++; } } } }
-    const h = 3600 / play, say = `${LEVELS[level].name}: ${JSON.stringify(n)}`; assert.ok(n.got / n.pass > 0.72 && n.got / n.pass < 0.9, say); assert.ok(n.cut * h > 60, say); assert.ok(n.offside * h < 22, say); assert.ok(n.solo < n.shot * 0.2, say); assert.ok(n.shot * h > 100 && n.shot * h < 300, say); } assert.ok(CUT.stick > 0.34);
+    const h = 3600 / play, say = `${LEVELS[level].name}: ${JSON.stringify(n)}`; assert.ok(n.got / n.pass > 0.72 && n.got / n.pass < 0.9, say); assert.ok(n.cut * h > 60, say); assert.ok(n.offside * h < 22, say); assert.ok(n.solo < n.shot * 0.2, say); assert.ok(n.shot * h > 100 && n.shot * h < 370, say); /* 300 until 0.39, when the owner asked for more aggressive players */ } assert.ok(CUT.stick > 0.34);
+});
+test('a pass has a purpose: forwards, or backwards with a reason', () => {
+  const mid = { u: 0, l: 0 }, p = (at, tight = 4, gap = 3, lane = false, me = mid) => purpose(me, at, tight, gap, lane);
+  assert.ok(p({ u: 6, l: 4 }) > 0.01); assert.ok(p({ u: -8, l: 4 }) < -0.02, 'eight metres back for nothing'); assert.ok(p({ u: -8, l: 4 }, 1.2, 6) > p({ u: -8, l: 4 }), 'less bad for a man in trouble who sees somebody free'); assert.ok(p({ u: -10, l: 0 }, 4, 3, false, { u: -6, l: 0 }) < p({ u: -4, l: 0 }, 4, 3, false, { u: 0, l: 0 }), 'back into his own end');
+  const corner = { u: 24, l: 9 }; assert.ok(p({ u: 21, l: 1 }, 2, 2, false, corner) > 0, 'from behind the net to the slot'); assert.ok(p({ u: 10, l: 4 }, 1.5, 4, true, corner) > p({ u: 10, l: 4 }, 1.5, 4, false, corner) + 0.03, 'to the blue line only when he can shoot');
+});
+test('whole periods: few passes go backwards for nothing, hardly any out of their end, and there is somebody in front of the puck', () => {
+  const WALL = [{ name: 'body', c: { x: 0, y: 0.6, z: 0.72 }, h: { x: 0.95, y: 0.65, z: 0.1 }, q: { x: 0, y: 0, z: 0, w: 1 } }], G = { before: WALL, now: WALL, pocket: { x: 0, y: 1, z: 0 }, open: false };
+  for (const level of [0, 3, 5]) { const n = { mid: 0, back: 0, out: 0, far: 0 }; let play = 0; for (const seed of [5, 6, 7]) { const M = makeMatch({ minutes: 10, periods: 1, level, rnd: rng(seed) }); while (M.phase !== 'over' && M.period < 2 && !(M.phase === 'break' && M.period)) { const ev = M.step(1 / 60, G), P = M.puck; if (M.phase !== 'live') continue; play += 1 / 60; for (const e of ev) if (e.k === 'pass' && !e.get && P.to) { const t = P.to.team, u = up(t, P), v = up(t, P.to); if (Math.abs(u) < BLUE_U) { n.mid++; if (v < u - 2) n.back++; } if (u > BLUE_U) { n.far++; if (v < BLUE_U) n.out++; } } } }
+    const say = `${LEVELS[level].name}: ${JSON.stringify(n)}`; assert.ok(n.mid > 40, say); assert.ok(n.back < n.mid * 0.5, say); assert.ok(n.out * 3600 / play < 16, say); } // before 0.39: 0.67 of them went back, and 15 to 30 an hour out of the zone
 });

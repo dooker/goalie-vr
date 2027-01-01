@@ -101,7 +101,7 @@ function pose(r, S, clock) {
     euler(rot[foot], lift * 0.45 * st, sg * out, -lean * 0.5 + sg * -0.22 * push * st);
   }
 
-  if (S.arms) { // an official: no stick. arms: where the wrists are, in his own space
+  if (S.arms && (S.arms.k ?? 1) >= 1) { // an official: no stick. arms: where the wrists are, in his own space
     r.miss = 0; for (const n of ['L', 'R']) { const sg = n === 'L' ? 1 : -1, p = S.arms[n]; child(r, 'clav' + n, 'spine3'); rot['clav' + n].copy(rot.spine3); child(r, 'arm' + n, 'clav' + n); wrist.set(p.x, p.y, p.z); reach(r, 'arm' + n, 'fore' + n, 'hand' + n, wrist, pole.set(sg * 0.7, -0.2, -0.7), BACK, 'elbow' + n); rot['hand' + n].copy(rot['fore' + n]); } return;
   }
   /* stick: heel of the blade on the ice, hands somewhere up the shaft */
@@ -144,6 +144,7 @@ function pose(r, S, clock) {
     }
     if (far > r.miss) { r.miss = far; r.pull.copy(wrist).sub(pos['arm' + n]).setLength(far); }
   }
+  if (S.arms) for (const n of ['L', 'R']) { const sg = n === 'L' ? 1 : -1, p = S.arms[n]; wrist.copy(pos['hand' + n]).lerp(T1.set(p.x, p.y, p.z), S.arms.k); FQ.copy(rot['hand' + n]); reach(r, 'arm' + n, 'fore' + n, 'hand' + n, wrist, pole.set(sg * 0.7, -0.2, -0.7), BACK, 'elbow' + n); rot['hand' + n].copy(FQ).slerp(rot['fore' + n], S.arms.k); } // he lets go of his stick: on the way from it to where his arms are then
   if (S.fist) { // the lower hand lets go of the stick and is held out to somebody (match.js, FIST). k: how far, 0 to 1
     const { k, x, y, z } = S.fist, n = low, sg = n === 'L' ? 1 : -1; wrist.copy(pos['hand' + n]).lerp(T1.set(x, y, z), k); FQ.copy(rot['hand' + n]); reach(r, 'arm' + n, 'fore' + n, 'hand' + n, wrist, pole.set(sg * 0.7, -0.5, -0.5), BACK, 'elbow' + n); rot['hand' + n].copy(FQ).slerp(rot['fore' + n], k);
   }

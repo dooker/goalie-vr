@@ -6,8 +6,8 @@
 const way = (id, name, about, pp, o = {}) => ({ id, name, about, pp, shoot: 1, far: 1, pass: 1, once: 1, dump: 1, crash: 0, chase: 1, sit: 0, hit: 1, foul: 1, long: 0, ...o });
 export const TACTICS = [
   way('round', 'All-round', 'A bit of everything.', '131'),
-  way('shoot', 'Shoot first', 'Shots from everywhere, questions later.', 'umbrella', { shoot: 1.7, far: 2.4, pass: 0.6, once: 1.2, dump: 0.8 }),
-  way('pass', 'Puck control', 'Passes until somebody is free. Few shots, good ones.', 'overload', { shoot: 0.78, far: 0.5, pass: 1.7, once: 1.7, dump: 0.4, hit: 0.95, foul: 0.7 }),
+  way('shoot', 'Shoot first', 'Shots from everywhere, questions later.', 'umbrella', { shoot: 2.1, far: 3, pass: 0.6, once: 1.2, dump: 0.8 }),
+  way('pass', 'Puck control', 'Passes until somebody is free. Few shots, good ones.', 'overload', { shoot: 0.4, far: 0.4, pass: 1.8, once: 1.9, dump: 0.4, hit: 0.95, foul: 0.7 }),
   way('hard', 'Heavy', 'Two men on the puck, hits, and many penalties.', 'box', { chase: 2, hit: 1.4, foul: 1.6, dump: 1.5, pass: 0.85, shoot: 1.1 }),
   way('trap', 'Counter', 'Waits in the middle, then a long pass and off it goes.', '131', { chase: 0, sit: 3, long: 1, foul: 0.6, hit: 1.12, shoot: 1.1, pass: 1.1 }),
   way('crash', 'Crash the net', 'Two men in front of you, looking for the rebound.', 'two', { crash: 1, shoot: 1.35, far: 1.5, pass: 0.8, foul: 1.2 }),

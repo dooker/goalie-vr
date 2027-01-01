@@ -258,7 +258,7 @@ export function buildGear(scene) {
   const limb = (mesh, i, { a, b, r }) => { way.copy(b).sub(a); const l = way.length(); Q.setFromUnitVectors(UP, way.divideScalar(l || 1)); mesh.setMatrixAt(i, M4.compose(spot.copy(a), Q, size.set(r, l, r))); };
   const knob = (i, p, r) => own.ball.setMatrixAt(i, M4.compose(spot.copy(p), Q.identity(), size.setScalar(r)));
   const mats = [stick.children[0].material, board, ...pads.map(p => p.children[1].material)]; let worn = start, left = true;
-  const redo = (mesh, draw) => { const t = mesh.material.map, c = t.image; draw(c.getContext('2d'), c.width, c.height); t.needsUpdate = true; };
+  const redo = (mesh, draw) => { const t = mesh.material.map, c = t?.image; if (!c) return; /* the ghost has no pictures */ draw(c.getContext('2d'), c.width, c.height); t.needsUpdate = true; };
   const only = (mesh, part, size, flip) => { const o = worn[part]; redo(mesh, (c, w, h) => { c.clearRect(0, 0, w, h); letters(c, o.name, w / 2, h * 0.53, w * 0.96, size, tints(part, o)[NAME], flip, { font: FONTS[o.make] }); }); mesh.visible = !!o.name; }; // a picture with nothing but the name
   const shape = (g, part) => shapesOf(part, worn[part].make).forEach((s, i) => { g.children[i].geometry = s; });
   // the pictures that are drawn the other way round for the other hand

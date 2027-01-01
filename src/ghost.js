@@ -27,7 +27,7 @@ export function buildGhost(scene, FACE) {
     gear.bodied = true; gear.show(true); head.show(true); g.traverse(o => { if (!o.isMesh) return; if (o.material.transparent && !o.material.alphaTest) { o.visible = false; o.userData.off = true; return; } o.material = m; o.renderOrder = 3; if (o.isInstancedMesh) o.instanceColor = null; }); return { g, gear, head, m };
   }
   return {
-    get group() { return made?.g ?? null; }, hide() { if (made) made.g.visible = false; },
+    get group() { return made?.g ?? null; }, warm() { made ??= make(); }, hide() { if (made) made.g.visible = false; },
     // S: makeGhost; tall: how high your eyes are when you stand; left: the catcher on the left hand; puck: what he looks at
     put(S, tall, left, puck) {
       if (!S.on || S.a < 0.01) return this.hide(); made ??= make(); const { g, gear, head, m } = made, s = left ? -1 : 1, yaw = Math.atan2(puck.x - S.at.x, S.at.z - puck.z), eyes = { x: S.at.x, y: tall * 0.87, z: S.at.z }; g.visible = true; m.opacity = S.a; gear.hands(left); gear.squeeze(0);

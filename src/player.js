@@ -79,13 +79,15 @@ export async function loadPlayers(scene) {
     const p = {
       echo(v) { down.visible = v && group.visible; }, // his mirror image in the ice (mirror.js)
       // how much of him is drawn: all of it near the eyes, less far away
-      near(d) { if (chin) chin.visible = d < 16; if (track || easy != null) return; const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
+      near(d) { if (chin) chin.visible = d < 16 && !track; if (track || easy != null) return; const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
       wear(n) { no = n ?? usual; gild(n != null && n === golds[+own]); mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
-      suit(paint, hat = true) { if (track === paint) return; track = paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; easy = null; tone(); if (paint) { if (!bare) plain(); hair(0x4a4038); if (!cap) { cap = capOf(info.joints.head); group.add(cap); } } mesh.geometry = paint ? bare : full; if (cap) cap.visible = !!paint && hat; this.slim = paint ? SLIM : null; },
+      suit(paint, hat = true) { if (track === paint) return; track = paint; if (chin) chin.visible = !paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; easy = null; tone(); if (paint) { if (!bare) plain(); hair(0x4a4038); if (!cap) { cap = capOf(info.joints.head); group.add(cap); } } mesh.geometry = paint ? bare : full; if (cap) cap.visible = !!paint && hat; this.slim = paint ? SLIM : null; },
       // in the locker room: no helmet, no stick. hue: the colour of his hair, or null when he goes back on the ice
       rest(hue) { if (easy === hue) return; easy = hue; tone(); if (hue != null) { if (!bare) plain(); hair(hue); } mesh.geometry = hue != null ? bare : full; shaft.visible = blade.visible = hue == null; },
       // n: how long the beard is, 0 to 4
-      beard(n, hue = 0x3a2a1c) { if (!n) { if (chin) { group.remove(chin); chin = this.chin = null; } return; } if (!chin) { chin = this.chin = new T.Mesh(); chin.matrixAutoUpdate = false; chin.name = 'beard'; group.add(chin); } chin.geometry = beardOf(P0, get(Int8Array, 'normal'), all, info.face, info.joints.head, n); chin.material = chinOf(hue, n); chin.visible = true; },
+      beard(n, hue = 0x3a2a1c) { if (!n) { if (chin) { group.remove(chin); chin = this.chin = null; } return; } if (!chin) { chin = this.chin = new T.Mesh(); chin.matrixAutoUpdate = false; chin.name = 'beard'; group.add(chin); } chin.geometry = beardOf(P0, get(Int8Array, 'normal'), all, info.face, info.joints.head, n); chin.material = chinOf(hue, n); chin.visible = !track; },
+      // in a fight: no gloves, so the hands are bare and smaller
+      fists(on) { if (!!this.bareHands === on) return; this.bareHands = on ? BARE : null; tone(); if (on) { const at = ['handL', 'handR'].map(n => names.indexOf(n)), I = get(Uint8Array, 'skinIndex'), W = get(Uint8Array, 'skinWeight'); lin.setHex(0xe3b191).multiply(tint); for (let v = info.face[1]; v < info.vertices; v++) if (at.includes(I[v * 4]) && W[v * 4] > 127) lin.toArray(out, v * 3); colors.needsUpdate = true; } },
       regild() { gild(no != null && no === golds[+own]); }, tone, again() { this.wear(no); },
       colors: out, group, mesh, rig, bones, shaft, blade, one: new T.Vector3(1, 1, 1), show(v) { group.visible = mesh.visible = v; if (!v) down.visible = false; } }; p.show(false); return p;
   });
@@ -101,7 +103,7 @@ const up = new T.Vector3(0, 1, 0), v = new T.Vector3(), X = new T.Vector3(), Y =
 export function movePlayer(p, S, clock) {
   const r = solve(p.rig, S, clock), K = r.stick;
   p.group.position.set(S.x, 0, S.z); p.group.rotation.y = S.yaw;
-  r.names.forEach((n, i) => { const b = p.bones[i]; b.matrix.compose(r.pos[n], r.rot[n], p.slim?.[n] ?? p.one); b.matrixWorldNeedsUpdate = true; });
+  r.names.forEach((n, i) => { const b = p.bones[i]; b.matrix.compose(r.pos[n], r.rot[n], p.slim?.[n] ?? p.bareHands?.[n] ?? p.one); b.matrixWorldNeedsUpdate = true; });
   if (p.chin) { p.chin.matrix.copy(p.bones[r.names.indexOf('head')].matrix); p.chin.matrixWorldNeedsUpdate = true; }
   if (p.slim) p.group.children.find(o => o.name === 'cap')?.matrix.copy(p.bones[r.names.indexOf('head')].matrix);
   // shaft: thin side forwards; blade: heel at the shaft, toe along K.toe, tilted open by the loft
@@ -109,7 +111,7 @@ export function movePlayer(p, S, clock) {
   X.copy(K.toe); Y.copy(up); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z); p.blade.position.copy(K.heel); p.blade.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(v.set(1, 0, 0), K.loft));
 }
 
-const SLIM = {}; { const w = (x, y, z) => new T.Vector3(x, y, z); Object.assign(SLIM, { hips: w(0.86, 1, 0.84), spine1: w(0.84, 1, 0.8), spine2: w(0.84, 1, 0.78), spine3: w(0.86, 1, 0.8) }); for (const n of ['L', 'R']) Object.assign(SLIM, { ['clav' + n]: w(1, 0.84, 0.82), ['arm' + n]: w(1, 0.74, 0.74), ['fore' + n]: w(1, 0.8, 0.8), ['hand' + n]: w(0.9, 0.82, 0.82), ['thigh' + n]: w(0.74, 1, 0.74), ['shin' + n]: w(0.8, 1, 0.8) }); }
+const BARE = { handL: new T.Vector3(0.74, 0.7, 0.74), handR: new T.Vector3(0.74, 0.7, 0.74) }, SLIM = {}; { const w = (x, y, z) => new T.Vector3(x, y, z); Object.assign(SLIM, { hips: w(0.86, 1, 0.84), spine1: w(0.84, 1, 0.8), spine2: w(0.84, 1, 0.78), spine3: w(0.86, 1, 0.8) }); for (const n of ['L', 'R']) Object.assign(SLIM, { ['clav' + n]: w(1, 0.84, 0.82), ['arm' + n]: w(1, 0.74, 0.74), ['fore' + n]: w(1, 0.8, 0.8), ['hand' + n]: w(0.9, 0.82, 0.82), ['thigh' + n]: w(0.74, 1, 0.74), ['shin' + n]: w(0.8, 1, 0.8) }); }
 // A cap: a dome that sits on the head, and its peak. In the space of the head's bone.
 function capOf(j) {
   const dome = new T.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.54).scale(0.101, 0.098, 0.125).translate(0, 1.747, -0.002), peak = new T.CylinderGeometry(0.088, 0.088, 0.008, 20, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.95).rotateX(0.16).translate(0, 1.742, 0.1), g = new T.BufferGeometry(), pos = [], nor = [], col = [], c = new T.Color();

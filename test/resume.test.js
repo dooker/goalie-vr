@@ -10,7 +10,7 @@ test('a game can be left at any whistle, and goes on as it was', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const o = { minutes: 5, periods: 3, level: [3, 2], heat: 1 }; let M = makeMatch({ ...o, rnd: rng(seed) }), was = '', left = 0;
     for (let i = 0; i < 60 * 60 * 60 && M.phase !== 'over'; i++) {
-      M.step(1 / 60, null); if (M.phase === was) continue; was = M.phase; const s = M.save(); if (/live|over/.test(M.phase)) { assert.equal(s, null); continue; } if (!M.period) continue; seen.add(M.phase + (M.calls.some(c => c.left > 0) ? '+box' : ''));
+      M.step(1 / 60, null); if (M.phase === was) continue; was = M.phase; const s = M.save(); if (/live|over/.test(M.phase)) { assert.equal(s, null); continue; } if (!M.period || M.pen) { if (M.pen) assert.equal(s, null, 'not before a penalty shot'); continue; } seen.add(M.phase + (M.calls.some(c => c.left > 0) ? '+box' : ''));
       if (++left % 3) continue; // every third stop: leave the game and come back
       const K = makeMatch({ ...o, from: JSON.parse(JSON.stringify(s)), rnd: rng(seed * 100 + left) }); assert.deepEqual([K.score, K.shots, K.saves, K.period, K.clock, K.byPeriod, K.goals, K.fouls, K.extra], [M.score, M.shots, M.saves, M.period, M.clock, M.byPeriod, M.goals, M.fouls, M.extra]);
       if (s.phase === 'pre') { assert.deepEqual([K.allowed(0), K.allowed(1)], [M.allowed(0), M.allowed(1)], 'as many men'); assert.ok(run(K, k => k.phase === 'live', 60 * 20) > 0, 'a faceoff within 20 seconds'); assert.equal(K.clock > s.clock - 0.1, true); for (const t of [0, 1]) assert.equal(K.men.filter(m => m.team === t && m.on === 'ice').length, K.allowed(t)); }

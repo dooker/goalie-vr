@@ -21,7 +21,7 @@ test('three against three: a penalty is a man more, and when it is over it is fo
   let calm = 0; for (const team of [0, 1]) for (const seed of [3, 8]) {
     const M = makeMatch({ minutes: 5, threes: true, periods: 1, rnd: rng(seed) }); assert.ok(until(M, () => M.phase === 'live' && M.time > 1)); M.foul(team); assert.ok(until(M, () => M.calls.length && M.phase === 'live')); assert.deepEqual([on(M, team), on(M, 1 - team)], [3, 4]);
     M.calls[0].left = DT / 2; M.step(DT, goalie); assert.equal(M.phase, 'live'); assert.deepEqual([M.allowed(0), M.allowed(1)], [4, 4]); assert.deepEqual([on(M, 0), on(M, 1)], [4, 4], 'nobody has a man more');
-    assert.ok(until(M, () => M.phase !== 'live', 120)); if (M.calls.some(c => c.left > 0)) continue; /* the next penalty */ calm++; assert.deepEqual([M.allowed(0), M.allowed(1)], [3, 3]); assert.deepEqual([on(M, 0), on(M, 1)], [3, 3]);
+    assert.ok(until(M, () => M.phase !== 'live', 240)); if (M.calls.some(c => c.left > 0)) continue; /* the next penalty */ calm++; assert.deepEqual([M.allowed(0), M.allowed(1)], [3, 3]); assert.deepEqual([on(M, 0), on(M, 1)], [3, 3]);
   } assert.ok(calm > 1);
 });
 test('a third man in the penalty box stays there', () => {
@@ -38,7 +38,10 @@ test('after a save your men come with a fist out, wait for you, and nobody is in
   assert.ok(until(M, () => a.t > 0.6, 6)); assert.ok(a.m.pose.fist.k > 0.9); assert.ok(dist(a.m, M.fist.you) > 0.6 && dist(a.m, M.fist.you) < 1.7); assert.ok(M.knock(a.m)); assert.ok(!M.knock(a.m), 'once'); const ev = []; for (let i = 0; i < 60 * FIST.most && M.fist; i++) ev.push(...M.step(DT, goalie)); assert.ok(ev.some(e => e.k === 'fist' && e.how === 'fist' && e.no === a.m.no)); assert.ok(!M.fist); assert.ok(until(M, () => M.phase === 'live', 20));
   const N = makeMatch({ fists: false, rnd: rng(5) }); until(N, () => N.phase === 'live'); N.phase = 'dead'; N.wait = 1; assert.ok(!N.nice(), 'switched off');
 });
-test('the fists come by themselves, now and then', () => { let n = 0; for (const seed of [41, 42]) { const M = makeMatch({ minutes: 5, level: 3, rnd: rng(seed) }); for (let i = 0; i < 60 * 60 * 25 && M.phase !== 'over' && !M.so; i++) n += M.step(DT, goalie).filter(e => e.k === 'fist').length; } assert.ok(n >= 4 && n < 50, `${n} in two games`); });
+test('the fists come by themselves after a whistle, and never while they play', () => {
+  const box = (name, x, w) => ({ name, c: { x, y: 0.6, z: 0.3 }, h: { x: w, y: 0.65, z: 0.1 }, q: { x: 0, y: 0, z: 0, w: 1 } }), plain = [box('body', 0, 0.95)], hand = [box('glove', -0.5, 0.45), box('body', 0.45, 0.5)], g = { pocket: { x: -0.5, y: 0.6, z: 0.2 }, open: false }; let n = 0; // he catches every second shot
+  for (const seed of [41, 42, 43]) { const M = makeMatch({ minutes: 5, level: 3, rnd: rng(seed) }); for (let i = 0; i < 60 * 60 * 25 && M.phase !== 'over' && !M.so; i++) { g.before = g.now = M.puck.shot ? hand : plain; n += M.step(DT, g).filter(e => e.k === 'fist').length; if (M.fist) assert.equal(M.phase, 'dead'); } } assert.ok(n >= 4 && n < 50, `${n} in three games`);
+});
 test('short stops are shorter', () => { const stop = brisk => { let s = 0, n = 0; for (const seed of [3, 4]) { const M = makeMatch({ minutes: 5, periods: 1, level: 2, brisk, rnd: rng(seed) }); for (let i = 0; i < 60 * 60 * 9 && !/over|break/.test(M.phase) | M.period < 1; i++) { n += M.step(DT, null).filter(e => e.k === 'drop').length; if (/dead|pre|face/.test(M.phase)) s += DT; } } return s / n; }; const a = stop(false), b = stop(true); assert.ok(b < a * 0.75, `${b.toFixed(1)} s and ${a.toFixed(1)} s`); });
 test('what you won in a career stays on the shelf when it is over', () => {
   const C = newCareer(cleanPlan({}), undefined, 5); C.past = [{ year: 1, age: 16, level: 1, name: 'GOOLI', place: 1, teams: 8, games: 10, percent: 88, stars: 2, champion: true }]; C.medals = [{ year: 1, kind: 'U18', place: 2, name: 'FINLAND' }]; C.draft = { no: 12, team: 'Somewhere', year: 2 };

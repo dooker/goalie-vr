@@ -2,6 +2,28 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.39.0 (preview), 2027-01-01
+
+- **Sticks break:** in a hard shot, or when somebody slashes them, about once a game. The pieces stay on the ice until the next faceoff. Without a stick he cannot shoot, pass or take the puck, only kick it on, and he fetches a new one at the bench when the puck is away. Your own stick can break too: a teammate brings you one.
+- **Late hits and dirty plays:** now and then somebody runs into a man who has passed the puck already, or into you. That is a penalty, and the whistle comes at once.
+- **Fights:** after such a hit one of the other team may go after him. The gloves and sticks drop, they hold on to each other and swing until the linesmen part them. Five minutes in the box for both, and two more for the hit. Only after a whistle, about one in two games, more often between rivals, two in a game at most. The fans, the benches, the mascot and all six announcers have something to say about it.
+- **Smarter players:** a pass now has a purpose. In the middle of the ice about 7 of 10 went backwards, now about 1 in 3, and mostly when a man is in trouble. Hardly any goes out of the attacking end any more (from 15 to 30 an hour to about 5). The wingers leave early, so that there is somebody in front of the puck, and the defenders hold the blue line.
+- **More aggressive:** a second man joins the fight for the puck, they chip it in and chase it, and they go straight for the net. They spend a third to three quarters more time attacking, and there are at least a third more shots.
+- **Fist bumps only at the whistle:** your men no longer come to you while they play.
+- **Settings > At a whistle:** fist bumps, fights and hurry (the next faceoff sooner), each on or off.
+- **Fixed:**
+  - The replay of a goal of your team began too late: often the shot itself was missing. The highlights after the game had the same fault.
+  - After a game most signature saves could not be made in drills.
+  - In the headset you could not send your team back early from a time-out.
+  - A save that ends in the net after all gave you a card for the album.
+  - With "Only the horn" and "No show" you waited for a song that never came.
+  - The replay of a winner in overtime broke into the party. Now it comes first.
+  - The ghost goalie could switch itself off.
+  - After a round with the ghost the result now says how often you stood with him.
+  - Songs went on when you paused or started a game. The reporter, the coach and the hosts of awards night wore playoff beards.
+  - In highlights every goal against you was shown only through the eyes of the shooter.
+  - Robbery came too cheaply in the quick drills: there it now takes a rebound.
+
 ## 0.38.0 (preview), 2027-01-01
 
 - **Time-out:** once a game, at a whistle, hold both gloves together in front of your mask. Your five come to your net, the coach says two things, and then they play calmer for a minute: fewer shots against you. Once they stand with you, do it again to send them back early. The others take theirs when they are behind near the end. On a computer: the button, or T.

@@ -20,6 +20,8 @@ export const ICE = {
   pad(rate) { const a = low(900, rate); return make(rate, 0.26, (t, x) => 1.6 * a(x) * Math.exp(-t / 0.014) + ring(t, [[96, 1, 0.055], [185, 0.6, 0.03]])); },
   blocker(rate) { const a = low(2200, rate); return make(rate, 0.2, (t, x) => 0.9 * a(x) * Math.exp(-t / 0.008) + ring(t, [[265, 1, 0.032], [520, 0.5, 0.018], [130, 0.4, 0.04]])); },
   stick(rate) { const a = low(5000, rate); return make(rate, 0.18, (t, x) => 0.5 * a(x) * Math.exp(-t / 0.004) + ring(t, [[930, 1, 0.022], [1760, 0.55, 0.013], [370, 0.4, 0.028]])); },
+  // carbon and wood that gives way: two dry cracks right after each other, and a hollow ring
+  snap(rate) { const a = low(7000, rate), b = low(900, rate); return make(rate, 0.3, (t, x) => 1.4 * (a(x) - b(x)) * (Math.exp(-t / 0.005) + (t > 0.018 ? 0.9 * Math.exp(-(t - 0.018) / 0.009) : 0)) + ring(t, [[1320, 0.9, 0.03], [2150, 0.6, 0.02], [610, 0.5, 0.04]])); },
   body(rate) { const a = low(480, rate); return make(rate, 0.24, (t, x) => 2.2 * a(x) * Math.exp(-t / 0.022) + ring(t, [[74, 0.9, 0.05]])); },
   mask(rate) { const a = low(5000, rate); return make(rate, 0.35, (t, x) => 0.6 * a(x) * Math.exp(-t / 0.004) + ring(t, [[1540, 0.8, 0.05], [2380, 0.5, 0.035], [690, 0.6, 0.04]])); },
   glove(rate) { const a = low(3400, rate); return make(rate, 0.2, (t, x) => 1.5 * a(x) * Math.exp(-t / 0.01) + ring(t, [[165, 0.8, 0.03], [330, 0.3, 0.018]])); },

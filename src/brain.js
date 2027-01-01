@@ -7,6 +7,12 @@ const NET = 26, LINE = 8.5; // about where the net and the blue line are, up the
 export const chanceAt = (u, l) => { const du = NET - u, d = Math.hypot(du, l); return du < 0.3 ? 0.004 : (d < 3 ? 0.2 : d < 6.5 ? 0.2 - 0.05 * (d - 3) / 3.5 : d < 10 ? 0.15 - 0.055 * (d - 6.5) / 3.5 : d < 14 ? 0.095 - 0.045 * (d - 10) / 4 : 0.028) * (0.35 + 0.65 * du / d); };
 // What it is worth to have the puck here: a little more with every metre, much more in front of the net.
 export const worth = (u, l) => 0.03 + 0.0011 * (u + NET) + (u > LINE ? 0.022 + 0.62 * chanceAt(Math.min(u, NET + 2), l) : 0) - (Math.abs(l) > 11 ? 0.008 : 0);
+// What a pass is for, on top of what the new place is worth. Forwards is good. Backwards needs a reason: in their end a better chance, or a free man at the blue line who can shoot (lane);
+// before that only a man in trouble (tight: metres to the nearest of theirs) who finds somebody really free (gap), and hardly ever back into his own end.
+export function purpose(me, at, tight, gap, lane = false) {
+  const du = at.u - me.u; if (me.u > LINE) { const gain = chanceAt(at.u, at.l) - chanceAt(me.u, me.l); return gain > 0.012 || du > -1.5 ? 0.006 : lane && gap > 2.4 ? (tight < 2 ? 0.002 : -0.006) : -0.028 + 0.0012 * du; }
+  return du >= 0 ? Math.min(0.022, 0.004 + 0.0016 * du) : (0.0022 * du - 0.012) * (tight < 1.8 && gap > 3.5 ? 0.55 : 1) - (me.u > -LINE && at.u < -LINE ? 0.02 : 0);
+}
 // How safe a pass from a to b is, 0 to 1. foes: with where they are and how fast they skate. A clever one sees where they will be when the puck comes by.
 export function safe(a, b, speed, foes, wit) {
   const du = b.u - a.u, dl = b.l - a.l, L = du * du + dl * dl || 1e-6, long = Math.sqrt(L); let s = 1;
@@ -19,7 +25,7 @@ const WAYS = [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.8, -1.8, 2.5, -2.5];
 export function carryWay(me, foes, wit, was = 0, slow = false) {
   let best = 0, most = -1e9; for (const w of WAYS) {
     const c = Math.cos(w), s = Math.sin(w); let v = 0; for (const [R, t, k] of [[2.6, 0.35, 1], [5.2, 0.75, 0.55 + 0.3 * wit]]) { const p = { u: me.u + c * R, l: me.l + s * R }; const d = gapAt(p, foes, t * (0.3 + 0.7 * wit)); v -= k * Math.max(0, 3 - d) * 0.42; if (Math.abs(p.l) > 12.4) v -= (Math.abs(p.l) - 12.4) * 0.5; if (p.u > NET - 1.2) v -= (p.u - NET + 1.2) * 0.45; if (me.u > LINE + 0.3 && p.u < LINE + 0.6) v -= 0.5; if (p.u < -NET + 1.5) v -= (-NET + 1.5 - p.u) * 0.5; v += (me.u > LINE ? 7 : 5) * k * (worth(p.u, p.l) - worth(me.u, me.l)); }
-    v += (slow ? -0.2 : me.u > 14 ? 0.05 : 0.42) * c - 0.12 * Math.abs(Math.atan2(Math.sin(w - was), Math.cos(w - was))); if (v > most) { most = v; best = w; }
+    v += (slow ? -0.2 : me.u > 20 ? 0.05 : me.u > 14 ? 0.18 : 0.46) * c - 0.12 * Math.abs(Math.atan2(Math.sin(w - was), Math.cos(w - was))); if (v > most) { most = v; best = w; }
   } return { w: best, u: me.u + Math.cos(best) * 5, l: clamp(me.l + Math.sin(best) * 5, -13, 13), room: most };
 }
 // Where to stand to get the puck: somewhere round his place in the formation (base) that a pass can reach, away from their men and from his own.

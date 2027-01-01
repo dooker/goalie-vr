@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.39: a fight after a late hit, the same from your net, your own stick in two pieces, and the gloves on the ice](docs/fight.jpg)
+
 ![New in 0.38: a goal through the shooter's eyes, the ghost goalie, signature saves, a time-out, the lights after a goal, a playoff beard, and awards night](docs/seven.jpg)
 
 ![New in 0.37: teammates bump your fist after a save](docs/fists.jpg)
@@ -260,7 +262,9 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - **Rituals:** while the puck is not in play, tap both posts, scrape the ice in your crease with your stick, or close the catcher on the water bottle on the net and bring it to your mouth.
   What you did before a win becomes your lucky ritual. On a computer: W.
 - **One of the three stars?** A reporter asks two questions. Your answers change the crowd and the other team in your next game, your coach's trust and the paper.
-- **Fist bumps:** after a save a teammate comes by and holds out his fist, two of them after a big one. Touch it with a glove. Settings > After a save.
+- **Fist bumps:** after a save, at the next whistle, a teammate comes by and holds out his fist, two of them after a big one. Touch it with a glove. Settings > At a whistle.
+- **Broken sticks:** a stick breaks about once a game. He plays on without until he can fetch a new one. When yours breaks, a teammate brings you one.
+- **Late hits and fights:** a dirty hit is a penalty, and now and then the gloves drop after the whistle. Five minutes each. Settings > At a whistle switches the fights off.
 - **Time-out:** once a game, at a whistle, hold both gloves together in front of your mask. Your five come to you, and for a minute they play calmer. On a computer: the button, or T.
 - **Your team scores:** the hall plays your goal song and the lights change. Choose both under Extras > Goal song.
 - **Shorter stops:** Settings > At a whistle > Get on with it.

@@ -16,7 +16,7 @@ export function placeOf(rosters, team, no) { const i = rosters[team].flat().inde
 const talent = (seed, team, i) => 0.55 + 1.3 * rng((seed ^ (team * 7919 + i * 104729 + 13)) >>> 0)() ** 1.6;
 function one(rnd, weight, not = []) { const w = Array.from({ length: 15 }, (_, i) => (not.includes(i) ? 0 : weight(i))); let x = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < 15; i++) if ((x -= w[i]) <= 0 && w[i]) return i; return 0; }
 // One game. pair: [a, b] the teams, score: their goals, how it ended. played: the real thing when it was yours, else it is worked out from `id`:
-//   { goals: [{ side, i, assists }], fouls: [{ side, i }], shots: [on a's net, on b's], against: [goals a's goalie let in, b's] }, side 0 is a.
+//   { goals: [{ side, i, assists }], fouls: [{ side, i, m: minutes, 2 when it is not there }], shots: [on a's net, on b's], against: [goals a's goalie let in, b's] }, side 0 is a.
 export function count(S, { pair, score, how, playoff = false, id, played = null, skipped = false }) {
   const T = S.stats[playoff ? 1 : 0], rnd = rng((S.seed * 31 + id * 7919 + 77) >>> 0); rnd(); rnd(); const real = score.map((g, k) => g - (how === 'shootout' && g > score[1 - k] ? 1 : 0)); let { goals, fouls, shots, against } = played ?? {};
   if (!played) {
@@ -25,7 +25,7 @@ export function count(S, { pair, score, how, playoff = false, id, played = null,
       for (let n = some(0.07 * long * tacticOf(selfOf(S.clubs[t]).style).foul, rnd); n > 0; n--) fouls.push({ side, i: one(rnd, i => (i % 5 > 2 ? 1.5 : 1) * (2 - talent(S.seed + 5, t, i) * 0.6)) }); });
     against = [real[1], real[0]]; shots = pair.map((t, side) => against[side] + some(0.16 * long ** 0.75 * 1.9 * (4.6 + 2 * talent(S.seed + 9, t, 99)), rnd));
   }
-  for (const g of goals) { const men = T.men[pair[g.side]]; men[g.i][0]++; for (const a of g.assists) men[a][1]++; } for (const f of fouls) T.men[pair[f.side]][f.i][2] += 2;
+  for (const g of goals) { const men = T.men[pair[g.side]]; men[g.i][0]++; for (const a of g.assists) men[a][1]++; } for (const f of fouls) T.men[pair[f.side]][f.i][2] += f.m ?? 2;
   pair.forEach((t, side) => { if (t === 0 && skipped) return; const o = T.goalies[t]; o[0]++; o[1] += shots[side]; o[2] += against[side]; if (!against[side]) o[3]++; }); // a game you skipped is not one of yours in goal
 }
 export const SORTS = { points: 'Points', goals: 'Goals', assists: 'Assists', pims: 'Penalties', saves: 'Goalies' };
