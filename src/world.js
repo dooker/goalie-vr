@@ -71,9 +71,13 @@ function shine(scene, renderer, ice) {
   ice.forEach(m => { m.material.envMap = at.texture; m.material.color.setScalar(1.12); mirrorIce(m.material, cam.position); m.renderOrder = -5; }); return () => { const seen = ice.map(m => m.visible); ice.forEach(m => { m.visible = false; }); cam.update(renderer, scene); ice.forEach((m, i) => { m.visible = seen[i]; }); };
 }
 
+// How every puck looks: its colour, and a ring on the ice under it. For whoever finds the black one hard to see.
+export const PUCK_LOOKS = { black: ['Black', 0x0a0a0a], orange: ['Orange', 0xff6a00], blue: ['Blue', 0x0a4dff], pink: ['Pink', 0xff1f8f] };
+const rubber = mat(0x0a0a0a), hoop = new T.MeshBasicMaterial({ color: 0x0a0a0a, transparent: true, opacity: 0.85, depthWrite: false }), hoops = []; let ringed = false;
+export function puckLook(look, ring) { const c = (PUCK_LOOKS[look] ?? PUCK_LOOKS.black)[1]; rubber.color.set(c); rubber.emissive.set(c).multiplyScalar(c === 0x0a0a0a ? 0 : 0.45); hoop.color.set(c); ringed = !!ring; hoops.forEach(f => f()); }
 export function buildPuck(scene) {
-  const puck = mesh(new T.CylinderGeometry(PUCK_R, PUCK_R, 0.03, 20), mat(0x0a0a0a));
+  const puck = mesh(new T.CylinderGeometry(PUCK_R, PUCK_R, 0.03, 20), rubber), ring = mesh(new T.RingGeometry(0.15, 0.19, 32).rotateX(-Math.PI / 2), hoop); let on = true; ring.renderOrder = 1; scene.add(ring); const again = () => { ring.visible = on && ringed; }; hoops.push(again); again();
   const shadow = mesh(new T.CircleGeometry(0.07, 16), new T.MeshBasicMaterial({ color: 0x0b2233, transparent: true, opacity: 0.4, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; scene.add(puck, shadow);
-  return { puck, shadow, set(p) { puck.position.set(p.x, p.y, p.z); shadow.position.set(p.x, 0.012, p.z); }, show(v) { puck.visible = shadow.visible = v; } };
+  return { puck, shadow, set(p) { puck.position.set(p.x, p.y, p.z); shadow.position.set(p.x, 0.012, p.z); ring.position.set(p.x, 0.013, p.z); }, show(v) { puck.visible = shadow.visible = on = v; again(); } };
 }

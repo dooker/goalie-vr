@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.40: their goalie against your bare hands, a line brawl, the free man from behind your own net, and the easy colours with an orange puck](docs/brawl.jpg)
+
 ![New in 0.39: a fight after a late hit, the same from your net, your own stick in two pieces, and the gloves on the ice](docs/fight.jpg)
 
 ![New in 0.38: a goal through the shooter's eyes, the ghost goalie, signature saves, a time-out, the lights after a goal, a playoff beard, and awards night](docs/seven.jpg)
@@ -265,6 +267,10 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - **Fist bumps:** after a save, at the next whistle, a teammate comes by and holds out his fist, two of them after a big one. Touch it with a glove. Settings > At a whistle.
 - **Broken sticks:** a stick breaks about once a game. He plays on without until he can fetch a new one. When yours breaks, a teammate brings you one.
 - **Late hits and fights:** a dirty hit is a penalty, and now and then the gloves drop after the whistle. Five minutes each. Settings > At a whistle switches the fights off.
+- **Goalie fights and line brawls:** rare. Their goalie skates to you: squeeze both triggers and box with your own hands, or wait and he goes home. Settings > At a whistle: fights some, many or off.
+- **Your own stick:** a hard chop puts the man in your crease down. If the referee sees it, a teammate sits it out. In a season dirty hits can cost a player the next games.
+- **Start the attack** (Quick training): stop the puck behind your net and pass to the one man nobody covers.
+- **Easier to see:** Settings > Picture has a bright puck, a ring round it, and blue against orange for the teams.
 - **Time-out:** once a game, at a whistle, hold both gloves together in front of your mask. Your five come to you, and for a minute they play calmer. On a computer: the button, or T.
 - **Your team scores:** the hall plays your goal song and the lights change. Choose both under Extras > Goal song.
 - **Shorter stops:** Settings > At a whistle > Get on with it.

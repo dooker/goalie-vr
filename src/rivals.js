@@ -10,13 +10,15 @@ export function meetings(S, them) {
   for (const s of [...(S.playoff?.semis ?? []), ...(S.playoff?.final ? [S.playoff.final] : [])]) if (s.a === 0 && s.b === them || s.b === 0 && s.a === them) for (const g of s.games) put(g, s.a, true);
   return out;
 }
+// Somebody was suspended for what he did in the last game between you (news.js; met: how many games you had played against each other by then).
+export const badBlood = (S, them) => (S.news ?? []).some(e => e.k === 'ban' && (e.t === 0 && e.of === them || e.t === them && e.of === 0) && e.met === meetings(S, them).length);
 export function heatOf(S, them, playoff = !!S.playoff) {
-  const played = meetings(S, them).filter(m => !m.skipped), close = played.filter(m => m.how || Math.abs(m.us - m.them) === 1).length, old = (S.former ?? []).includes(S.clubs[them].name);
-  return Math.min(1, (them === rivalOf(S) ? 0.6 : 0) + (old ? 0.6 : 0) + 0.15 * close + 0.08 * played.filter(m => m.playoff).length + (playoff ? 0.35 : 0));
+  const played = meetings(S, them).filter(m => !m.skipped), close = played.filter(m => m.how || Math.abs(m.us - m.them) === 1).length, old = (S.former ?? []).includes(S.clubs[them].name), bad = badBlood(S, them);
+  return Math.min(1, (them === rivalOf(S) ? 0.6 : 0) + (old ? 0.6 : 0) + 0.15 * close + 0.08 * played.filter(m => m.playoff).length + (playoff ? 0.35 : 0) + (bad ? 0.35 : 0));
 }
 // Why, in a few words; '' when they are a team like any other.
 export function whyRival(S, them, playoff = !!S.playoff) {
-  if (heatOf(S, them, playoff) < RIVAL) return ''; if ((S.former ?? []).includes(S.clubs[them].name)) return 'You used to play for them'; if (them === rivalOf(S)) return 'The old enemy'; return playoff ? 'Playoffs: no love lost' : 'It was close every time';
+  if (heatOf(S, them, playoff) < RIVAL) return ''; if (badBlood(S, them)) return 'Bad blood: a suspension since the last game'; if ((S.former ?? []).includes(S.clubs[them].name)) return 'You used to play for them'; if (them === rivalOf(S)) return 'The old enemy'; return playoff ? 'Playoffs: no love lost' : 'It was close every time';
 }
 // What it does on the ice: how much more they hit, and how much more often it is a penalty.
 export const rough = heat => ({ hit: 1 + 0.6 * heat, foul: 1 + 1.1 * heat });

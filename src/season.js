@@ -5,7 +5,7 @@ import { LEVELS } from './play.js';
 import { CLUBS, cleanClub } from './clubs.js';
 import { rng, some } from './dice.js';
 import { count, newStats, fineStats } from './leaders.js';
-import { cleanNews, happen, starIn } from './news.js';
+import { cleanNews, happen, starIn, suspend } from './news.js';
 export { rng };
 export const TEAMS = [4, 6, 8, 10], GAMES = [5, 10, 20, 30, 44], SERIES = [0, 1, 3, 5], MIX = ['even', 'mixed']; // teams, games for each team, best of how many in the playoffs (0: none), all as good or not
 export const cleanSetup = (o, level = 0) => ({ teams: TEAMS.includes(o?.teams) ? o.teams : 6, games: GAMES.includes(o?.games) ? o.games : 10, minutes: [5, 10, 15, 20].includes(o?.minutes) ? o.minutes : 5, periods: o?.periods === 1 ? 1 : 3, series: SERIES.includes(o?.series) ? o.series : 3, level: LEVELS[o?.level] ? o.level : level, mix: MIX.includes(o?.mix) ? o.mix : 'mixed' });
@@ -65,7 +65,7 @@ export function report(was, result = null) {
   if (S.day < S.rounds.length) { for (const [k, m] of S.rounds[S.day].entries()) { if (m.a === 0 || m.b === 0) { m.score = put(m.a); m.how = result.how || ''; if (result.skipped) m.skipped = true; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k), ...more(m.a) }); } else { const g = guess(fit(m.a), fit(m.b), S.setup, rnd); m.score = g.score; m.how = g.how; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k) }); } } S.day++; }
   else { for (const s of live(S)) { if (mine(s)) add(S, s, put(s.a), result.how || '', more(s.a)); else { const g = guess(fit(s.a), fit(s.b), S.setup, rnd); add(S, s, g.score, g.how); } } S.playoff.day++; }
   if (!result.skipped) { const me = S.me; me.games++; me.shots += result.shots ?? 0; me.saves += result.saves ?? 0; if (result.star) me.stars++; if (result.task) me.tasks++; me.goals = (me.goals ?? 0) + (result.mine ?? 0); if (result.top && (!me.top || result.top[0] > me.top[0])) me.top = [...result.top]; for (const no of result.scorers ?? []) me.scorers[no] = (me.scorers[no] ?? 0) + 1; }
-  return happen(settle(S));
+  settle(S); if (!result.skipped) suspend(S, N.them, result.rough); return happen(S);
 }
 // What main.js wrote down of your game (sides: 1 you, 0 the others), seen from team a. Nothing written down: it is worked out like the others.
 function sheet({ sheet: o }, a) { if (!o) return null; const k = side => (a === 0 ? 1 - side : side); return { goals: o.goals.map(g => ({ ...g, side: k(g.side) })), fouls: o.fouls.map(f => ({ ...f, side: k(f.side) })), shots: a === 0 ? [o.shots[1], o.shots[0]] : o.shots, against: a === 0 ? [o.against[1], o.against[0]] : o.against }; }

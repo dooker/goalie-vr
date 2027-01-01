@@ -2,6 +2,7 @@
 import { LEVELS } from './play.js';
 import { COACH, EACH, FAULTS, PARTS, sumLesson } from './lesson.js';
 import { PAIRS, PAUSE, bestOf, cleanPause } from './juggle.js';
+import { OUT, MOST, sumOut, bestOut } from './outlet.js';
 import { wrap } from './notes.js';
 const SOFT = '#dbe8f0', RED = '#d8212f', YEL = '#ffd447', DARK = '#17384f', GREEN = '#5fd38a', PINK = '#ff8a91', ids = Object.keys(FAULTS);
 const BAR = { x: 330, w: 460 }; // the slider for the pause
@@ -43,5 +44,21 @@ export function buildCoachPages({ text, fit, button, area, hovered }) {
     const list = s.juggles.filter(r => r[7] === s.level).slice(-12); if (list.length) { text(g, `Your rounds in ${LEVELS[s.level].name}, in points`, 50, 686, 25, SOFT, 'left', 400); list.forEach((r, i) => { const h = Math.max(4, 98 * r[1] / (PAIRS * 3)); g.fillStyle = r === best ? YEL : '#3f7aa3'; g.fillRect(50 + i * 77, 812 - h, 66, h); text(g, r[1], 83 + i * 77, 832, 24, '#fff', 'center', 400); }); } else fit(g, 'No round in this league yet.', 512, 756, 34, 924, '#fff', 600);
     foot(g, 'spree:juggle', o ? 'Again' : 'Start');
   }
-  return { lesson, juggle };
+  // Start the attack (outlet.js).
+  function outlet(g, s) {
+    const l = s.lastOut, o = l?.length ? sumOut(l) : null, best = bestOut(s.outs, s.level), C = { free: GREEN, through: YEL }; text(g, 'Start the attack', 50, 56, 54); if (best) text(g, `Best: ${best[1]} points`, 974, 58, 30, YEL, 'right'); levels(g, s, 98);
+    if (o) {
+      box(g, 50, 178, 924, 236); text(g, o.points, 76, 250, 100, YEL, 'left', 800); left(g, `of ${o.pucks * MOST} points`, 76, 322, 30, 300, SOFT, 400); left(g, o.ms == null ? 'Nobody free was found' : `${(o.ms / 1000).toFixed(1)} s to find the free man`, 76, 368, 28, 330, '#fff', 600);
+      [['You stopped it', o.stops], ['To the free man', o.free], ['Lost to them', o.lost]].forEach(([t, v], i) => { const y = 200 + i * 68; text(g, t, 440, y + 30, 29, SOFT, 'left', 400); g.fillStyle = '#0f2a3c'; g.fillRect(660, y + 14, 210, 30); g.fillStyle = i === 2 ? RED : i ? GREEN : '#3f7aa3'; g.fillRect(660, y + 14, 210 * v / o.pucks, 30); text(g, `${v}`, 950, y + 31, 40, '#fff', 'right', 800); });
+      text(g, 'Puck by puck', 50, 444, 25, SOFT, 'left', 400); l.forEach((p, i) => { const x = 50 + i * 93; box(g, x, 466, 84, 84, p.points ? '#1c4562' : '#5b2430'); text(g, p.points, x + 42, 498, 40, C[p.why] ?? PINK, 'center', 800); fit(g, { free: 'free', through: 'lucky', cut: 'cut off', nobody: 'nobody', net: 'net', late: 'too slow', missed: 'missed' }[p.why], x + 42, 533, 20, 78, SOFT, 400); });
+    } else {
+      lines(g, 'You stand behind your own net. The puck comes round the boards. Stop it, find the one teammate nobody covers, and pass before their man is at you.', 50, 214, 33, 924, '#fff', 3);
+      [['Free man, fast', `${MOST} points`, GREEN], ['Free man, slow', `${MOST - 1} points`, GREEN], ['Covered, but through', '1 point', YEL]].forEach(([t, p, c], i) => { const x = 50 + i * 312; box(g, x, 352, 300, 116); fit(g, t, x + 150, 390, 29, 276, '#fff', 600); fit(g, p, x + 150, 436, 38, 270, c, 800); });
+      fit(g, s.vr ? 'Stop: stick on the ice. Pass: look at him and squeeze the stick hand, or sweep.' : 'Stop: click when the puck is in front of you. Pass: click on him.', 512, 516, 29, 924, YEL, 600);
+    }
+    const K = OUT[s.level]; fit(g, `${LEVELS[s.level].name}: ${K.limit} seconds before he is at you${K.ring != null ? ', and a ring shows who is free' : ''}`, 512, 594, 29, 924);
+    const list = s.outs.filter(r => r[6] === s.level).slice(-12); if (list.length) { text(g, `Your rounds in ${LEVELS[s.level].name}, in points`, 50, 652, 25, SOFT, 'left', 400); list.forEach((r, i) => { const h = Math.max(4, 130 * r[1] / (r[3] * MOST)); g.fillStyle = r === best ? YEL : '#3f7aa3'; g.fillRect(50 + i * 77, 812 - h, 66, h); text(g, r[1], 83 + i * 77, 832, 24, '#fff', 'center', 400); }); } else fit(g, 'No round in this league yet.', 512, 736, 34, 924, '#fff', 600);
+    foot(g, 'outlet', o ? 'Again' : 'Start');
+  }
+  return { lesson, juggle, outlet };
 }

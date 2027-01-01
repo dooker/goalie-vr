@@ -17,7 +17,7 @@ const SHARED = [
 ]; for (let a = 1; a <= 9; a++) for (let b = 0; b < a; b++) SHARED.push([`The final score: ${a} to ${b || 'nothing'}!`, 1]);
 // Every piece of one announcer, and how big it is said.
 export function bitsOf(id) {
-  const A = ANNOUNCERS[id], own = [...A.hello.map(t => [t, 1]), ...['save', 'glove', 'goal', 'sad', 'stop'].flatMap(k => (A[k] ?? []).flatMap((l, size) => l.map(t => [t, k === 'sad' ? [0, 0, 1, 1, 3][size] : size]))), ...A.again.map(t => [t, 2]), ...A.hero.map(t => [t, 4]), ...A.post.map(t => [t, 2]), ...A.wide.map(t => [t, 0]), ...A.scrum.map(t => [t, 1]), ...A.bare.map(t => [t, 2]), ...A.snap.map(t => [t, 1]), ...A.dirty.map(t => [t, 2]), ...A.fight.map(t => [t, 3]), ...A.fightend.map(t => [t, 1]), ...A.block.map(t => [t, 0]), ...A.hit.map(t => [t, 1]), ...A.over.map((t, i) => [t, [1, 2, 3][i]])];
+  const A = ANNOUNCERS[id], own = [...A.hello.map(t => [t, 1]), ...['save', 'glove', 'goal', 'sad', 'stop'].flatMap(k => (A[k] ?? []).flatMap((l, size) => l.map(t => [t, k === 'sad' ? [0, 0, 1, 1, 3][size] : size]))), ...A.again.map(t => [t, 2]), ...A.hero.map(t => [t, 4]), ...A.post.map(t => [t, 2]), ...A.wide.map(t => [t, 0]), ...A.scrum.map(t => [t, 1]), ...A.bare.map(t => [t, 2]), ...A.snap.map(t => [t, 1]), ...A.dirty.map(t => [t, 2]), ...A.fight.map(t => [t, 3]), ...A.fightend.map(t => [t, 1]), ...A.line.map(t => [t, 3]), ...A.mad.map(t => [t, 2]), ...A.madgo.map(t => [t, 3]), ...A.slash.map(t => [t, 2]), ...A.block.map(t => [t, 0]), ...A.hit.map(t => [t, 1]), ...A.over.map((t, i) => [t, [1, 2, 3][i]])];
   return [...new Map([...SHARED, ...own].map(b => [b[0], b])).values()];
 }
 const share = (w, before) => before.filter(v => v < w).length / before.length;
@@ -55,9 +55,10 @@ export function makeCaller({ names, home = 1, hall = 'big' }) {
       case 'stop': { const hard = (e.shot?.kmh ?? 0) > 85, size = e.shot?.how === 'solo' || S.extra && hard ? 2 : hard || S.extra ? 1 : 0; return aside(S, () => say('stop', size), size, [9, 6, 3][size]); }
       case 'post': last = S.t; return line([say('post')], 3, S.close || S.extra ? 3 : 2);
       case 'wide': return aside(S, () => say('wide')); case 'block': return aside(S, () => say('block'), 0, 10); case 'check': return aside(S, () => say('hit'), 1, 12); case 'whistle': return aside(S, () => CALLS[e.why], 0, 2);
-      case 'penalty': if (e.quiet) return null; last = S.t; return line(['Two minutes for', N[e.team], `number ${Number(e.no)}`, FOULS.find(f => f.toLowerCase() === e.name.toLowerCase()) + '!'], 3);
+      case 'penalty': if (e.quiet || e.you) return null; last = S.t; return line(['Two minutes for', N[e.team], `number ${Number(e.no)}`, FOULS.find(f => f.toLowerCase() === e.name.toLowerCase()) + '!'], 3);
       case 'gold': if (e.team || S.t - last < 5) return null; last = S.t; return line(['Watch out for', `number ${Number(e.no)}`], 1.5);
       case 'snap': return aside(S, () => say('snap'), 1, 3); case 'dirty': last = S.t; return line([say('dirty')], 3.4, 2); case 'gloves': last = S.t; return line([say('fight')], 4.5, 3); case 'fightend': last = S.t; return line([say('fightend')], 4, 1);
+      case 'line': last = S.t; return line([say('line')], 4.6, 3); case 'mad': last = S.t; return line([say('mad')], 4.7, 2); case 'madgo': last = S.t; return line([say('madgo')], 4.8, 3); case 'slash': last = S.t; return line([say('slash')], 3.2, 2);
       case 'scrum': last = S.t; return line([say('scrum')], 3); case 'nostick': last = S.t; return line([say('bare')], 3, 2);
       case 'sixth': last = S.t; return line(['The goalie is out! Six attackers for', N[e.team] + '!'], 3, 2);
       case 'period': last = S.t; return e.extra ? line(['Overtime! The next goal wins it!'], 2, 2) : e.period === 1 ? line([A.hello[0], N[0], 'against', N[1] + '!', A.hello[1]], 2) : line([`The ${NTH[e.period - 1]} period!`, ...score(S.score)], 2);

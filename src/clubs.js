@@ -38,6 +38,9 @@ export function away(them, us) {
   const main = [jersey, stripes, pants, helmet].find(c => c > 2 && apart(c, us.paint[0]) >= 105) ?? 7, shirt = light ? (luma(hex(main)) < 140 ? main : 3) : 0;
   return { ...them, usual: them.paint, paint: light ? [shirt, 0, pants === 0 ? 3 : pants, helmet] : [0, main, pants === 0 ? 3 : pants, 0] };
 }
+// The easy colours: they in orange, you in blue. Nearly everybody can tell these two apart, also who is colour-blind. Names and logos stay.
+export const EASY = [[8, 2, 2, 8], [4, 0, 3, 4]];
+export const easyKits = clubs => clubs.map((c, i) => ({ ...c, paint: [...EASY[i]] }));
 // The number on a jersey: the colour that shows best, with another of the team's colours round it.
 export function ink(paint) {
   const back = luma(hex(paint[0])), far = c => Math.abs(luma(hex(c)) - back), fill = [paint[2], paint[1], 0, 3].reduce((a, b) => (far(b) > far(a) + 25 ? b : a)), rim = [paint[1], paint[2], paint[3], 3, 0].find(c => c !== fill && c !== paint[0]) ?? fill;

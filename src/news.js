@@ -1,16 +1,18 @@
 // What happens in the league between the games: players get hurt and come back, and teams trade players. And you can ask for a trade yourself. Pure. season.js calls `happen` after each game day,
 // leaders.js leaves out who is hurt, main.js dresses the teams with `rosterOf`, paper.js and playpages.js write about it.
-// S.news: the newest last. { k: 'hurt', at, t (team), i (his place, 0 to 14), no, until } or { k: 'trade', at, t: [a, b], i: [place, place], no: [who went from a, who came from b], as: [his number at b, at a] } or { k: 'you', at, from, to }. at: the game day.
+// S.news: the newest last. { k: 'hurt', at, t (team), i (his place, 0 to 14), no, until } or { k: 'trade', at, t: [a, b], i: [place, place], no: [who went from a, who came from b], as: [his number at b, at a] } or { k: 'you', at, from, to } or
+// { k: 'ban', at, t, i, no, until, of (the team he did it to), met (games between you so far), what, you: true when it was you }: a dirty hit in your game, and the league looked at it. at: the game day.
 import { ROSTER } from './match.js';
 import { numbersOf } from './clubs.js';
 import { starOf } from './snipers.js';
-import { rivalOf } from './rivals.js';
+import { meetings, rivalOf } from './rivals.js';
 import { rng } from './dice.js';
 export const SUBS = ['98', '97', '96'], STOP = 0.7, RATE = { hurt: 0.045, mine: 0.1, trade: 0.14, us: 0.11 }; // the numbers of those who come in; after this part of the season nobody is traded any more; how likely each day: hurt in another team, in yours; a trade between others, with yours
 const WHERE = ['knee', 'shoulder', 'hand', 'ankle', 'back', 'jaw', 'ribs'], cap = s => s[0] + s.slice(1).toLowerCase();
 export const clockOf = S => S.day + (S.playoff?.day ?? 0);
 export const numbersNow = (S, t) => { const l = (t ? numbersOf(S.clubs[t].name) : ROSTER[1]).flat(), own = S.nos?.[t]; if (own) for (const i in own) l[i] = own[i]; return l; };
-export const hurtOf = (S, t, at = clockOf(S)) => (S.news ?? []).filter(e => e.k === 'hurt' && e.t === t && e.at <= at && e.until > at);
+const missing = e => e.k === 'hurt' || e.k === 'ban'; // he does not play
+export const hurtOf = (S, t, at = clockOf(S)) => (S.news ?? []).filter(e => missing(e) && e.t === t && e.at <= at && e.until > at);
 export const isOut = (S, t, i, at) => hurtOf(S, t, at).some(e => e.i === i);
 export const starIn = (S, t) => !isOut(S, t, starOf(S.clubs[t].name, t === 0).i);
 // The three lines as they play today: for each man who is hurt somebody else comes in.
@@ -21,6 +23,15 @@ const free = (S, t, no) => { const has = numbersNow(S, t); let n = +no; while (h
 function swap(S, a, b, i, j) {
   const no = [numbersNow(S, a)[i], numbersNow(S, b)[j]]; S.nos ??= {}; (S.nos[a] ??= {})[i] = '0'; (S.nos[b] ??= {})[j] = '0'; const as = [free(S, b, no[0]), free(S, a, no[1])]; S.nos[a][i] = as[1]; S.nos[b][j] = as[0];
   for (const T of S.stats) [T.men[a][i], T.men[b][j]] = [T.men[b][j], T.men[a][i]]; if (S.me?.scorers && !a) { delete S.me.scorers[no[0]]; } S.news.push({ k: 'trade', at: clockOf(S), t: [a, b], i: [i, j], no, as });
+}
+// BAN: how often a dirty hit costs him games, how much more often when he had done it before this season and when it was on you, and how many games at most.
+export const BAN = { often: 0.45, again: 0.3, you: 0.3, most: 4 }, WORDS = { Charging: 'charging', Elbowing: 'an elbow', Boarding: 'a hit from behind', Roughing: 'roughing' };
+// After your game, before happen: list is M.rough of match.js with places instead of numbers, { side: 0 theirs, 1 yours, i, name, you }. them: whom you played. One man of each team at most. Changes S.
+export function suspend(S, them, list) {
+  if (S.champion != null || !list?.length) return S; const at = clockOf(S), r = rng((S.seed * 29 + at * 4241 + 11) >>> 0), left = S.rounds.length - S.day + (S.setup.series ? 3 : 0); r(); S.news ??= []; if (left < 1) return S;
+  for (const side of [0, 1]) { const t = side ? 0 : them, l = list.filter(o => o.side === side && o.i >= 0 && !isOut(S, t, o.i, at)), chance = r(), long = r(); if (!l.length || hurtOf(S, t, at).length >= SUBS.length) continue; const o = l.find(o => o.you) ?? l[0], before = S.news.filter(e => e.k === 'ban' && e.t === t && e.i === o.i).length + l.filter(q => q.i === o.i).length - 1; if (chance > BAN.often + BAN.again * before + (o.you ? BAN.you : 0)) continue;
+    S.news.push({ k: 'ban', at, t, i: o.i, no: numbersNow(S, t)[o.i], until: at + Math.min(BAN.most, 1 + Math.floor(long * 2) + (o.you ? 1 : 0) + before), of: side ? them : 0, met: meetings(S, them).length, what: WORDS[o.name] ?? 'a dirty hit', ...(o.you ? { you: true } : {}) }); }
+  return S;
 }
 // After a game day. Changes S.
 export function happen(S) {
@@ -42,7 +53,7 @@ export function takersOf(S, table, pct) {
 // You change teams in the middle of the season: you stay team 0, so the two change places everywhere. Your saves come along, and their goalie goes the other way.
 export function tradeYou(was, t) {
   const S = structuredClone(was); if (!t || !S.clubs[t]) return S; const to = i => (i === 0 ? t : i === t ? 0 : i), from = S.clubs[0].name; [S.clubs[0], S.clubs[t]] = [S.clubs[t], S.clubs[0]];
-  for (const d of S.rounds) for (const m of d) { m.a = to(m.a); m.b = to(m.b); } for (const T of S.stats) [T.men[0], T.men[t]] = [T.men[t], T.men[0]]; S.news = (S.news ?? []).map(e => (e.k === 'trade' ? { ...e, t: e.t.map(to) } : e.t == null ? e : { ...e, t: to(e.t) })); delete S.nos; for (const e of S.news) if (e.k === 'hurt' && e.until > clockOf(S)) e.no = numbersNow(S, e.t)[e.i]; S.me.scorers = {}; S.former = [...new Set([...(S.former ?? []), from])];
+  for (const d of S.rounds) for (const m of d) { m.a = to(m.a); m.b = to(m.b); } for (const T of S.stats) [T.men[0], T.men[t]] = [T.men[t], T.men[0]]; S.news = (S.news ?? []).map(e => (e.k === 'trade' ? { ...e, t: e.t.map(to) } : e.t == null ? e : { ...e, t: to(e.t), ...(e.of == null ? {} : { of: to(e.of) }) })); delete S.nos; for (const e of S.news) if (missing(e) && e.until > clockOf(S)) e.no = numbersNow(S, e.t)[e.i]; S.me.scorers = {}; S.former = [...new Set([...(S.former ?? []), from])];
   S.news.push({ k: 'you', at: clockOf(S), from, to: S.clubs[0].name }); return S;
 }
 /* ---------- in words ---------- */
@@ -50,12 +61,13 @@ const games = n => (n > 1 ? `${n} games` : 'one game');
 export function wordsOf(S, e) {
   const name = t => cap(S.clubs[t].name), he = t => (t ? 'their' : 'your'); if (e.k === 'you') return `You came from ${cap(e.from)} to ${cap(e.to)}.`;
   if (e.k === 'hurt') { const star = starOf(S.clubs[e.t].name, e.t === 0).i === e.i; return `${name(e.t)}: ${star ? `the star, #${e.no},` : `#${e.no}`} is out for ${games(e.until - e.at)} (${e.what ?? 'knee'}).`; }
+  if (e.k === 'ban') return `${name(e.t)}: #${e.no} is suspended for ${games(e.until - e.at)} (${e.what}${e.you ? ', on you' : ''}).`;
   const [a, b] = e.t; return a === 0 ? `Trade: your #${e.no[0]} goes to ${name(b)}, and #${e.no[1]} comes to you${e.as[1] !== e.no[1] ? ` as #${e.as[1]}` : ''}.` : `Trade: ${name(a)} sends #${e.no[0]} to ${name(b)} and gets #${e.no[1]}.`;
 }
-export const newsNow = S => (S.news ?? []).filter(e => e.at === clockOf(S)), mineFirst = (S, l) => [...l].sort((a, b) => about(b) - about(a)); const about = e => (e.k === 'you' ? 3 : e.k === 'trade' ? (e.t.includes(0) ? 2 : 0.5) : e.t === 0 ? 1.5 : 0);
+export const newsNow = S => (S.news ?? []).filter(e => e.at === clockOf(S)), mineFirst = (S, l) => [...l].sort((a, b) => about(b) - about(a)); const about = e => (e.k === 'you' ? 3 : e.k === 'trade' ? (e.t.includes(0) ? 2 : 0.5) : e.k === 'ban' ? (e.t === 0 || e.of === 0 ? 2.5 : 0) : e.t === 0 ? 1.5 : 0);
 const int = Number.isInteger, no = v => typeof v === 'string' && /^\d{1,2}$/.test(v);
 // What was saved, into S. teams: how many.
 export function cleanNews(S, teams) {
-  const T = t => int(t) && t >= 0 && t < teams, P = i => int(i) && i >= 0 && i < 15; S.news = (Array.isArray(S.news) ? S.news : []).filter(e => int(e?.at) && (e.k === 'hurt' ? T(e.t) && P(e.i) && no(e.no) && int(e.until) : e.k === 'trade' ? [e.t, e.i, e.no, e.as].every(l => Array.isArray(l) && l.length === 2) && e.t.every(T) && e.i.every(P) && [...e.no, ...e.as].every(no) : e.k === 'you' && typeof e.from === 'string' && typeof e.to === 'string')).slice(-80);
+  const T = t => int(t) && t >= 0 && t < teams, P = i => int(i) && i >= 0 && i < 15; S.news = (Array.isArray(S.news) ? S.news : []).filter(e => int(e?.at) && (e.k === 'hurt' || e.k === 'ban' ? T(e.t) && P(e.i) && no(e.no) && int(e.until) && (e.k === 'hurt' || T(e.of)) : e.k === 'trade' ? [e.t, e.i, e.no, e.as].every(l => Array.isArray(l) && l.length === 2) && e.t.every(T) && e.i.every(P) && [...e.no, ...e.as].every(no) : e.k === 'you' && typeof e.from === 'string' && typeof e.to === 'string')).slice(-80);
   const N = {}; if (S.nos && typeof S.nos === 'object') for (const t in S.nos) if (T(+t) && S.nos[t] && typeof S.nos[t] === 'object') { N[t] = {}; for (const i in S.nos[t]) if (P(+i) && no(S.nos[t][i])) N[t][i] = S.nos[t][i]; } if (Object.keys(N).length) S.nos = N; else delete S.nos; return S;
 }

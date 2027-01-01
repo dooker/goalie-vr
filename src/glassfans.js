@@ -42,5 +42,5 @@ export function buildKids(scene) {
 // Simple mitts, held like the controllers: fingers down (-y), thumb forward (-z).
 export function buildMitts(hands) {
   let list = null; const make = club => { const one = s => new T.Mesh(cans([[new T.SphereGeometry(0.05, 14, 10).scale(0.62, 1.15, 0.95).translate(0, -0.02, 0), 0xffffff], [new T.CapsuleGeometry(0.021, 0.045, 3, 8).rotateX(0.85).translate(0, 0, -0.052), 0xffffff], [new T.CylinderGeometry(0.04, 0.047, 0.07, 14).scale(0.8, 1, 1).translate(0, 0.06, 0.005), 0x39424a]]), new T.MeshLambertMaterial({ vertexColors: true })); list = hands.map((h, i) => { const m = one(i); m.frustumCulled = false; h.grip.add(m); return m; }); };
-  return { show(on, club) { if (!on && !list) return; if (!list) make(); list.forEach(m => { m.visible = on; if (club) m.material.color.set(bright(club.paint)); }); } };
+  return { show(on, club, color = null) { if (!on && !list) return; if (!list) make(); list.forEach(m => { m.visible = on; if (color != null) m.material.color.set(color); else if (club) m.material.color.set(bright(club.paint)); }); } }; // color: bare hands
 }

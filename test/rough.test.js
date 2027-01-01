@@ -1,0 +1,57 @@
+// A line brawl, their goalie who comes for you, your own stick, and what the league thinks of dirty hits.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { makeMatch, FIGHT, LINE, MAJOR, SLASH, MID } from '../src/match.js'; import { MAD, makeMad } from '../src/mad.js'; import { rng } from '../src/dice.js'; import { makeRig, solve } from '../src/pose.js';
+import * as Y from '../src/season.js'; import * as N from '../src/news.js'; import { badBlood, heatOf, whyRival } from '../src/rivals.js';
+const q = { x: 0, y: 0, z: 0, w: 1 }, W = [{ name: 'body', c: { x: 0, y: 0.6, z: 0.3 }, h: { x: 0.7, y: 0.65, z: 0.1 }, q }], goalie = { before: W, now: W, pocket: { x: -0.5, y: 0.6, z: 0.2 }, open: false, shut: true }, DT = 1 / 60;
+const game = (seed, o = {}) => makeMatch({ minutes: 5, periods: 3, level: 2, rnd: rng(seed), ...o }), toPlay = (M, s = 4) => { for (let i = 0, t = 0; i < 60 * 90 && t < s; i++) { M.step(DT, goalie); t = M.phase === 'live' ? t + DT : 0; } assert.equal(M.phase, 'live'); };
+const until = (M, f, s, each) => { for (let t = 0; t < s; t += DT) { const ev = M.step(DT, goalie); each?.(ev); if (f(ev)) return true; } return false; }, on = (M, t) => M.men.filter(m => m.team === t && m.on === 'ice' && !m.leave).length;
+const HEAD = { x: 0, y: 1.65, z: 0.1 }, still = [{ x: -0.3, y: 1, z: -0.2, vx: 0, vy: 0, vz: 0 }, { x: 0.3, y: 1, z: -0.2, vx: 0, vy: 0, vz: 0 }];
+
+test('a line brawl: everybody has one of them, they stand apart, and the game goes on with the right number of men', () => {
+  let n = 0; for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const M = game(seed, { heat: 1 }); toPlay(M); if (M.delayed || M.calls.length || !M.line2()) continue; n++; const all = [M.fight, ...M.fight.side], men = all.flatMap(F => [F.a, F.d]); assert.ok(all.length >= 4, `${all.length} pairs`); assert.equal(new Set(men).size, men.length); for (const F of all) assert.ok(F.a.team !== F.d.team);
+    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > LINE.apart - 0.35, 'two pairs in the same place'); let fists = 0, t = 0; const ev = []; assert.ok(until(M, () => { t += DT; fists = Math.max(fists, men.filter(m => m.fists).length); return !M.fight; }, 40, e => ev.push(...e)), 'it never ends'); assert.ok(fists >= 8, `${fists} without gloves`); assert.ok(t < 30, `${t} s`); assert.equal(ev.filter(e => e.k === 'gloves').length, 1);
+    assert.ok(men.every(m => !m.fists || m.on === 'box' || m.leave === 'box')); if (M.mad) M.mad.state = 'done'; toPlay(M, 1); assert.equal(on(M, 0), M.allowed(0)); assert.equal(on(M, 1), M.allowed(1)); assert.ok(M.men.every(m => m.on !== 'ice' || m.leave || m.off || !m.bare || M.t - (m.snaps ?? -99) < 20)); assert.equal(M.line2(), false, 'once is enough');
+  } assert.ok(n >= 3, `${n}`);
+});
+test('a line brawl needs a real rival', () => { for (const seed of [11, 12, 13]) { const M = game(seed, { heat: 0.4 }); toPlay(M); if (M.brawl(0)) assert.equal(M.fight.side.length, 0); } });
+test('nobody jumps in a line brawl', () => {
+  const info = JSON.parse(readFileSync(new URL('../assets/player.json', import.meta.url))), M = game(3, { heat: 1 }), dt = 1 / 72; toPlay(M); assert.ok(M.line2()); const two = M.fight.side.slice(0, 2).flatMap(F => [F.a, F.d]), rigs = two.map(() => makeRig(info.joints)), was = two.map(() => null); let most = 0, clock = 0;
+  for (let i = 0; i < 72 * 16; i++) { M.step(dt, goalie); clock += dt; two.forEach((m, k) => { if (m.on !== 'ice') { was[k] = null; return; } const r = solve(rigs[k], m.pose, clock), at = ['handL', 'handR', 'head'].map(n => r.pos[n].clone().applyAxisAngle({ x: 0, y: 1, z: 0 }, 0)); if (was[k]) at.forEach((p, j) => { most = Math.max(most, p.distanceTo(was[k][j]) / dt); }); was[k] = at; }); } assert.ok(most < 17, `${most.toFixed(1)} m/s`);
+});
+test('their goalie: he comes, waits for your gloves, goes home when you do not want to, and then the game goes on', () => {
+  for (const fight of [false, true]) {
+    const M = game(31, { heat: 1 }); toPlay(M); M.foul(0); assert.ok(until(M, () => M.phase === 'dead', 30)); assert.ok(M.comes()); assert.equal(M.comes(), false, 'one at a time'); const seen = []; let most = 0, was = null, t = 0; M.you = { head: HEAD, hands: still, drop: fight };
+    assert.ok(until(M, () => { t += DT; const F = M.far; if (was) most = Math.max(most, Math.hypot(F.x - was.x, F.z - was.z) / DT); was = { x: F.x, z: F.z }; if (M.mad?.state === 'fight') assert.ok(Math.hypot(M.mad.x - HEAD.x, M.mad.z - HEAD.z) > 0.6, 'inside of you'); return !M.mad; }, 60, e => { seen.push(...e.map(o => o.k)); if (M.mad?.state === 'fight' || M.mad?.state === 'ask') assert.equal(M.phase, 'dead'); }), 'he stays'); assert.ok(t < 48, `${t} s`); assert.ok(most < 10, `${most} m/s`);
+    assert.equal(seen.includes('madgo'), fight); assert.equal(seen.includes('madend'), fight); assert.equal(seen.includes('madno'), !fight); const five = M.pims.filter(p => p.min === 5); assert.equal(five.length, fight ? 2 : 0); toPlay(M, 1); assert.equal(on(M, 0), M.allowed(0)); assert.equal(on(M, 1), M.allowed(1)); assert.ok(M.far.z < 2, 'back in his net'); assert.ok(!M.far.bare); if (fight) assert.equal(M.men.filter(m => m.on === 'box' && M.calls.some(c => c.man === m && c.even && c.left <= MAJOR)).length, 2); assert.equal(M.comes(), false);
+  }
+});
+test('leaving the game while the goalies fight does not save you the five minutes', () => { const M = game(33); toPlay(M); M.foul(0); assert.ok(until(M, () => M.phase === 'dead', 30)); assert.ok(M.comes()); M.you = { head: HEAD, hands: still, drop: true }; assert.ok(until(M, () => M.mad?.state === 'fight', 30)); const s = JSON.parse(JSON.stringify(M.save())); assert.equal(s.calls.filter(c => c.left === MAJOR).length, 2); const G = game(34, { from: s }); toPlay(G, 0.5); assert.equal(on(G, 1), 5); });
+const bout = (seed, how) => {
+  const G = makeMad({ from: { x: 0, z: 2 * MID }, home: { x: 0, z: 2 * MID }, rnd: rng(seed) }), ev = [], dt = 1 / 72, head = { ...HEAD }; let t = 0, ph = 0, near = 9; while (!/home|done/.test(G.state) && t < 60) {
+    t += dt; let hands = still.map(h => ({ ...h })); if (how === 'guard') hands = [-1, 1].map(s => ({ x: s * 0.12, y: 1.58, z: -0.12, vx: 0, vy: 0, vz: 0 })); if (how === 'punch' || how === 'wait' && G.open2()) { ph = (ph + dt) % 0.6; const k = ph / 0.18; hands[0] = k < 1 ? { x: 0, y: 1.62, z: -0.85 * k, vx: 0, vy: 0, vz: -4.7 } : { x: 0, y: 1.5, z: -0.85 + 0.85 * (ph - 0.18) / 0.42, vx: 0, vy: 0, vz: 2 }; }
+    head.x = how === 'slip' && G.blow?.aim ? 0.3 : 0; ev.push(...G.step(dt, { head, hands, drop: true })); if (G.state === 'fight') for (const n of ['glove', 'blocker']) near = Math.min(near, Math.hypot(G.hands[n].x - head.x, G.hands[n].y - head.y, G.hands[n].z - head.z)); } return { G, ev, t, near };
+};
+test('goalie against goalie: standing still loses, hands up or a step aside keeps his fists away, and a blow while he draws back counts', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const a = bout(seed, 'stand'), b = bout(seed, 'guard'), c = bout(seed, 'slip'), d = bout(seed, 'wait'); assert.equal(a.G.won, 'him'); assert.ok(a.G.counts.taken >= 5); assert.equal(b.G.points[1], 0); assert.ok(b.G.counts.kept >= 4); assert.equal(c.G.points[1], 0); assert.ok(c.G.counts.missed >= 4); assert.equal(d.G.won, 'you'); assert.ok(d.G.counts.hits >= 5);
+    for (const o of [a, b, c, d]) { assert.ok(o.t < MAD.run + 9 + MAD.long + MAD.over + 8, `${o.t} s`); assert.ok(o.near > 0.2, `his fist ${o.near.toFixed(2)} m from your eyes`); assert.equal(o.ev.filter(e => e.k === 'madend').length, 1); }
+  }
+});
+test('on a flat screen a press is a blow, and not faster than twice a second', () => { const G = makeMad({ from: { x: 0, z: -3 }, home: { x: 0, z: -54 }, rnd: rng(5) }); let n = 0, t = 0; while (G.state !== 'over' && t < 40) { t += DT; G.step(DT, { head: HEAD, hands: [], drop: G.state === 'ask' }); if (G.state === 'fight' && G.press()) n++; } assert.ok(n >= 6 && n <= 45, `${n}`); assert.ok(G.won); });
+test('your stick: a hard swing at a man in your crease, never a soft one, never at the puck, and a teammate sits for it', () => {
+  let hit = 0; for (const seed of [41, 42, 43, 44, 45]) {
+    const M = game(seed); toPlay(M); if (M.delayed) continue; M.step(DT, goalie); const m = M.men.find(m => m.team === 0 && m.on === 'ice' && m !== M.owner && !m.act && !m.leave); m.x = 0.5; m.z = -0.9; m.vx = m.vz = 0; const at = { x: 0.3, y: 0.2, z: -0.8 }, v = { x: 7, y: 0, z: -2 }; if (Math.hypot(M.puck.x - at.x, M.puck.z - at.z) < 2 || M.puck.shot) continue;
+    assert.equal(M.slash(at, { x: 2, y: 0, z: 0 }), false); assert.equal(M.slash({ ...at, x: -2 }, v), false); assert.ok(M.slash(at, v, true)); assert.equal(M.slash(at, v, true), false, 'twice at once'); hit++; assert.ok(M.delayed?.you && M.delayed.team === 1); const by = M.delayed.man; const ev = []; assert.ok(until(M, () => M.phase === 'dead', 25, e => ev.push(...e))); const p = ev.find(e => e.k === 'penalty'); assert.ok(ev.some(e => e.k === 'slash' && e.seen)); if (p) { assert.ok(p.you); assert.equal(p.no, by.no); assert.equal(p.team, 1); } assert.ok(m.reel > 0 || until(M, () => true, 1));
+  } assert.ok(hit >= 2, `${hit}`); assert.ok(SLASH.fast > 4);
+});
+const season = seed => { const s = Y.cleanSetup({ teams: 8, games: 10 }); return Y.newSeason(s, Y.leagueFor(null, s), seed); }, played = (S, rough) => Y.report(S, { us: 3, them: 1, how: '', shots: 20, saves: 19, scorers: [], rough });
+test('suspensions: now and then, for a few games, another man plays, and the next game between you is angrier', () => {
+  let bans = 0, games = 0; for (let seed = 1; seed < 41; seed++) {
+    let S = season(seed), them = Y.next(S).them; const cold = heatOf(S, them), was = N.numbersNow(S, them)[3]; S = played(S, [{ side: 0, i: 3, name: 'Elbowing', you: seed % 2 === 0 }]); games++; const b = S.news.find(e => e.k === 'ban'); if (!b) { assert.equal(badBlood(S, them), false); continue; } bans++;
+    assert.equal(b.t, them); assert.equal(b.of, 0); assert.equal(b.no, was); assert.ok(b.until - b.at >= 1 && b.until - b.at <= N.BAN.most); assert.ok(!N.rosterOf(S, them).flat().includes(was)); assert.equal(N.rosterOf(S, them).flat().length, 15); assert.match(N.wordsOf(S, b), /suspended for (one game|\d games) \(an elbow/); assert.ok(badBlood(S, them)); assert.ok(heatOf(S, them, false) >= Math.min(1, cold + 0.3)); if (heatOf(S, them, false) >= 0.5) assert.match(whyRival(S, them, false), /Bad blood/);
+    const T = Y.cleanSeason(JSON.parse(JSON.stringify(S))); assert.deepEqual(T.news, S.news); let k = 0; while (Y.next(S) && badBlood(S, them) && k++ < 20) { if (Y.next(S).them === them) { S = played(S, []); break; } S = played(S, []); } assert.equal(badBlood(S, them), false, 'after the rematch it is over'); assert.ok(!N.isOut(S, b.t, b.i, b.until));
+  } assert.ok(bans > games * 0.35 && bans < games * 0.85, `${bans} of ${games}`);
+});
+test('without a dirty hit nobody is suspended, and a game you skipped has none', () => { const S = season(3); assert.ok(!played(S, []).news.some(e => e.k === 'ban')); assert.ok(!Y.report(S).news.some(e => e.k === 'ban')); });
+test('a game that is left keeps what was done in it', () => { const M = game(51); toPlay(M); assert.ok(M.dirty(0)); assert.ok(until(M, () => M.phase === 'pre', 60)); const s = JSON.parse(JSON.stringify(M.save())); assert.equal(s.rough.length, 1); const G = game(52, { from: s }); assert.deepEqual(G.rough, s.rough); });

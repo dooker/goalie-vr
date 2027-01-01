@@ -1,6 +1,6 @@
 // What lies on the ice: the halves of a broken stick, and in a fight whole sticks and gloves (match.js, M.bits). One draw call for each kind, and only while there is one.
 import * as T from 'three';
-const MOST = 8, SHAFT = 0x23282d, TAPE = 0xe9edf0, RED = 0xd8212f, WOOD = 0xe2bd84, NAVY = 0x1a2747, PAINT = 0xf4f7fa;
+const MOST = 14, SHAFT = 0x23282d, TAPE = 0xe9edf0, RED = 0xd8212f, WOOD = 0xe2bd84, NAVY = 0x1a2747, PAINT = 0xf4f7fa;
 const box = (w, h, d, x, y, z, color, turn = 0) => [new T.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), color];
 // Where it broke: a few long splinters. to: which way they point.
 const torn = (x, y, wide, to) => [[0, 0, 0.13], [0.35, 0.12, 0.08], [-0.35, -0.1, 0.1]].map(([z, up, long]) => [new T.ConeGeometry(0.007 + wide * 0.12, long, 4).rotateZ(-to * (Math.PI / 2 + up)).translate(x + to * long * 0.45, y, z * wide), WOOD]);

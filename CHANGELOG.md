@@ -2,6 +2,17 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.40.0 (preview), 2027-01-01
+
+- **Goalie fights:** after a dirty play, and very rarely, their goalie skates the whole ice to you. Squeeze both triggers and the gloves are off: you box with your own bare hands. Strike when he draws back, keep your hands up, or lean away. Do nothing and he goes home. A teammate sits out your five minutes. On a flat screen you click.
+- **Line brawls:** very rare, only when the game is heated already. Everybody on the ice finds somebody, and the linesmen work through them one by one.
+- **You can be dirty too:** a hard chop with your stick puts the man in your crease down. The referee sees about two of three: then a teammate sits out your two minutes, and they may come for you. On a flat screen: the key X.
+- **Suspensions:** in a season a dirty hit can cost a player one to four games. It is in the news, he is missing from the team, and the next game between the two is more heated. It can happen to your men as well.
+- **Start the attack:** a new training, in Quick training. You stand behind your own net, the puck comes round the boards, you stop it with your stick and pass to the one man nobody covers, before their forechecker is at you. Ten pucks, up to three points each. In the two easiest leagues a ring shows who is free.
+- **Easier to see:** Settings > Picture has an orange, blue or pink puck, a ring on the ice round it, and "You blue, they orange": two colours nearly everybody can tell apart, also who is colour-blind.
+- **Settings > At a whistle:** fights are some, many or off.
+- **The announcers** have new lines for all of this.
+
 ## 0.39.0 (preview), 2027-01-01
 
 - **Sticks break:** in a hard shot, or when somebody slashes them, about once a game. The pieces stay on the ice until the next faceoff. Without a stick he cannot shoot, pass or take the puck, only kick it on, and he fetches a new one at the bench when the puck is away. Your own stick can break too: a teammate brings you one.
