@@ -1,16 +1,16 @@
 // The statistics of a season: goals, assists and penalties of every player, and what every goalie stopped. Pure. season.js calls `count` after each game.
 // Yours are counted from the game you played; the other games are worked out, so who scored there is too. A player is his place in the team
 // (0 to 14: three lines of five, 15: the sixth man), so a team can change its name and its numbers in the middle of a season.
-import { numbersOf, selfOf } from './clubs.js';
-import { ROSTER } from './match.js';
+import { selfOf } from './clubs.js';
 import { tacticOf } from './tactics.js';
 import { rng, some } from './dice.js';
 import { starOf } from './snipers.js';
+import { hurtOf, numbersNow } from './news.js';
 const MEN = 16, GOAL = [1, 0.95, 0.95, 0.32, 0.32], HELP = [1.15, 0.85, 0.85, 0.75, 0.75], LINE = [1, 0.68, 0.42]; // center, wings, defenders; first, second, third line
 const fresh = n => ({ men: Array.from({ length: n }, () => Array.from({ length: MEN }, () => [0, 0, 0])), goalies: Array.from({ length: n }, () => [0, 0, 0, 0]) }); // [goals, assists, penalty minutes]; [games, shots, goals against, shutouts]
 export const newStats = n => [fresh(n), fresh(n)]; // the season, the playoffs
 // The number of a player. Your own men keep the numbers they always had.
-export const noOf = (S, team, i) => (i > 14 ? '88' : (team ? numbersOf(S.clubs[team].name) : ROSTER[1]).flat()[i]);
+export const noOf = (S, team, i) => (i > 14 ? '88' : numbersNow(S, team)[i]);
 export function placeOf(rosters, team, no) { const i = rosters[team].flat().indexOf(no); return i < 0 ? 15 : i; }
 // How good he is, the same all season: a few stars, and many who are not.
 const talent = (seed, team, i) => 0.55 + 1.3 * rng((seed ^ (team * 7919 + i * 104729 + 13)) >>> 0)() ** 1.6;
@@ -21,7 +21,7 @@ export function count(S, { pair, score, how, playoff = false, id, played = null,
   const T = S.stats[playoff ? 1 : 0], rnd = rng((S.seed * 31 + id * 7919 + 77) >>> 0); rnd(); rnd(); const real = score.map((g, k) => g - (how === 'shootout' && g > score[1 - k] ? 1 : 0)); let { goals, fouls, shots, against } = played ?? {};
   if (!played) {
     const { minutes, periods } = S.setup, long = minutes * periods; goals = []; fouls = [];
-    pair.forEach((t, side) => { const star = starOf(S.clubs[t].name, t === 0).i, w = part => i => part[i % 5] * LINE[Math.floor(i / 5)] * (i === star ? 2.1 : talent(S.seed, t, i)); for (let n = 0; n < real[side]; n++) { const i = one(rnd, w(GOAL)), many = rnd() < 0.1 ? 0 : rnd() < 0.3 ? 1 : 2, assists = []; for (let k = 0; k < many; k++) assists.push(one(rnd, w(HELP), [i, ...assists])); goals.push({ side, i, assists }); }
+    pair.forEach((t, side) => { const star = starOf(S.clubs[t].name, t === 0).i, out = hurtOf(S, t).map(e => e.i), w = part => i => (out.includes(i) ? 0 : 1) * part[i % 5] * LINE[Math.floor(i / 5)] * (i === star ? 2.1 : talent(S.seed, t, i)); for (let n = 0; n < real[side]; n++) { const i = one(rnd, w(GOAL)), many = rnd() < 0.1 ? 0 : rnd() < 0.3 ? 1 : 2, assists = []; for (let k = 0; k < many; k++) assists.push(one(rnd, w(HELP), [i, ...assists])); goals.push({ side, i, assists }); }
       for (let n = some(0.07 * long * tacticOf(selfOf(S.clubs[t]).style).foul, rnd); n > 0; n--) fouls.push({ side, i: one(rnd, i => (i % 5 > 2 ? 1.5 : 1) * (2 - talent(S.seed + 5, t, i) * 0.6)) }); });
     against = [real[1], real[0]]; shots = pair.map((t, side) => against[side] + some(0.16 * long ** 0.75 * 1.9 * (4.6 + 2 * talent(S.seed + 9, t, 99)), rnd));
   }

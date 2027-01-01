@@ -15,9 +15,9 @@ const mesh = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.
 export function buildWorld(scene, renderer) {
   const sky = new T.HemisphereLight(0xffffff, 0xa8c4d8, 2.4); scene.add(sky);
   const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 10, 6); scene.add(sun);
-  buildArena(scene); const ice = addIce(scene, renderer); addNet(scene, sunk); under(scene);
+  buildArena(scene); const ice = addIce(scene, renderer), net = addNet(scene, sunk); under(scene);
   // The hall of a team, with its logo and its sponsors on the ice. guest: the team that comes to visit.
-  return { home(club, guest, where = null) {
+  return { net, home(club, guest, where = null) {
     const H = dress(club, guest, where), low = SUN[where]; sky.color.set(low ? 0xdfeaf8 : 0xffffff); sky.groundColor.set(low ? 0xc4d4e4 : 0xa8c4d8); sky.intensity = low ? 2.2 : 2.4; sun.color.set(low ? 0xffd2a0 : 0xffffff); sun.intensity = low ? 2.6 : 1.6; if (low) sun.position.copy(toSun(where, 12)).setY(5); else sun.position.set(4, 10, 6); ice(H);
   } };
 }

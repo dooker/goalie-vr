@@ -81,7 +81,7 @@ export async function loadPlayers(scene) {
       // how much of him is drawn: all of it near the eyes, less far away
       near(d) { if (track || easy != null) return; const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
       wear(n) { no = n ?? usual; gild(n != null && n === golds[+own]); mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
-      suit(paint) { if (track === paint) return; track = paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; easy = null; tone(); if (paint) { if (!bare) plain(); hair(0x4a4038); if (!cap) { cap = capOf(info.joints.head); group.add(cap); } } mesh.geometry = paint ? bare : full; if (cap) cap.visible = !!paint; this.slim = paint ? SLIM : null; },
+      suit(paint, hat = true) { if (track === paint) return; track = paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; easy = null; tone(); if (paint) { if (!bare) plain(); hair(0x4a4038); if (!cap) { cap = capOf(info.joints.head); group.add(cap); } } mesh.geometry = paint ? bare : full; if (cap) cap.visible = !!paint && hat; this.slim = paint ? SLIM : null; },
       // in the locker room: no helmet, no stick. hue: the colour of his hair, or null when he goes back on the ice
       rest(hue) { if (easy === hue) return; easy = hue; tone(); if (hue != null) { if (!bare) plain(); hair(hue); } mesh.geometry = hue != null ? bare : full; shaft.visible = blade.visible = hue == null; },
       regild() { gild(no != null && no === golds[+own]); }, tone, again() { this.wear(no); },

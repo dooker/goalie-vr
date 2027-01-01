@@ -1,0 +1,24 @@
+// The page of the four weeks (course.js). board.js hands in the brushes.
+import { ZONE_NAMES } from './logic.js';
+import { EACH, WEEKS, countOf, dueText, isDone, minutesOf, nameOf, nextOf, running, stepsOf } from './course.js';
+const SOFT = '#dbe8f0', NAVY = '#0b2233', RED = '#d8212f', YEL = '#ffd447', BLUE = '#1d5fb8', DARK = '#17384f', GREEN = '#5fd38a';
+export function buildCoursePage({ text, fit, button, back }) {
+  const box = (g, x, y, w, h, c = DARK) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); };
+  const left = (g, s, x, y, size, w, color = '#fff', weight = 600) => { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); };
+  const check = (g, x, y, r) => { g.strokeStyle = GREEN; g.lineWidth = r * 0.32; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - r * 0.6, y); g.lineTo(x - r * 0.1, y + r * 0.5); g.lineTo(x + r * 0.7, y - r * 0.5); g.stroke(); };
+  return function plan(g, s) {
+    const C = s.course.C, S = stepsOf(C.vr ?? s.vr), N = nextOf(C), on = running(C), [n, all] = countOf(C); text(g, 'Four weeks', 50, 56, 54); if (on) text(g, `${n} of ${all} done`, 974, 58, 32, YEL, 'right');
+    if (!on) {
+      const last = C.old.at(-1), just = C.at != null && C.ended != null; box(g, 50, 104, 924, 250, just ? '#174a35' : DARK);
+      if (just) { const d = (C.to ?? 0) - (C.from ?? 0); fit(g, 'You did it: four weeks!', 512, 156, 52, 860, '#fff', 800); fit(g, `Your level: ${C.from ?? '–'} before, ${C.to ?? '–'} now`, 512, 228, 46, 860, YEL, 700); fit(g, d > 0 ? `${d} better. The medal hangs in your dressing room.` : 'Not higher this time. A test is one day: take it again soon.', 512, 300, 31, 860); }
+      else ['A test, twelve short trainings and the same test again.', 'Three times a week, about ten minutes each.', s.you.weak?.length ? `It works on your weak spots: ${s.you.weak.slice(0, 2).map(z => ZONE_NAMES[z].toLowerCase()).join(' and ')}.` : 'It finds your weak spot on the way.'].forEach((t, i) => fit(g, t, 512, 166 + i * 62, 38, 860, i === 2 ? YEL : '#fff', i ? 400 : 700));
+      ['Hands and place', 'Your feet', 'See it earlier', 'Game speed'].forEach((t, i) => { const y = 374 + i * 82; box(g, 50, y, 924, 72); text(g, `Week ${i + 1}`, 76, y + 37, 32, YEL); left(g, t, 232, y + 37, 32, 300); left(g, [...new Set(S.filter(o => o.week === i + 1).flatMap(o => o.go).filter(o => !o.startsWith('train')).map(nameOf))].slice(0, 3).join(', ') || 'Your weak spots', 520, y + 37, 26, 436, SOFT, 400); });
+      if (last && !just) fit(g, `Last time: level ${last[1]} before, ${last[2]} after.`, 512, 722, 28, 924); button('course:begin', 50, 746, 924, 112, false, RED); fit(g, just ? 'Four weeks more' : 'Begin with the test', 512, 804, 50, 860, '#fff', 700); return back(g, 'page:training');
+    }
+    const w = 212, dot = (i, x, y, W, name) => { const done = isDone(C, S, i), now = N?.i === i; box(g, x, y, W, 72, now ? BLUE : done ? '#174a35' : DARK); if (now) { g.lineWidth = 5; g.strokeStyle = YEL; g.beginPath(); g.roundRect(x, y, W, 72, 14); g.stroke(); } left(g, name, x + 18, y + 38, 28, W - 74, done || now ? '#fff' : '#9fb6c6'); if (done) check(g, x + W - 32, y + 36, 18); else if (C.done[i]?.length) text(g, `${C.done[i].length}/${S[i].go.length}`, x + W - 32, y + 38, 26, YEL, 'center'); };
+    dot(0, 50, 98, 924, `The test${C.from == null ? ': how high can you go now?' : `: level ${C.from}`}`); for (let k = 0; k < WEEKS; k++) { const y = 180 + k * 82, i0 = 1 + k * EACH; left(g, `Week ${k + 1}`, 60, y + 24, 28, 220, YEL); left(g, S[i0].theme, 60, y + 54, 24, 226, SOFT, 400); for (let i = 0; i < EACH; i++) dot(i0 + i, 300 + i * (w + 19), y, w, `Training ${i + 1}`); } dot(S.length - 1, 50, 508, 924, 'The test again');
+    if (!N) return back(g, 'page:training'); const T = N.step, y = 600; box(g, 50, y, 924, 132, '#102c3f'); left(g, `Next: ${T.title}`, 74, y + 34, 36, 620, '#fff', 800); text(g, dueText(N.due), 950, y + 34, 28, N.due < 0 ? YEL : SOFT, 'right', 400);
+    const W = 876 / T.go.length; T.go.forEach((o, i) => { const x = 74 + i * W, done = C.done[N.i]?.includes(i), now = i === N.part; box(g, x, y + 62, W - 10, 56, now ? BLUE : done ? '#174a35' : DARK); left(g, `${i + 1}. ${nameOf(o)}`, x + 14, y + 91, 27, W - (done ? 76 : 100), now || done ? '#fff' : SOFT); if (done) check(g, x + W - 36, y + 90, 13); else text(g, `${minutesOf(o)} min`, x + W - 24, y + 91, 22, SOFT, 'right', 400); });
+    button('course:go', 50, 746, 690, 112, false, RED); fit(g, `Start: ${nameOf(T.go[N.part])}`, 395, 804, 46, 640, '#fff', 700); button('course:stop', 752, 746, 222, 112, false, s.sure === 'course:stop' ? RED : undefined); fit(g, s.sure === 'course:stop' ? 'Sure?' : 'End the plan', 863, 804, 32, 200, '#fff', 600); back(g, 'page:training');
+  };
+}

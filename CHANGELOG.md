@@ -2,6 +2,30 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.36.0 (preview), 2027-01-01
+
+In a game:
+
+- **Lift the cup:** win the title, a gold medal or the big moment "Game seven" and your captain brings you the cup. Take it with both hands and lift it over your head. Paper falls and your team cheers. After a
+  playoff series both teams shake hands.
+- **Score a goal yourself:** when the other goalie is out and the puck is at your stick, a yellow ring says you may shoot. The goal counts for you in the season and the paper.
+- **Fans at the glass:** after a win children stand at the glass with signs. Take a puck from the bucket, throw it over the glass, and one of them catches it. The more you give, the more signs. Also under Extras.
+- **Ice machine:** in the dressing room between two periods, or under Extras. Hands on the wheel, trigger to go. 80 seconds for your end of the ice, with bronze, silver and gold. In a career you are paid for
+  it. It is slow, and the edges of the picture go dark in a turn, so that nobody feels sick.
+
+In a career:
+
+- **Draft day:** after a season in which you were 17 to 20 you sit in the hall and wait for your name. The better your seasons, the sooner it comes. Walk up, take the jersey and pull it over your head. There
+  is a bonus in euros, and it stays on your shelf.
+- **Injuries and trades:** players get hurt for some games or change teams, and the paper and the new News page tell you. When their star is hurt, the scouting report says so. Once a season you can ask
+  for a trade yourself.
+
+Training:
+
+- **Four weeks:** a test, twelve short trainings and the same test again. It says what comes next and how much you have improved.
+- **Eyes on the puck:** the headset sees whether your head follows the puck into your glove. Twelve shots as a training, and a number in the results of every round and game.
+- **Shots in the air:** the shot map has a button that shows every shot of the round as a line on the ice. Look from your net, from the side, as the shooters see it, or from above.
+
 ## 0.35.0 (preview), 2026-12-31
 
 Before and after the game:

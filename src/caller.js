@@ -45,7 +45,7 @@ export function makeCaller({ names, home = 1, hall = 'big' }) {
     n++; switch (e.k) {
       case 'goal': {
         last = S.t; if (e.solo && !e.pen) return line([say('goal', 2), N[e.team] + '!'], 4, 2); const who = `${e.team}-${e.by}`; tally[who] = (tally[who] ?? 0) + 1; const hat = tally[who] === 3, size = sizeOfGoal(e, { ...S, hat }), sad = A.homer && e.team !== home; hero = S.extra;
-        if (S.extra) return line([say(sad ? 'sad' : 'goal', 4), BREATH, N[e.team] + (sad ? '!' : '!!'), `number ${Number(e.by)}`, ENDS.overtime, ...(sad ? [] : [BREATH, say('hero')])], 6, 4);
+        if (e.by === 'you') return line([say('goal', 4), BREATH, N[e.team] + '!!', 'you, the goalie!', ...score(S.score)], 6, 4); if (S.extra) return line([say(sad ? 'sad' : 'goal', 4), BREATH, N[e.team] + (sad ? '!' : '!!'), `number ${Number(e.by)}`, ENDS.overtime, ...(sad ? [] : [BREATH, say('hero')])], 6, 4);
         return line([say(sad ? 'sad' : 'goal', size), size === 4 ? BREATH : '', HOW[e.how], N[e.team] + (size === 4 && !sad ? '!!' : '!'), `number ${Number(e.by)}`, hat && !sad ? HAT : e.shot?.star && !sad ? GOLD : '', ...score(S.score)], 5, size);
       }
       case 'save': {

@@ -22,9 +22,9 @@ export function buildFunPages({ text, fit, button, back, hovered, end }) {
   const left = (g, s, x, y, size, w, color = '#fff', weight = 600) => { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); };
   const medal = (g, x, y, r, m) => { g.beginPath(); g.arc(x, y, r, 0, 7); if (!m) { g.lineWidth = 3; g.strokeStyle = '#3f6480'; return g.stroke(); } g.fillStyle = METAL[m - 1]; g.fill(); g.lineWidth = r * 0.16; g.strokeStyle = 'rgba(11,34,51,.45)'; g.beginPath(); g.arc(x, y, r * 0.74, 0, 7); g.stroke(); };
 
-  // The six tiles.
+  // The ten tiles.
   function extras(g, s) {
-    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length, big = Object.values(s.arcade.moments), today = dayIn(s.daily, s.today), some = l => l.some(Boolean), W = s.week.length, F = s.fame.length; text(g, 'Extras', 50, 58, 54);
+    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length, big = Object.values(s.arcade.moments), today = dayIn(s.daily, s.today), given = s.given ?? { given: 0 }, ice = s.icejob ?? { best: 0 }, some = l => l.some(Boolean), W = s.week.length, F = s.fame.length; text(g, 'Extras', 50, 58, 54);
     [['page:week', 'Plays of the week', 'Your five best saves, as a show', W ? `${W} ${W === 1 ? 'save' : 'saves'} so far` : 'Your next great save is the first', W ? YEL : SOFT],
       ['page:moments', 'Big moments', 'One goal up, 60 seconds left', big.length ? `${big.length} ${big.length === 1 ? 'medal' : 'medals'}, ${big.filter(v => v === 3).length} gold` : 'Six of them wait for you', big.length ? YEL : SOFT],
       ['page:daily', 'Shot of the day', 'Ten shots, the same for everyone', today ? today.marks.length === TEN ? `Today: ${today.points} points` : `${TEN - today.marks.length} shots to go` : 'Today’s ten are waiting', today?.marks.length === TEN ? SOFT : YEL],
@@ -32,8 +32,10 @@ export function buildFunPages({ text, fit, button, back, hovered, end }) {
       ['page:skills', 'Skills night', 'Breakaways, hard shots, 60 seconds', some(m) ? `${m[2]} gold, ${m[1]} silver, ${m[0]} bronze` : 'No medals yet', some(m) ? YEL : SOFT],
       ['page:tofix', 'Goals to fix', 'Stop each goal you let in, twice', n ? `${n} ${n === 1 ? 'goal waits' : 'goals wait'} for you` : 'Nothing to fix right now', n ? YEL : SOFT],
       ['page:room', 'Your dressing room', 'Your gear, masks and best saves', all ? `${all} ${all === 1 ? 'trophy' : 'trophies'}` : 'An empty shelf, for now', all ? YEL : SOFT],
-      ['page:fame', 'Hall of Fame', 'The careers you have finished', F ? `${F} ${F === 1 ? 'number hangs' : 'numbers hang'} in the roof` : 'Your number could hang there', F ? YEL : SOFT]].forEach(([id, name, about, say, c], i) => {
-      const x = 50 + i % 2 * 468, y = 104 + Math.floor(i / 2) * 193; button(id, x, y, 456, 183); left(g, name, x + 24, y + 44, 41, 408, '#fff', 800); left(g, about, x + 24, y + 94, 28, 408, SOFT, 400); left(g, say, x + 24, y + 144, 30, 408, c);
+      ['page:fame', 'Hall of Fame', 'The careers you have finished', F ? `${F} ${F === 1 ? 'number hangs' : 'numbers hang'} in the roof` : 'Your number could hang there', F ? YEL : SOFT],
+      ['ice:go', 'Ice machine', 'Clean your end of the ice', ice.best ? `Best: ${ice.best}% clean` : 'Never driven yet', ice.best ? YEL : SOFT],
+      ['kids:go', 'Fans at the glass', 'Also after every game you win', given.given ? `${given.given} ${given.given === 1 ? 'puck' : 'pucks'} given away` : 'They wait for a puck', given.given ? YEL : SOFT]].forEach(([id, name, about, say, c], i) => {
+      const x = 50 + i % 2 * 468, y = 100 + Math.floor(i / 2) * 149; button(id, x, y, 456, 141); left(g, name, x + 24, y + 36, 37, 408, '#fff', 800); left(g, about, x + 24, y + 75, 26, 408, SOFT, 400); left(g, say, x + 24, y + 112, 27, 408, c);
     }); back(g);
   }
 

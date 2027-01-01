@@ -1,23 +1,26 @@
 // The morning paper after a game of the season: what they write about you, and what else happened. Pure. main.js hands in the game and takes the picture; playpages.js prints it.
 import { next, table } from './season.js';
 import { numberOf } from './clubs.js';
+import { mineFirst, newsNow, wordsOf } from './news.js';
 const cap = s => s[0] + s.slice(1).toLowerCase(), plural = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`, th = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const PAPER = 'THE MORNING PUCK';
 // What kind of night it was. Only the first that fits counts.
-export function storyOf({ us, them, how = '', shots = 0, saves = 0, was = [], stage = 'season', champion = false, pulled = false, behind = 0 }) {
-  const won = us > them, by = Math.abs(us - them), pct = shots ? saves / shots : 0, busy = shots >= 12; if (champion) return 'champion'; if (pulled) return won ? 'pulledwon' : 'pulled';
+export function storyOf({ us, them, how = '', shots = 0, saves = 0, was = [], stage = 'season', champion = false, pulled = false, behind = 0, scored = 0 }) {
+  const won = us > them, by = Math.abs(us - them), pct = shots ? saves / shots : 0, busy = shots >= 12; if (champion) return 'champion'; if (scored && won) return 'scorer'; if (pulled) return won ? 'pulledwon' : 'pulled';
   if (won) return !them && shots > 4 ? 'zero' : behind >= 2 ? 'comeback' : how === 'shootout' ? 'shootout' : how === 'overtime' ? 'overtime' : busy && pct >= 0.9 ? 'wall' : by >= 4 ? 'big' : stage !== 'season' ? 'playoff' : by === 1 ? 'close' : 'win';
   return busy && pct >= 0.9 ? 'alone' : how ? 'unlucky' : by >= 4 ? 'rout' : shots > 6 && pct < 0.7 ? 'holes' : by === 1 ? 'narrow' : 'loss';
 }
 // {us} and {them}: the teams, {n}: saves, {shots}, {score}: yours first.
 const HEAD = {
   champion: ['CHAMPIONS!', '{us} ON TOP OF THE WORLD', 'THE CUP IS OURS'], pulledwon: ['WON ANYWAY', 'TWO GOALIES, ONE WIN'], pulled: ['EARLY SHOWER FOR THE GOALIE', 'A NIGHT TO FORGET'],
+  scorer: ['THE GOALIE SCORES!', 'FROM ONE NET TO THE OTHER', 'SAVES THEM, SCORES THEM'],
   zero: ['NOTHING GOT PAST', 'LOCKED OUT: {them} SCORES ZERO', 'A PERFECT NIGHT IN GOAL'], comeback: ['BACK FROM THE DEAD', 'WRITTEN OFF, THEN THIS', '{them} LETS IT SLIP'], shootout: ['NERVES OF ICE', 'WON AFTER MIDNIGHT, ALMOST', 'LAST ONE STANDING'], overtime: ['OVERTIME THRILLER', 'ONE SHOT, ALL OVER', 'HEARTS STOPPED, {us} WON'],
   wall: ['THE WALL', '{n} SAVES. ENOUGH SAID', '{them} RUNS INTO A WALL'], big: ['{them} BLOWN AWAY', 'GOALS, GOALS, GOALS', 'A WALK IN THE PARK'], playoff: ['ONE STEP CLOSER', 'PLAYOFF NIGHT GOES TO {us}', 'THEY WANT THE CUP'], close: ['BY A WHISKER', 'JUST ENOUGH', 'HELD ON TO THE END'], win: ['{us} TAKES THE POINTS', 'JOB DONE', 'A GOOD NIGHT AT THE RINK'],
   alone: ['THE GOALIE DESERVED BETTER', 'ALONE AGAINST {them}', '{n} SAVES, NO REWARD'], unlucky: ['SO CLOSE', 'ONE BOUNCE TOO FEW', 'HEARTBREAK AT THE END'], rout: ['OUCH', 'A LONG WAY HOME', '{them} SHOWS NO MERCY'], holes: ['HOLES IN THE NET', 'TOO MANY WENT IN', 'NOT THEIR NIGHT'], narrow: ['ONE GOAL SHORT', '{them} STEALS IT', 'NEARLY ISN\'T ENOUGH'], loss: ['{them} TOO STRONG', 'BACK TO THE DRAWING BOARD', 'NO POINTS THIS TIME'],
 };
 const LINE = {
   champion: 'It is done: {us} wins the last game {score}, and with it the title. Nobody in town will sleep tonight.', pulledwon: 'The coach changed goalies on the way, and still {us} beat {them} {score}.', pulled: 'The coach had seen enough and sent in the other goalie. {them} won {rscore}.',
+  scorer: 'It happens once in a career. {them} took their goalie out, and the goalie of {us} sent the puck the whole length of the ice and in. {score}.',
   zero: '{them} tried everything and got nothing. {shots} went at the net and none went in as {us} won {score}.', comeback: 'Two goals behind, {us} should have been beaten. Then came the comeback, and a {score} win.', shootout: 'It took a shootout, but {us} got past {them}, {score}.', overtime: 'Three on three, next goal wins, and it was {us}: {score} after overtime.',
   wall: '{n} saves out of {shots}: {them} will see that goalie in their dreams. {us} won {score}.', big: 'It was over early. {us} beat {them} {score} and could have scored more.', playoff: 'Tight, loud and hard: {us} beat {them} {score} when it counted.', close: 'One goal decided it. {us} beat {them} {score}, and the last minutes were long ones.', win: '{us} beat {them} {score} in an honest day of work.',
   alone: '{n} saves out of {shots} should win you a game. It did not: {them} took it {rscore}.', unlucky: '{us} went all the way with {them} and lost {rscore} at the very end.', rout: 'Nothing worked. {them} won {rscore}, and the bus was quiet.', holes: '{shots} went at the net and too many of them went in. {them} won {rscore}.', narrow: 'One goal was missing. {them} won {rscore}, and {us} knows this one was there to be won.', loss: '{them} was better on the night and won {rscore}.',
@@ -38,13 +41,13 @@ export function cleanFront(o) {
   const fine = o?.v === 1 && Number.isFinite(o.at) && Number.isInteger(o.no) && TEXTS.every(k => typeof o[k] === 'string') && Array.isArray(o.body) && o.body.every(s => typeof s === 'string') && Array.isArray(o.others) && o.others.every(m => typeof m?.a === 'string' && m.a && typeof m.b === 'string' && m.b && Array.isArray(m.score)) && typeof o.club?.name === 'string' && Array.isArray(o.club.paint) && o.club.paint.length === 4 && o.club.paint.every(Number.isInteger); if (!fine) return null;
   return { ...o, quote: typeof o.quote === 'string' ? o.quote : '', photo: /^data:image\/jpeg;base64,/.test(o.photo ?? '') ? o.photo : '' };
 }
-export const goodNight = story => /^(champion|zero|comeback|shootout|overtime|wall|big|playoff|close|win|pulledwon|alone)$/.test(story);
+export const goodNight = story => /^(champion|scorer|zero|comeback|shootout|overtime|wall|big|playoff|close|win|pulledwon|alone)$/.test(story);
 // S: the season after the game. before: the season before it. game: what storyOf wants. Returns everything there is to print.
 export function makePaper(S, before, game) {
   const N = next(before), names = [before.clubs[0].name, before.clubs[N.them].name], n = numberOf(`${before.seed}:${before.day}:${before.playoff?.day ?? ''}`), one = (l, k) => l[Math.floor(n / k) % l.length], story = storyOf({ ...game, stage: N.stage, champion: S.champion === 0 }), won = game.us > game.them;
   const words = { us: cap(names[0]), them: cap(names[1]), n: game.saves, shots: plural(game.shots, 'shot'), score: `${game.us}–${game.them}`, rscore: `${game.them}–${game.us}` }, put = (s, up) => s.replace(/\{(\w+)\}/g, (_, k) => (up && /us|them/.test(k) ? words[k].toUpperCase() : words[k]));
   const place = l => l.find(r => r.i === 0).place, a = place(table(before)), b = place(table(S)), league = before.day < before.rounds.length, others = (league ? S.rounds[before.day] : []).filter(m => m.a && m.b).map(m => ({ a: S.clubs[m.a].name, b: S.clubs[m.b].name, score: m.score, how: m.how }));
   const NN = next(S), pct = game.shots ? Math.round(100 * game.saves / game.shots) : null, body = [put(LINE[story])];
-  if (pct != null && game.shots >= 5 && !/zero|wall|alone/.test(story)) body.push(`The goalie stopped ${game.saves} of ${game.shots}, ${pct} percent.`); if (game.star) body.push('The goalie was one of the three stars.'); if (league && a !== b) body.push(`${words.us} ${b < a ? 'climbs' : 'drops'} to ${th(b)} place.`); body.push(one(COACH[won ? (pct >= 88 ? 'good' : 'fine') : story === 'alone' ? 'good' : 'bad'], 7));
+  if (pct != null && game.shots >= 5 && !/zero|wall|alone/.test(story)) body.push(`The goalie stopped ${game.saves} of ${game.shots}, ${pct} percent.`); if (game.star) body.push('The goalie was one of the three stars.'); if (league && a !== b) body.push(`${words.us} ${b < a ? 'climbs' : 'drops'} to ${th(b)} place.`); for (const e of mineFirst(S, newsNow(S)).slice(0, 1)) body.push(wordsOf(S, e)); body.push(one(COACH[won ? (pct >= 88 ? 'good' : 'fine') : story === 'alone' ? 'good' : 'bad'], 7));
   return { name: PAPER, no: before.day + 1 + (before.playoff?.day ?? 0), story, won, head: put(one(HEAD[story], 3), true), score: `${names[0]} ${game.us}, ${names[1]} ${game.them}${game.how ? `, ${game.how === 'overtime' ? 'overtime' : 'shootout'}` : ''}`, body, others, table: `${th(b)} of ${S.clubs.length}`, next: S.champion != null ? (S.champion === 0 ? 'Next: the summer. Enjoy it.' : `${cap(S.clubs[S.champion].name)} wins the season.`) : NN ? `Next: ${cap(S.clubs[NN.them].name)}, ${NN.home ? 'at home' : 'away'}` : '', small: one(SMALL, 11), save: goodNight(story) };
 }

@@ -10,6 +10,8 @@ import { buildFunPages } from './funpages.js';
 import { buildPlayPages } from './playpages.js';
 import { buildCoachPages, pauseAt } from './coachpages.js';
 import { buildPaintPage } from './paintpage.js';
+import { buildCoursePage } from './coursepages.js';
+import { meanOf } from './gaze.js';
 import { buildMoneyPage } from './moneypage.js';
 import { textOf } from './resume.js';
 import { hangCube } from './arena.js';
@@ -163,11 +165,11 @@ export function buildMenu(scene) {
     const w = o.weakest; fit(g, !o.shots ? 'Shots to each place are counted from version 0.16 on. Play a round first.' : w ? `Weakest: ${PLACES.find(p => p[0] === w)[1].toLowerCase()}, ${o.places[w].percent}% saved. Red: below your average, green: above.` : `A place gets a color after ${SOME} shots. Red: below your average, green: above.`, 512, 812, 31, 924, '#fff');
   }
   // Did you stand on the line from the puck to the middle of the net when the shot left? For shots from the left, the middle and the right.
-  function position(g, stood, on) {
+  function position(g, stood, on, eyes = null) {
     const o = byAngle(stood), say = p => (p == null ? '–' : p + '%');
     if (!o.shots) { text(g, 'Do you stand in the right place?', 512, 400, 44, '#fff', 'center'); ['Play a round in VR. When a shot leaves the blade, the game measures', 'how far you are from the line between the puck and the middle of the net.', 'On a computer you cannot move, so nothing is measured there.'].forEach((t, i) => text(g, t, 512, 480 + i * 50, 29, '#dbe8f0', 'center', 400)); }
     else {
-      fit(g, `On your angle: ${say(o.percent)} of the shots`, 512, 322, 42, 924, '#fff', 600);
+      fit(g, `On your angle: ${say(o.percent)} of the shots${eyes == null ? '' : `. Eyes on the puck: ${eyes}`}`, 512, 322, 42, 924, '#fff', 600);
       fit(g, Math.min(o.on, o.shots - o.on) < SOME ? `What it does for your saves shows after ${SOME} shots on it and ${SOME} off it.` : `On it you saved ${o.saved}%, off it ${o.savedOff}%.`, 512, 372, 34, 924, YEL, 600);
       LANES.forEach(([id, name], i) => {
         const x = 50 + i * 312, m = x + 150, a = o.lanes[id], k = 280; g.fillStyle = '#17384f'; g.beginPath(); g.roundRect(x, 404, 300, 316, 14); g.fill(); text(g, name, m, 436, 32, '#fff', 'center');
@@ -192,7 +194,7 @@ export function buildMenu(scene) {
       g.stroke();
     }
     text(g, r.gloveLeft ? 'Glove side' : 'Blocker side', x0, 806, 32); text(g, r.gloveLeft ? 'Blocker side' : 'Glove side', x0 + NET_W * k, 806, 32, '#fff', 'right');
-    text(g, '○ save   × goal', 512, 806, 32, '#dbe8f0', 'center', 400);
+    button('shots3', 344, 776, 304, 62, false, '#1d5fb8'); text(g, 'See them in the air', 496, 808, 31, '#fff', 'center'); text(g, '○ save   × goal', 512, 286, 26, '#dbe8f0', 'center', 400);
   }
   function results(g, s) {
     const r = s.result, posts = r.log.filter(e => e.post).length, on = r.log.length - posts, pct = on ? Math.round(100 * r.saves / on) : 0; // off the post is not a shot on goal
@@ -200,13 +202,13 @@ export function buildMenu(scene) {
     const G = r.match; if (G) text(g, `${G.winner ? 'Won' : 'Lost'} ${G.score[1]}–${G.score[0]}${G.how ? ', ' + G.how : ''}`, 50, 95, G.how ? 66 : 84, G.winner ? '#5fd38a' : '#ff8a91'); else fit2(g, r.earn || `${pct}% saved`, 50, 95, 84, s.update ? 530 : 924, r.earn ? YEL : '#fff'); { const t = `${G ? `${pct}% saved, ` : ''}${r.saves} of ${on}${posts ? `, ${posts} off the post` : ''}, average ${r.speed} km/h, ${r.level}${r.seen == null ? '' : `, puck seen ${Math.round(r.seen * 100)}%`}`, size = G ? 29 : r.seen == null ? 36 : 32; text(g, '', 0, 0, size, '#fff', 'left', 400); text(g, t, 50, 175, G ? Math.min(size, size * 715 / g.measureText(t).width) : size, '#dbe8f0', 'left', 400); }
     const wide = G ? 924 : 730, tabs = [...(G ? [...(G.paper ? [['paper', 'Paper']] : []), ['stars', 'Stars'], ['coach', 'Coach'], ['sheet', 'Game']] : r.session ? [['session', 'Parts']] : []), ['main', 'Save %'], ['goals', 'Goals'], ['where', G || r.session ? 'Angle' : 'Position'], ['map', G || r.session ? 'Map' : 'Shot map'], ['bests', 'Saves']], step = wide / tabs.length, page = tabs.some(t => t[0] === s.page) ? s.page : 'main', every = s.span === 'all', all = s.tally(null, null); tabs.forEach(([id, t], i) => { button('page:' + id, 50 + i * step, 210, step - 8, 62, page === id); fit(g, t, 46 + (i + 0.5) * step, 242, 30, step - 22, '#fff', 600); });
     if (!['map', 'bests', 'sheet', 'stars', 'coach', 'session'].includes(page)) { const y = G ? 142 : 210, h = G ? 56 : 62; button(every ? 'span:round' : 'span:all', 784, y, 190, h, every); fit(g, 'All my rounds', 879, y + h / 2 + 1, 30, 170, '#fff', 600); }
-    if (page === 'stars') pages.stars(g, s); else if (page === 'coach' || page === 'session') extra[page](g, s); else if (page === 'sheet') pages.sheet(g, s); else if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off'); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
+    if (page === 'stars') pages.stars(g, s); else if (page === 'coach' || page === 'session') extra[page](g, s); else if (page === 'sheet') pages.sheet(g, s); else if (page === 'bests') pages.bests(g, s); else if (page === 'map') map(g, r); else if (page === 'where') position(g, every ? all.stood : r.stood, s.angle !== 'off', every ? null : meanOf(r.log)); else if (page === 'main') saves(g, every ? all.aims : r.aims, r.gloveLeft);
     else goals(g, every ? s.places : r.log.reduce((n, e) => { if (e.place) n[e.place] = (n[e.place] ?? 0) + 1; return n; }, {}), r.gloveLeft);
     button('again', 50, 850, 450, 126, false, RED); fit(g, G?.star ? 'On with the weekend' : G?.cup ? 'On with the World Cup' : G?.season ? G.career ? 'On with your career' : 'On with the season' : r.earn ? 'On with your career' : 'Again', 275, s.vr ? 898 : 914, 48, 410, '#fff', 600); if (s.vr) text(g, 'B or Y', 275, 948, 28, '#ffd0d3', 'center', 400);
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }), buildCoachPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), hovered: () => hover }), buildMoneyPage({ text, fit, button }), buildPaintPage({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }) }));
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, eyes: extra.eyes, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }), buildCoachPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), hovered: () => hover }), buildMoneyPage({ text, fit, button }), { plan: buildCoursePage({ text, fit, button, back }) }, buildPaintPage({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }) }));
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,

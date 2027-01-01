@@ -30,7 +30,7 @@ export function judge(t, log, over = false) {
 // at: after so many challenges. The last two masks are not for challenges: win a season, or reach the best league in a career.
 export const PRIZES = [{ at: 1, mask: 'stitches' }, { at: 2, paint: 12 }, { at: 3, mask: 'flames' }, { at: 5, set: 'gold' }, { at: 7, mask: 'tiger' }, { at: 9, paint: 13 }, { at: 11, mask: 'ice' }, { at: 14, set: 'aurora' }, { at: 17, mask: 'shark' }, { at: 20, paint: 14 }, { at: 24, mask: 'bolt' }, { at: 28, set: 'royal' }, { at: 32, paint: 15 }, { at: 40, mask: 'night' }];
 const count = n => (Number.isInteger(n) && n > 0 ? n : 0);
-export const cleanCoach = o => ({ done: count(o?.done), tried: Math.max(count(o?.tried), count(o?.done)), won: !!o?.won, pro: !!o?.pro, stars: cleanLines(o?.stars) }); // won: a season; pro: played in the best league; stars: your All-Star weekends (allstar.js)
+export const cleanCoach = o => ({ done: count(o?.done), tried: Math.max(count(o?.tried), count(o?.done)), won: !!o?.won, pro: !!o?.pro, stars: cleanLines(o?.stars), goals: Array.isArray(o?.goals) ? o.goals.filter(l => Array.isArray(l) && l.length === 2 && Number.isFinite(l[0]) && typeof l[1] === 'string').slice(-20) : [] }); // goals: those you scored yourself, [minutes since 1970, against whom]; won: a season; pro: played in the best league; stars: your All-Star weekends (allstar.js)
 export const prizesAt = done => PRIZES.filter(p => p.at <= done), nextPrize = done => PRIZES.find(p => p.at > done) ?? null;
 // Is it yours? kind: mask, paint or set. What is not a prize always is.
 export function owns(coach, kind, id) {
