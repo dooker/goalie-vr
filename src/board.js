@@ -226,18 +226,19 @@ export function buildMenu(scene) {
 }
 
 export function buildScoreboard(scene) {
-  const p = panel(6, 2.4, 1024, 410); p.mesh.position.set(0, 4.4, -15); scene.add(p.mesh); p.mesh.add(hangCube(6, 2.4, 4.4)); hangLogo(p.mesh, 2.8, 2.6);
+  const p = panel(6, 2.4, 1024, 410); p.mesh.position.set(0, 4.4, -15); scene.add(p.mesh); const cube = hangCube(6, 2.4, 4.4); p.mesh.add(cube); hangLogo(p.mesh, 2.8, 2.6);
   let hint = '', last = ['', '']; const line = (g, s, y, size, color) => { g.font = `600 ${size}px ${FONT}`; text(g, s, 512, y, Math.min(size, size * 980 / g.measureText(s).width), color, 'center'); };
   // A game: who leads, how long to go, shots, who sits in the penalty box, and what just happened. Drawn only when something changed.
-  let shown = ''; const game = o => {
+  let shown = '', old = false; const age = g => { if (!old) return; g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffd596'; g.fillRect(0, 0, 1024, 410); g.restore(); g.fillStyle = 'rgba(16,10,5,.34)'; for (let x = 0; x < 1024; x += 9) g.fillRect(x, 12, 2, 398); for (let y = 12; y < 410; y += 9) g.fillRect(0, y, 1024, 2); g.strokeStyle = '#6e4526'; g.lineWidth = 26; g.strokeRect(6, 6, 1012, 398); }; /* the old days: rows of bulbs in a wooden frame */
+  const game = o => {
     const all = JSON.stringify(o); if (all === shown) return; shown = all; const { g } = p; g.fillStyle = '#06141f'; g.fillRect(0, 0, 1024, 410); g.fillStyle = RED; g.fillRect(0, 0, 1024, 12);
     text(g, o.clock, 512, 82, 104, o.late ? '#ff8a91' : '#fff', 'center', 700); text(g, o.period, 512, 158, 42, '#dbe8f0', 'center');
     [[1, 170], [0, 854]].forEach(([t, x]) => { fit(g, o.names[t], x, 46, 40, 280, o.colors[t], 600); text(g, o.score[t], x, 134, 134, YEL, 'center', 700); if (o.shots) text(g, `${o.shots[t]} shots`, x, 222, 34, '#dbe8f0', 'center', 400); o.box[t].forEach((b, i) => { g.fillStyle = '#5a1a22'; g.beginPath(); g.roundRect(x - 140 + i * 146, 246, 134, 44, 8); g.fill(); text(g, b, x - 73 + i * 146, 269, 30, '#fff', 'center'); }); (o.tries?.[t] ?? []).forEach((v, i) => { g.beginPath(); g.arc(x - 60 + i * 60, 228, 19, 0, 7); g.lineWidth = 5; g.strokeStyle = g.fillStyle = v == null ? '#dbe8f0' : v ? '#5fd38a' : '#ff6b74'; v == null || !v ? g.stroke() : g.fill(); }); });
-    if (o.power) text(g, o.power, 512, 222, 40, YEL, 'center'); line(g, o.say, o.hint ? 326 : 350, 48, o.color ?? '#fff'); if (o.hint) line(g, o.hint, 382, 36, YEL); p.tex.needsUpdate = true;
+    if (o.power) text(g, o.power, 512, 222, 40, YEL, 'center'); line(g, o.say, o.hint ? 326 : 350, 48, o.color ?? '#fff'); if (o.hint) line(g, o.hint, 382, 36, YEL); age(g); p.tex.needsUpdate = true;
   };
-  return { mesh: p.mesh, game, hint(s, now = false) { hint = s; if (now) this.draw(...last); }, draw(...what) { // hint: a line that stays below the score; now: do not wait for the next score. more: one more line about the last shot
+  return { mesh: p.mesh, game, aged(v) { old = v; shown = ''; cube.material.color?.set(v ? 0x7a5636 : 0xffffff); }, hint(s, now = false) { hint = s; if (now) this.draw(...last); }, draw(...what) { // hint: a line that stays below the score; now: do not wait for the next score. more: one more line about the last shot
     const [big, small, color = '#fff', more = ''] = last = what; shown = '';
     const { g } = p; g.fillStyle = '#06141f'; g.fillRect(0, 0, 1024, 410); g.fillStyle = RED; g.fillRect(0, 0, 1024, 12);
-    const four = more && hint; text(g, big, 512, four ? 90 : 128, four ? 100 : 116, '#fff', 'center'); line(g, small, four ? 188 : hint || more ? 236 : 262, 66, color); if (more) line(g, more, four ? 274 : 346, 58, '#8ec9ff'); if (hint) line(g, hint, four ? 354 : 346, 58, YEL); p.tex.needsUpdate = true;
+    const four = more && hint; text(g, big, 512, four ? 90 : 128, four ? 100 : 116, '#fff', 'center'); line(g, small, four ? 188 : hint || more ? 236 : 262, 66, color); if (more) line(g, more, four ? 274 : 346, 58, '#8ec9ff'); if (hint) line(g, hint, four ? 354 : 346, 58, YEL); age(g); p.tex.needsUpdate = true;
   } };
 }

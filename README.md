@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.41: one game in 1974, with wire netting, leather pads, the old mask, no helmets and replays in brown and white](docs/oldtime.jpg)
+
 ![New in 0.40: their goalie against your bare hands, a line brawl, the free man from behind your own net, and the easy colours with an orange puck](docs/brawl.jpg)
 
 ![New in 0.39: a fight after a late hit, the same from your net, your own stick in two pieces, and the gloves on the ice](docs/fight.jpg)
@@ -228,7 +230,7 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   for a big save, and boos after a soft goal or in a bad game.
 - **Logo, arena and playstyle** (a button on the team's page): twelve logos, four kinds of hall with their own made-up sponsors, and six ways to play. The playstyle sets
   how much they shoot, pass and hit, how they defend and how their power play stands: the picture on the page shows it.
-- **Where:** your ice, theirs, a frozen lake or an open stadium. It snows outside, the sun is low, and it is your ice. The crowd is for the home team: it cheers, boos and sings, and the ultras stand behind the far net.
+- **Where:** your ice, theirs, a frozen lake, an open stadium, or a small wooden rink in 1974. It snows outside, the sun is low, and it is your ice. In 1974 both goalies wear brown leather and the old mask, nobody has a helmet, and replays are in brown and white; your own gear is not changed. The crowd is for the home team: it cheers, boos and sings, and the ultras stand behind the far net.
 - **Show first:** the tunnel, the dark arena and the line-ups with music (45 seconds), only the end of it (10), or none. B or Y skips it, on screen the button or Enter.
 - **Length:** periods of 5, 10, 15 or 20 minutes, one or three of them. The clock stops at every whistle, so three times 5 minutes takes about 20.
 - **Rules:** offside, icing, and two minutes for a penalty: the referee's arm goes up, and he blows once the other team loses the puck. A goal

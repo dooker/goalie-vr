@@ -5,6 +5,7 @@ import { CLUBS, ink, sameKit, lookOf } from './clubs.js';
 import { crest } from './crests.js';
 import { hex } from './paint.js';
 import { sunk } from './mirror.js';
+import { HAIR } from './oldtime.js';
 
 // The shooters first, then the goalie's own defenders. Both wear the colours of their team (clubs.js): `kit` paints them anew.
 // Six of each team can be on the ice in a game (the sixth when a goalie is out); the last three are the officials.
@@ -38,8 +39,13 @@ export async function loadPlayers(scene) {
   const body = new T.MeshLambertMaterial({ vertexColors: true }), striped = stripes(), wood = new T.MeshLambertMaterial({ vertexColors: true }), tape = new T.MeshLambertMaterial({ color: 0xd8212f }), white = new T.MeshLambertMaterial({ color: 0xe9edf0 });
   rimmed(body); rimmed(striped); const below = sunk(new T.MeshLambertMaterial({ vertexColors: true }));
   const soft = new T.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.5, depthWrite: false });
-  const shaftGeo = tapedShaft(), bladeGeo = curvedBlade(), blobGeo = new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
+  const oldShaft = tapedShaft(0xc79a5b), shaftGeo = tapedShaft(), bladeGeo = curvedBlade(), blobGeo = new T.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
 
+  // The body without its helmet: which points that is, and the triangles that are left, all of them and the simpler body for far away. The same for everybody, so made once.
+  let cut = null; const bald = () => (cut ??= (() => {
+    const col = get(Uint8Array, 'color'), off = []; for (let v = info.face[1]; v < info.vertices; v++) { const c = col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2]; if (P0[v * 3 + 1] > 1.58 && (c === WHITE || c === 0x15191d)) off.push(v); } const gone = new Set(off), few = [], m = Array.from(all.subarray(cloth));
+    for (let i = 0; i < cloth; i += 3) if (!gone.has(all[i]) && !gone.has(all[i + 1]) && !gone.has(all[i + 2])) few.push(all[i], all[i + 1], all[i + 2]); const of = l => ({ index: new T.BufferAttribute(new Uint16Array(l.concat(m)), 1), many: l.length, marks: m.length }); return { off, full: of(few), thin: of(coarse(P0, get(Uint8Array, 'skinIndex'), few, 0.036, 0.016)) };
+  })());
   let golds = [null, null]; // the numbers with a golden helmet: [theirs, yours]
   const bodies = marks.map((usual, i) => {
     // same shape, own colours: only the face is tinted
@@ -56,12 +62,12 @@ export async function loadPlayers(scene) {
         lin.toArray(out, v * 3);
       }
       colors.needsUpdate = true;
-      gilt = false; if (gold) gild(true); if (easy != null) hair(easy);
+      gilt = false; if (gold && era == null) gild(true); const h = easy ?? era; if (h != null) hair(h); if (era != null) { lin.set(era); for (const v of bald().off) lin.toArray(out, v * 3); } // what is left of a helmet where nobody takes it off (the benches) looks like hair
     };
     // The star of the team wears a golden helmet, like the best scorer in Finland. Only its points get another colour.
-    let track = null, easy = null; // the goalie coach (lesson.js) comes in a track suit: the colours of it, or null
+    let track = null, easy = null, era = null; // the goalie coach (lesson.js) comes in a track suit: the colours of it, or null
     let gold = false, gilt = false; const helmet = []; for (let v = info.face[1]; v < info.vertices; v++) if (P0[v * 3 + 1] > 1.63 && (col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2]) === WHITE) helmet.push(v);
-    const gild = on => { gold = on; if (on === gilt) return; if (!on) { tone(); return; } gilt = true; lin.set(0xffb81c); for (const v of helmet) lin.toArray(out, v * 3); colors.needsUpdate = true; }; tone();
+    const gild = on => { gold = on; if (on === gilt || era != null) return; if (!on) { tone(); return; } gilt = true; lin.set(0xffb81c); for (const v of helmet) lin.toArray(out, v * 3); colors.needsUpdate = true; }; tone();
     g.setAttribute('color', colors); let no = usual; const mark = usual && print(own, usual, 1024);
 
     const group = new T.Group(), rig = makeRig(info.joints), bones = names.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; group.add(b); return b; });
@@ -72,18 +78,19 @@ export async function loadPlayers(scene) {
     scene.add(mesh); group.add(shaft, blade, shadow); scene.add(group); if (i >= REFS) group.remove(shaft, blade);
     const down = new T.SkinnedMesh(thin, [below, none]); down.bindMode = T.DetachedBindMode; down.bind(bones2, new T.Matrix4()); down.frustumCulled = down.matrixAutoUpdate = false; down.matrix.makeScale(1, -1, 1); down.matrixWorldNeedsUpdate = true; down.visible = false; scene.add(down);
     // The goalie coach (suit): no helmet but a cap and short hair, and no pads under his clothes, so he is slimmer than a player.
-    let bare = null, cap = null, chin = null; const plain = () => {
-      const off = new Uint8Array(info.vertices); for (let v = info.face[1]; v < info.vertices; v++) { const c = col[v * 4] << 16 | col[v * 4 + 1] << 8 | col[v * 4 + 2]; if (P0[v * 3 + 1] > 1.58 && (c === WHITE || c === 0x15191d)) off[v] = 1; }
-      bare = g.clone(); for (const k in g.attributes) bare.setAttribute(k, g.attributes[k]); bare.clearGroups(); const few = []; for (let i = 0; i < cloth; i += 3) if (!off[all[i]] && !off[all[i + 1]] && !off[all[i + 2]]) few.push(all[i], all[i + 1], all[i + 2]); const m = Array.from(all.subarray(cloth)); bare.setIndex([...few, ...m]); bare.addGroup(0, few.length, 0); bare.addGroup(few.length, m.length, 1);
+    let bare = null, bald2 = null, cap = null, chin = null; const plain = () => {
+      const B = bald(), made = ({ index, many, marks }) => { const o = new T.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(index); o.addGroup(0, many, 0); o.addGroup(many, marks, 1); return o; }; bare = made(B.full); bald2 = made(B.thin);
     }, hair = c => { lin.set(c); for (let v = info.face[0]; v < info.face[1]; v++) { const y = P0[v * 3 + 1], z = P0[v * 3 + 2]; if (y > 1.752 || y > 1.64 && z < -0.015 - (1.752 - y) * 0.25) lin.toArray(out, v * 3); } colors.needsUpdate = true; };
     const p = {
       echo(v) { down.visible = v && group.visible; }, // his mirror image in the ice (mirror.js)
       // how much of him is drawn: all of it near the eyes, less far away
-      near(d) { if (chin) chin.visible = d < 16 && !track; if (track || easy != null) return; const want = d < LOD + (mesh.geometry === full ? 0.6 : 0) ? full : thin; if (mesh.geometry !== want) mesh.geometry = want; },
+      near(d) { if (chin) chin.visible = d < 16 && !track; if (track || easy != null) return; const all2 = era == null ? full : bare, want = d < LOD + (mesh.geometry === all2 ? 0.6 : 0) ? all2 : era == null ? thin : bald2; if (mesh.geometry !== want) mesh.geometry = want; },
       wear(n) { no = n ?? usual; gild(n != null && n === golds[+own]); mesh.material[1] = usual ? print(own, no, n == null ? 1024 : 512) : none; },
-      suit(paint, hat = true) { if (track === paint) return; track = paint; if (chin) chin.visible = !paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; easy = null; tone(); if (paint) { if (!bare) plain(); hair(0x4a4038); if (!cap) { cap = capOf(info.joints.head); group.add(cap); } } mesh.geometry = paint ? bare : full; if (cap) cap.visible = !!paint && hat; this.slim = paint ? SLIM : null; },
+      suit(paint, hat = true) { if (track === paint) return; track = paint; if (chin) chin.visible = !paint; mesh.material[1] = paint ? none : usual ? print(own, no, 512) : none; easy = null; tone(); if (paint) { if (!bare) plain(); hair(0x4a4038); if (!cap) { cap = capOf(info.joints.head); group.add(cap); } } mesh.geometry = paint || era != null ? bare : full; if (cap) cap.visible = !!paint && hat; this.slim = paint ? SLIM : null; },
       // in the locker room: no helmet, no stick. hue: the colour of his hair, or null when he goes back on the ice
-      rest(hue) { if (easy === hue) return; easy = hue; tone(); if (hue != null) { if (!bare) plain(); hair(hue); } mesh.geometry = hue != null ? bare : full; shaft.visible = blade.visible = hue == null; },
+      rest(hue) { if (easy === hue) return; easy = hue; tone(); if (hue != null) { if (!bare) plain(); hair(hue); } mesh.geometry = hue != null || era != null ? bare : full; shaft.visible = blade.visible = hue == null; },
+      // the old days (oldtime.js): no helmet and a wooden stick. hue: the colour of his hair, or null
+      era(hue) { if (era === hue) return; era = hue; if (hue != null && !bare) plain(); tone(); if (!track && easy == null) mesh.geometry = hue != null ? bare : full; down.geometry = hue != null ? bald2 : thin; shaft.geometry = hue != null ? oldShaft : shaftGeo; },
       // n: how long the beard is, 0 to 4
       beard(n, hue = 0x3a2a1c) { if (!n) { if (chin) { group.remove(chin); chin = this.chin = null; } return; } if (!chin) { chin = this.chin = new T.Mesh(); chin.matrixAutoUpdate = false; chin.name = 'beard'; group.add(chin); } chin.geometry = beardOf(P0, get(Int8Array, 'normal'), all, info.face, info.joints.head, n); chin.material = chinOf(hue, n); chin.visible = !track; },
       // in a fight: no gloves, so the hands are bare and smaller
@@ -95,6 +102,7 @@ export async function loadPlayers(scene) {
   // What flock.js needs to draw many of them at once. few and fewer: two simpler bodies; marks: the triangles with number and name; print: their picture.
   bodies.parts = { pos: P0, normal: get(Int8Array, 'normal'), bone: get(Uint8Array, 'skinIndex'), weight: get(Uint8Array, 'skinWeight'), uv: get(Uint16Array, 'uv'), few, fewer: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.055), least: coarse(P0, get(Uint8Array, 'skinIndex'), all.subarray(0, cloth), 0.075, 0.026, 0.12), face: info.face, marks: Array.from(all.subarray(cloth)), soft, names, rest: names.map(n => info.joints[n]), print(no, club, wide) { const { fill, rim } = ink(club.paint); return marksCanvas(no, club, rim, fill, wide); } };
   bodies.kit = list => list.forEach((c, t) => { if (sameKit(c, kits[t])) return; kits[t] = { ...c, paint: [...c.paint] }; const old = [...printed[t].values()]; printed[t].clear(); bodies.slice(t ? SQUAD : 0, t ? REFS : SQUAD).forEach(b => { b.tone(); b.again(); }); for (const m of old) { m.map.dispose(); m.dispose(); } });
+  bodies.era = on => { bodies.aged = on; bodies.forEach((b, i) => b.era(on ? HAIR[i % HAIR.length] : null)); };
   bodies.stars = (list = [null, null]) => { golds = list; if (list[0] == null) bodies.forEach(b => b.regild()); };
   return bodies;
 }
@@ -129,9 +137,9 @@ function beardOf(pos, nor, idx, [f0, f1], j, n) {
   })();
 }
 const chinOf = (hue, n) => { const k = hue + ':' + (n === 1); if (!chins.has(k)) chins.set(k, rimmed(new T.MeshLambertMaterial({ color: hue, side: T.DoubleSide, ...(n === 1 ? { transparent: true, opacity: 0.55, depthWrite: false } : {}) }))); return chins.get(k); };
-function tapedShaft() { // 0 at the blade, 1 at the butt end: white tape under and just below the top hand
+function tapedShaft(wood = 0x23282d) { // 0 at the blade, 1 at the butt end: white tape under and just below the top hand
   const g = new T.BoxGeometry(0.02, 1, 0.03, 1, 40, 1).translate(0, 0.5, 0).toNonIndexed(), p = g.attributes.position, col = [], c = new T.Color();
-  for (let i = 0; i < p.count; i += 3) { const k = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3; c.set(k > 0.85 ? 0xe9edf0 : 0x23282d); for (let j = 0; j < 3; j++) c.toArray(col, (i + j) * 3); }
+  for (let i = 0; i < p.count; i += 3) { const k = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3; c.set(k > 0.85 ? 0xe9edf0 : wood); for (let j = 0; j < 3; j++) c.toArray(col, (i + j) * 3); }
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return g;
 }
 function curvedBlade() { // heel at x = 0, toe at x = 0.29

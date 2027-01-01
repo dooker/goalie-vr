@@ -32,3 +32,9 @@ export function horn(rate) {
   for (let i = 0; i < n; i++) out[i] /= top;
   return out;
 }
+// The old days (oldtime.js): a siren that somebody turns by hand. It climbs, holds, and runs down.
+export function siren(rate) {
+  const long = 3.2, n = Math.round(rate * long), out = new Float32Array(n); let a = 0;
+  for (let i = 0; i < n; i++) { const t = i / rate, up = Math.min(1, t / 0.9), down = Math.min(1, Math.max(0, (t - 1.9) / 1.3)), k = up * (2 - up) * (1 - 0.72 * down * down); a += 2 * Math.PI * (120 + 430 * k) / rate; out[i] = (Math.sin(a) + 0.5 * Math.sin(2 * a) + 0.3 * Math.sin(3 * a + 1) + 0.16 * Math.sin(5 * a)) * 0.48 * k * Math.min(1, t / 0.05) * Math.min(1, (long - t) / 0.4) * (0.93 + 0.07 * Math.sin(t * 46)); }
+  return out;
+}

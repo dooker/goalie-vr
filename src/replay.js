@@ -31,7 +31,8 @@ export function buildReplay(scene) {
   const target = new T.WebGLRenderTarget(W, H, { colorSpace: T.SRGBColorSpace, samples: 4 }), eye = new T.PerspectiveCamera(40, W / H, 0.1, 60), wall = new T.Group(), high = WIDE * H / W;
   const plane = (w, h, m, y, z = 0) => { const o = new T.Mesh(new T.PlaneGeometry(w, h), m); o.position.set(0, y, z); wall.add(o); return o; };
   const c = document.createElement('canvas'); c.width = 1024; c.height = 168; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
-  plane(WIDE + 0.12, high + 0.83, new T.MeshBasicMaterial({ color: 0x06141f, fog: false }), -0.34, -0.02); plane(WIDE, high, new T.MeshBasicMaterial({ map: target.texture, fog: false }), 0);
+  plane(WIDE + 0.12, high + 0.83, new T.MeshBasicMaterial({ color: 0x06141f, fog: false }), -0.34, -0.02); const film = new T.MeshBasicMaterial({ map: target.texture, fog: false }), aged = { value: 0 }; film.onBeforeCompile = s => { s.uniforms.aged = aged; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float aged;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat grey = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(1.08, 0.97, 0.78) * (1.0 - 0.9 * pow(length(vMapUv - 0.5), 3.0)), aged);'); }; plane(WIDE, high, film, 0); // aged: brown and white, as films were
+ 
   const skip = plane(WIDE, WIDE * 168 / 1024, new T.MeshBasicMaterial({ map: tex, fog: false }), -high / 2 - 0.38); wall.position.set(0, 3.75, -6); wall.rotation.x = 0.2; wall.visible = false; scene.add(wall);
   const trail = new T.InstancedMesh(new T.SphereGeometry(0.026, 8, 6), new T.MeshBasicMaterial({ color: 0xffd447, fog: false }), DOTS); trail.frustumCulled = false; trail.visible = false; scene.add(trail);
   const band = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x1d8cff, transparent: true, opacity: 0.6, depthWrite: false, fog: false })); band.visible = false; scene.add(band);
@@ -49,7 +50,7 @@ export function buildReplay(scene) {
       band.visible = !!from; if (from) { const z = GOAL_Z - from.z; band.position.set(from.x / 2, 0.014, from.z + z / 2); band.rotation.y = Math.atan2(-from.x, z); band.scale.set(BAND, 1, Math.hypot(from.x, z)); }
       dots = Math.min(DOTS, path.length); for (let i = 0; i < dots; i++) trail.setMatrixAt(i, M.makeTranslation(path[i].x, path[i].y, path[i].z)); trail.instanceMatrix.needsUpdate = true; trail.count = 0; trail.visible = wall.visible = true;
     },
-    label(...a) { say(...a); }, press: uv => (uv.y > 0.58 ? null : uv.x < 0.5 ? 'other' : 'stop'), // which button is there
+    aged(v) { aged.value = v ? 1 : 0; }, label(...a) { say(...a); }, press: uv => (uv.y > 0.58 ? null : uv.x < 0.5 ? 'other' : 'stop'), // which button is there
     turn(view, from, what, stop, more = '', other = null) { // to another camera
       const V = VIEWS[this.view = view] ?? EYES; gap.show = false; eye.fov = typeof V.fov === 'function' ? V.fov(from) : V.fov; eye.up.set(...V.up ?? [0, 1, 0]); eye.position.set(...V.at(from)); eye.lookAt(...V.look); eye.updateProjectionMatrix(); eye.updateMatrixWorld(); say(this.what = `${what}, ${V.name}`, stop, more, other);
     },

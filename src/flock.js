@@ -34,7 +34,7 @@ export function buildFlock(scene, bodies, renderer, camera) {
   return {
     get ready() { return !!set && set.drawn === PICTURES.length && !jobs.length && (set.built || set.wait > 400); },
     // Before the warm-up, while everybody wears the colours of his team.
-    open(clubs, nos) { set ??= make(); const key = JSON.stringify([clubs, nos]); if (wore !== key) { jobs = []; dress(clubs, nos); wore = key; } },
+    open(clubs, nos) { set ??= make(); const key = JSON.stringify([clubs, nos, !!bodies.aged]); if (wore !== key) { jobs = []; dress(clubs, nos); wore = key; } },
     // A little of the work in each frame, so that no picture comes late.
     work() { if (!set) return; for (let i = 0; i < 4 && set.drawn < PICTURES.length; i++) { set.draw(set.drawn++); if (set.drawn === PICTURES.length) { set.book.needsUpdate = true; renderer.initTexture(set.book); } } set.wait++; jobs.shift()?.(); },
     close() { group.visible = false; },

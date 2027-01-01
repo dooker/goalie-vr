@@ -30,7 +30,7 @@ export function makeBook(bodies, pictures, lists) {
     for (const [g, part] of sticks) { const s = body[part], N = g.attributes.normal; s.updateMatrix(); for (let i = 0; i < N.count; i++) { v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(s.matrix); put(v.x, v.y - low, v.z); v.fromBufferAttribute(N, i).applyQuaternion(s.quaternion); put(v.x, v.y, v.z); } }
   }
   // What a man wears: the colours of the whole body, and those of the stick.
-  function colour(C, from) { list.forEach((i, k) => C.setXYZ(k, from[i * 3], from[i * 3 + 1], from[i * 3 + 2])); const [box, , at0] = sticks[0], c = new T.Color(); for (let i = skin; i < n; i++) { const blade = i >= at0 + box.attributes.position.count; c.set(blade ? 0xd8212f : box.attributes.position.getY(i - at0) > 0.84 ? 0xe9edf0 : 0x23282d); C.setXYZ(i, c.r, c.g, c.b); } C.needsUpdate = true; }
+  function colour(C, from) { list.forEach((i, k) => C.setXYZ(k, from[i * 3], from[i * 3 + 1], from[i * 3 + 2])); const [box, , at0] = sticks[0], c = new T.Color(); for (let i = skin; i < n; i++) { const blade = i >= at0 + box.attributes.position.count; c.set(blade ? 0xd8212f : box.attributes.position.getY(i - at0) > 0.84 ? 0xe9edf0 : bodies.aged ? 0xc79a5b : 0x23282d); C.setXYZ(i, c.r, c.g, c.b); } C.needsUpdate = true; }
   return { book, uni: { book: { value: book }, points: { value: n } }, lists: own, stick, list, skin, n, draw, colour, necks };
 }
 // The geometry of one team: nothing in it but places, colours and what each man brings.

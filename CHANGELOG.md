@@ -2,6 +2,15 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.41.0 (preview), 2027-01-01
+
+- **Old-time hockey:** Play a game > Where > In 1974. One game in a small, dark, wooden rink: wire netting instead of glass, a few bulbs under tin shades, smoke under the roof, and boards that are mostly white, with a painted advertisement here and there.
+- **Leather and wood:** both goalies wear brown pads, gloves and the old mask that sits right on the face, and everybody has a wooden stick. Your own gear is not changed: you wear the old set for that game only. It stops pucks exactly as your own does.
+- **No helmets:** the players and the officials show their hair.
+- **The sound and the pictures of the time:** a siren that somebody turns by hand for a goal, an organ for the music, Old Eddie on the radio, bulbs on the scoreboard, and replays in brown and white. No light show, no mascot, no fan club.
+- **Rougher:** the two teams do not like each other, so there are more scrums, hits and fights. Settings > At a whistle still turns the fights off.
+- **Play a game:** the buttons for the place are shorter and easier to read.
+
 ## 0.40.0 (preview), 2027-01-01
 
 - **Goalie fights:** after a dirty play, and very rarely, their goalie skates the whole ice to you. Squeeze both triggers and the gloves are off: you box with your own bare hands. Strike when he draws back, keep your hands up, or lean away. Do nothing and he goes home. A teammate sits out your five minutes. On a flat screen you click.

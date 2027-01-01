@@ -5,6 +5,7 @@ import { buildArena, dress } from './arena.js';
 import { rng } from './dice.js';
 import { crest } from './crests.js';
 import { SUN, toSun } from './outdoors.js';
+import { LIGHT, isOld } from './oldtime.js';
 import { MARKS } from './ads.js';
 import { addNet } from './net.js';
 import { mirrorIce, sunk, under } from './mirror.js';
@@ -18,7 +19,7 @@ export function buildWorld(scene, renderer) {
   buildArena(scene); const ice = addIce(scene, renderer), net = addNet(scene, sunk); under(scene);
   // The hall of a team, with its logo and its sponsors on the ice. guest: the team that comes to visit.
   return { net, home(club, guest, where = null) {
-    const H = dress(club, guest, where), low = SUN[where]; sky.color.set(low ? 0xdfeaf8 : 0xffffff); sky.groundColor.set(low ? 0xc4d4e4 : 0xa8c4d8); sky.intensity = low ? 2.2 : 2.4; sun.color.set(low ? 0xffd2a0 : 0xffffff); sun.intensity = low ? 2.6 : 1.6; if (low) sun.position.copy(toSun(where, 12)).setY(5); else sun.position.set(4, 10, 6); ice(H);
+    const H = dress(club, guest, where), low = SUN[where]; sky.color.set(low ? 0xdfeaf8 : 0xffffff); sky.groundColor.set(low ? 0xc4d4e4 : 0xa8c4d8); sky.intensity = low ? 2.2 : 2.4; sun.color.set(low ? 0xffd2a0 : 0xffffff); sun.intensity = low ? 2.6 : 1.6; if (low) sun.position.copy(toSun(where, 12)).setY(5); else sun.position.set(4, 10, 6); if (isOld(where)) { sky.color.set(LIGHT.sky); sky.groundColor.set(LIGHT.ground); sky.intensity = LIGHT.much; sun.color.set(LIGHT.sun); sun.intensity = LIGHT.strong; } ice(H);
   } };
 }
 
@@ -37,13 +38,13 @@ function addIce(scene, renderer) {
     const draw = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = ICE; g.fillRect(0, 0, w, h); g.setTransform(w / (x1 - x0), 0, 0, h / (z1 - z0), -x0 * w / (x1 - x0), -z0 * h / (z1 - z0)); paint(g, marks, hall); tex.needsUpdate = true; }; draw();
     const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex })); scene.add(m); return { m, draw };
   });
-  const mirror = shine(scene, renderer, pieces.map(p => p.m)); let was = false; return H => { hall = H; const out = !!SUN[H.kind]; if (out || was) pieces[0].draw(); was = out; pieces[1].draw(); mirror(); }; // logo and sponsors are all on the big piece
+  const mirror = shine(scene, renderer, pieces.map(p => p.m)); let was = false; return H => { hall = H; const out = !!SUN[H.kind]; for (const { m } of pieces) if (isOld(H.kind)) m.material.color.setRGB(...LIGHT.ice); else m.material.color.setScalar(1.12); if (out || was) pieces[0].draw(); was = out; pieces[1].draw(); mirror(); }; // logo and sponsors are all on the big piece
 }
 function paint(g, marks, hall) { // in metres, x to the right and z towards the goalie
   const { x: X, near: N, far: F } = RINK, G = GOAL_Z, H = N + F - G, ring = (x, z, r, w = 0.05, c = LINE) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, z, r, 0, 7); g.stroke(); }, dot = (x, z, r, c = LINE) => { g.fillStyle = c; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
   const light = g.createRadialGradient(0, -14, 2, 0, -14, 34); light.addColorStop(0, 'rgba(255,255,255,.55)'); light.addColorStop(1, 'rgba(150,185,208,.28)'); g.fillStyle = light; g.fillRect(-X, F, 2 * X, N - F);
   const ad = (s, x, z, size, c) => { g.save(); g.translate(x, z); g.scale(size / 100, size / 100); g.font = 'italic 900 100px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, 0, 0); g.restore(); }; // in the middle of the rink only: the puck must stand out near the goal
-  if (hall) { g.globalAlpha = 0.85; crest(g, hall.logo, 0, (N + F) / 2, 7.4, hall, hall.club); g.globalAlpha = 1; const css = c => '#' + c.toString(16).padStart(6, '0'), dark = ([, back, front]) => (/^#[c-f]/.test(back) ? front : back); g.globalAlpha = 0.75; [[-8.4, -21], [8.4, -21], [-8.4, -29.5]].forEach(([x, z], i) => { const a = hall.ads[i % hall.ads.length], c = dark(a), size = Math.min(1.7, 13 / a[0].length); ad(a[0], x, z, size, c); if (MARKS[a[3]] && size > 1.2) { g.save(); g.translate(x, z - size * 0.98); g.scale(size * 0.42, size * 0.42); g.fillStyle = g.strokeStyle = c; g.lineWidth = 0.17; g.lineCap = g.lineJoin = 'round'; MARKS[a[3]](g, c, ICE); g.restore(); } }); ad(hall.club, 8.4, -29.5, Math.min(1.7, 13 / hall.club.length), css(hall.main)); g.globalAlpha = 1; }
+  if (hall && !isOld(hall.kind)) { g.globalAlpha = 0.85; crest(g, hall.logo, 0, (N + F) / 2, 7.4, hall, hall.club); g.globalAlpha = 1; const css = c => '#' + c.toString(16).padStart(6, '0'), dark = ([, back, front]) => (/^#[c-f]/.test(back) ? front : back); g.globalAlpha = 0.75; [[-8.4, -21], [8.4, -21], [-8.4, -29.5]].forEach(([x, z], i) => { const a = hall.ads[i % hall.ads.length], c = dark(a), size = Math.min(1.7, 13 / a[0].length); ad(a[0], x, z, size, c); if (MARKS[a[3]] && size > 1.2) { g.save(); g.translate(x, z - size * 0.98); g.scale(size * 0.42, size * 0.42); g.fillStyle = g.strokeStyle = c; g.lineWidth = 0.17; g.lineCap = g.lineJoin = 'round'; MARKS[a[3]](g, c, ICE); g.restore(); } }); ad(hall.club, 8.4, -29.5, Math.min(1.7, 13 / hall.club.length), css(hall.main)); g.globalAlpha = 1; }
   for (const [z, s] of [[G, -1], [H, 1]]) { // both ends
     g.beginPath(); g.arc(0, z, 1.83, s < 0 ? Math.PI : 0, s < 0 ? 0 : Math.PI); g.fillStyle = '#93c9ec'; g.fill(); g.strokeStyle = LINE; g.lineWidth = 0.05; g.stroke();
     g.fillStyle = LINE; g.fillRect(-X, z - 0.025, 2 * X, 0.05); g.fillStyle = BLUE; g.fillRect(-X, z + s * 17.5 - 0.15, 2 * X, 0.3);

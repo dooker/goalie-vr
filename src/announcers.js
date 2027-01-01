@@ -60,4 +60,4 @@ export const ANNOUNCERS = {
     scrum: ['They want a piece of each other!', 'It is boiling over down there!'], snap: ['Splinters! His stick is splinters!'], dirty: ['That hit came late! And they will remember it!'], fight: ['The gloves are down! This is war!', 'Fists! Fists in the middle of the ice!'], fightend: ['The storm is over. Five minutes each.'], line: ['All against all! The ice is a battlefield!'], mad: ['He comes! Their goalie comes across the whole ice!'], madgo: ['Guardian against guardian! Legend!'], slash: ['Nobody enters that crease unpunished!'], bare: ['Disarmed! The goalie is disarmed!', 'No stick! Bare hands against the world!'], wide: ['Wide.', 'It sails past.'], block: ['Blocked away.', 'He threw himself in front.'], hit: ['What a collision!', 'Thunderous hit!', 'That one shook the stands!'], over: ['And there is the final horn.', 'It is over! It is finished!', 'It is over! Remember where you were!'],
   },
 };
-export const announcerOf = hall => (ANNOUNCERS[hall] ? hall : 'big');
+export const announcerOf = hall => (ANNOUNCERS[hall] ? hall : hall === 'old' ? 'barn' : 'big'); // the old days (oldtime.js) sound like a radio

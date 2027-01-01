@@ -14,6 +14,7 @@ import { MID } from './match.js';
 import { sameKit, numberOf } from './clubs.js';
 import { MASKS } from './masks.js';
 import { walls, frontNow } from './arena.js';
+import { oldGear } from './oldtime.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 // How an official holds himself. arm: 0..1 the right one goes up; drop: 0..1 he holds the puck out over the dot.
@@ -25,7 +26,7 @@ export function officialPose(r) {
 
 export function buildShow(scene, bodies, FACE, renderer) {
   const group = new T.Group(), officials = bodies.slice(REFS); group.visible = false; scene.add(group);
-  let fists = null, empty = false, sat = null, life = null, there = null, wore = null; // made when the first game starts: the drills do not need them
+  let fists = null, empty = false, sat = null, life = null, there = null, wore = null, aged = false; // made when the first game starts: the drills do not need them
   // He stands in a group that is turned round, so for him everything is as for the player in front of his own net.
   function goalie() { const g = new T.Group(); g.position.z = 2 * MID; g.rotation.y = Math.PI; group.add(g); const gear = buildGear(g), head = buildHead(g); gear.hands(true); gear.glove.quaternion.copy(FACE.glove[1]); gear.blocker.quaternion.copy(FACE.blocker[1]); gear.bodied = true; return { g, gear, head }; }
   const inGear = (o, y) => { const v = new T.Vector3(0, y, 0).applyQuaternion(o.quaternion).add(o.position); return { x: v.x, y: v.y, z: v.z }; }, Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
@@ -35,8 +36,8 @@ export function buildShow(scene, bodies, FACE, renderer) {
     // clubs: [the others, yours].
     // all: everybody is on the ice, and the benches are empty but for the coaches (the warm-up).
     open(mine, clubs, all = false) {
-      if (!wore || clubs.some((c, i) => !sameKit(c, wore[i]))) { sat ??= buildBench(group, bodies, renderer); sat.dress(clubs); wore = clubs; walls.paint(clubs); } there ??= goalie(); const wear = cleanGear(null); for (const part in wear) { wear[part].make = MAKES.map(m => m.id).filter(id => id !== mine[part].make).at(-1); wear[part].name = clubs[0].name; }
-      dress(wear, clubs[0].paint); there.gear.wear(wear); there.head.wear(wear, MASKS[numberOf(clubs[0].name) % 8].id); group.visible = true; there.gear.show(true); there.head.show(true); life = makeBenches({ front: frontNow() }); empty = all; this.benches(0, [], { phase: '', period: 0, puck: { x: 0, z: MID } });
+      if (!wore || aged !== !!bodies.aged || clubs.some((c, i) => !sameKit(c, wore[i]))) { aged = !!bodies.aged; sat ??= buildBench(group, bodies, renderer); sat.dress(clubs); wore = clubs; walls.paint(clubs); } there ??= goalie(); const wear = cleanGear(null); for (const part in wear) { wear[part].make = MAKES.map(m => m.id).filter(id => id !== mine[part].make).at(-1); wear[part].name = clubs[0].name; }
+      dress(wear, clubs[0].paint); there.gear.wear(aged ? oldGear(wear) : wear); there.head.wear(wear, MASKS[numberOf(clubs[0].name) % 8].id, aged); group.visible = true; there.gear.show(true); there.head.show(true); life = makeBenches({ front: frontNow() }); empty = all; this.benches(0, [], { phase: '', period: 0, puck: { x: 0, z: MID } });
     },
     close() { group.visible = false; officials.forEach(o => o.show(false)); },
     // events: from match.js; S: see sitters.js. Never at the cost of the picture.
