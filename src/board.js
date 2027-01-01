@@ -7,6 +7,7 @@ import { PICTURES, pictureOf, smoothWord } from './picture.js';
 import { buildPages } from './pages.js';
 import { buildExtraPages, volumeAt } from './extrapages.js';
 import { buildFunPages } from './funpages.js';
+import { buildAlbumPage, buildSongPage } from './albumpage.js';
 import { buildPlayPages } from './playpages.js';
 import { buildCoachPages, pauseAt } from './coachpages.js';
 import { buildPaintPage } from './paintpage.js';
@@ -107,7 +108,8 @@ export function buildMenu(scene) {
     row(g, 'Breaks', 476, [['rest:on', 'Dressing room, and a choice', s.rest !== 'off'], ['rest:off', 'Stay on the ice', s.rest === 'off']], 52);
     row(g, 'After a save', 534, [['fists:on', 'Teammates bump my fist', s.fists !== 'off'], ['fists:off', 'They skate on', s.fists === 'off']], 52);
     row(g, 'At a whistle', 592, [['brisk:off', 'As in a real game', s.brisk !== 'on'], ['brisk:on', 'Get on with it', s.brisk === 'on']], 52);
-    [['page:picture', 'Picture'], ['page:sound', 'Sound'], ['page:speeds', 'Speeds'], ['page:gear', 'Your gear'], ['page:cast', 'Other screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const wide = i === 6 ? 924 : 300, x = 50 + i % 3 * 312, y = 656 + Math.floor(i / 3) * 74; button(id, x, y, wide, 66); fit(g, t, x + wide / 2, y + 34, 36, wide - 30, '#fff', 600); }); back(g);
+    row(g, 'In drills', 650, [['ghost:on', 'A ghost shows where to stand', s.ghost === 'on'], ['ghost:off', 'No ghost', s.ghost !== 'on']], 52);
+    [['page:picture', 'Picture'], ['page:sound', 'Sound'], ['page:speeds', 'Speeds'], ['page:gear', 'Your gear'], ['page:cast', 'Other screen'], ['page:notes', 'Feedback'], ['page:backup', 'Backup and move']].forEach(([id, t], i) => { const n = i < 4 ? 4 : 3, k = i < 4 ? i : i - 4, wide = (924 - 12 * (n - 1)) / n, x = 50 + k * (wide + 12), y = i < 4 ? 716 : 794; button(id, x, y, wide, 68); fit(g, t, x + wide / 2, y + 35, 34, wide - 26, '#fff', 600); }); back(g);
   }
   // How sharp the picture is in the headset. picNow: what was chosen, or what auto thinks is right; picAt: what this visit to VR began with.
   function picture(g, s) {
@@ -210,7 +212,7 @@ export function buildMenu(scene) {
     button('menu', 524, 850, 450, 126); text(g, r.back ? 'Back' : G || r.session ? 'Menu' : 'Drills', 749, 914, 48, '#fff', 'center');
   }
   const pages = buildPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, goals, saves, position, hovered: () => hover });
-  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, eyes: extra.eyes, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep, fresh: extra.fresh }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }), buildCoachPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), hovered: () => hover }), buildMoneyPage({ text, fit, button }), { plan: buildCoursePage({ text, fit, button, back }) }, buildPaintPage({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }) }));
+  const extra = buildExtraPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), row, back, hovered: () => hover }); Object.assign(pages, { sound: extra.sound, training: extra.training, read: extra.read, climb: extra.climb, eyes: extra.eyes, progress: extra.progress, react: extra.react, backup: extra.backup, prep: extra.prep, fresh: extra.fresh }, buildFunPages({ text, fit, button, back, hovered: () => hover, end: (...a) => pages.momentEnd(...a) }), buildPlayPages({ text, fit, button, back, figure: pages.figure }), buildCoachPages({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }), hovered: () => hover }), buildMoneyPage({ text, fit, button }), { plan: buildCoursePage({ text, fit, button, back }) }, buildAlbumPage({ text, fit, button, back }), buildSongPage({ text, fit, button, back }), buildPaintPage({ text, fit, button, area: (id, x, y, w, h) => buttons.push({ id, x, y, w, h }) }));
   const api = {
     covered: false, // something else hides the page that was asked for
     mesh: p.mesh, draw,

@@ -73,7 +73,7 @@ export function puckAt(shot, t) {
 export const puckSpeed = (shot, t) => shot.path ? shot.path[Math.min(shot.path.length - 1, Math.max(0, Math.round(t / TICK)))].v : { ...shot.v, y: shot.slide ? 0 : shot.v.y - G * t };
 
 // Rotate vector by the inverse of quaternion q.
-function unrotate(p, q) {
+export function unrotate(p, q) {
   const x = -q.x, y = -q.y, z = -q.z, w = q.w;
   const tx = 2 * (y * p.z - z * p.y), ty = 2 * (z * p.x - x * p.z), tz = 2 * (x * p.y - y * p.x);
   return { x: p.x + w * tx + y * tz - z * ty, y: p.y + w * ty + z * tx - x * tz, z: p.z + w * tz + x * ty - y * tx };

@@ -64,7 +64,7 @@ export function report(was, result = null) {
   const more = a => (result.skipped ? { skipped: true } : { played: sheet(result, a) }), put = (a) => (a === 0 ? [result.us, result.them] : [result.them, result.us]);
   if (S.day < S.rounds.length) { for (const [k, m] of S.rounds[S.day].entries()) { if (m.a === 0 || m.b === 0) { m.score = put(m.a); m.how = result.how || ''; if (result.skipped) m.skipped = true; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k), ...more(m.a) }); } else { const g = guess(fit(m.a), fit(m.b), S.setup, rnd); m.score = g.score; m.how = g.how; count(S, { pair: [m.a, m.b], score: m.score, how: m.how, id: gameId(S.day, k) }); } } S.day++; }
   else { for (const s of live(S)) { if (mine(s)) add(S, s, put(s.a), result.how || '', more(s.a)); else { const g = guess(fit(s.a), fit(s.b), S.setup, rnd); add(S, s, g.score, g.how); } } S.playoff.day++; }
-  if (!result.skipped) { const me = S.me; me.games++; me.shots += result.shots ?? 0; me.saves += result.saves ?? 0; if (result.star) me.stars++; if (result.task) me.tasks++; me.goals = (me.goals ?? 0) + (result.mine ?? 0); for (const no of result.scorers ?? []) me.scorers[no] = (me.scorers[no] ?? 0) + 1; }
+  if (!result.skipped) { const me = S.me; me.games++; me.shots += result.shots ?? 0; me.saves += result.saves ?? 0; if (result.star) me.stars++; if (result.task) me.tasks++; me.goals = (me.goals ?? 0) + (result.mine ?? 0); if (result.top && (!me.top || result.top[0] > me.top[0])) me.top = [...result.top]; for (const no of result.scorers ?? []) me.scorers[no] = (me.scorers[no] ?? 0) + 1; }
   return happen(settle(S));
 }
 // What main.js wrote down of your game (sides: 1 you, 0 the others), seen from team a. Nothing written down: it is worked out like the others.
@@ -81,13 +81,13 @@ export function ending(S) {
   const place = table(S).findIndex(o => o.i === 0) + 1; if (S.champion == null) return null; const P = S.playoff, out = s => s && mine(s) && winner(s) !== 0;
   return { place, champion: S.champion === 0, name: S.clubs[S.champion].name, text: S.champion === 0 ? 'You are the champions!' : out(P?.final) ? 'You lost the final.' : P?.semis.some(out) ? 'Out in the semifinal.' : P ? 'You missed the playoffs.' : `You came ${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'}.` };
 }
-const int = Number.isInteger;
+const int = Number.isInteger, topOf = t => (Array.isArray(t) && t.length === 4 && Number.isFinite(t[0]) && Number.isFinite(t[1]) && typeof t[2] === 'string' && typeof t[3] === 'string' ? [...t] : null); // your best save of the season: [how good, km/h, where it was going, its name]
 // Whatever was saved; null when it is not a whole season.
 export function cleanSeason(o) {
   try {
     if (o?.v !== 1 || !TEAMS.includes(o.clubs?.length) || !Array.isArray(o.rounds) || !int(o.day) || o.day < 0 || o.day > o.rounds.length) return null; const setup = cleanSetup(o.setup), ok = i => int(i) && i >= 0 && i < o.clubs.length; if (setup.teams !== o.clubs.length) return null;
     if (!o.rounds.every((r, i) => Array.isArray(r) && r.length === setup.teams / 2 && r.some(m => m.a === 0 || m.b === 0) && r.every(m => ok(m.a) && ok(m.b) && (i >= o.day || m.score?.every(int))))) return null; const pairs = o.playoff ? [...o.playoff.semis, ...(o.playoff.final ? [o.playoff.final] : [])] : []; if (!pairs.every(s => ok(s.a) && ok(s.b) && s.won.every(int) && s.games.every(g => g.score.every(int)))) return null; if (o.champion != null && !ok(o.champion)) return null;
-    const S = { ...structuredClone(o), setup, clubs: o.clubs.map((c, i) => ({ ...cleanClub(c, CLUBS[i]), level: LEVELS[c.level] ? c.level : setup.level })), me: { shots: +o.me?.shots || 0, saves: +o.me?.saves || 0, games: +o.me?.games || 0, scorers: { ...o.me?.scorers }, stars: +o.me?.stars || 0, tasks: +o.me?.tasks || 0, goals: +o.me?.goals || 0 } }; cleanNews(S, S.clubs.length); if (!fineStats(S.stats, S.clubs.length)) recount(S); table(S); next(S); return S;
+    const S = { ...structuredClone(o), setup, clubs: o.clubs.map((c, i) => ({ ...cleanClub(c, CLUBS[i]), level: LEVELS[c.level] ? c.level : setup.level })), me: { shots: +o.me?.shots || 0, saves: +o.me?.saves || 0, games: +o.me?.games || 0, scorers: { ...o.me?.scorers }, stars: +o.me?.stars || 0, tasks: +o.me?.tasks || 0, goals: +o.me?.goals || 0, ...(topOf(o.me?.top) ? { top: topOf(o.me.top) } : {}) } }; cleanNews(S, S.clubs.length); if (!fineStats(S.stats, S.clubs.length)) recount(S); table(S); next(S); return S;
   } catch { return null; }
 }
 // Seasons played before: [minutes since 1970, level, place, teams, 1 if you won it all, games]

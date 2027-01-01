@@ -3,6 +3,7 @@
 // plans other moves from the same plan, and an old save must not change.
 import { SHOW, clip, piece } from './tape.js';
 import { PLACES } from './logic.js';
+import { nameOf } from './signature.js';
 export const KEEPS = 'goalie-trainer-save:', MOST = 24, BEST = 6; // start of the storage key (one key for each save), how many can be kept, how many a round remembers by itself
 const HZ = 45, SLOW = 29; // poses each second (the puck and the gear: every frame there was), numbers in a moment (SLOTS in tape.js)
 
@@ -13,7 +14,7 @@ export const isBig = (w, before) => (before.length < 3 ? w > 1.25 : before.filte
 export const best = (list, film, most = BEST) => [...list, film].sort((a, b) => b.worth - a.worth).slice(0, most);
 
 const place = id => (id === 'TC' ? 'Top center' : PLACES.find(p => p[0] === id)?.[1] ?? 'Save');
-export const titleOf = o => `${place(o.place)}, ${Math.round(o.kmh)} km/h`;
+export const titleOf = o => `${nameOf(o.sig) || place(o.place)}, ${Math.round(o.kmh)} km/h`; // sig: a signature save is called by its name (signature.js)
 export const touchOf = part => ({ glove: 'caught', 'open glove': 'off the glove', 'closed glove': 'off the glove', post: 'off the post' }[part] ?? (part ? `off the ${part}` : 'saved'));
 
 /* ---------- a pose as a row of numbers ---------- */

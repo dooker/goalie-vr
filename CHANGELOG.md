@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org). The version lives in `package.json`.
 
+## 0.38.0 (preview), 2027-01-01
+
+- **Time-out:** once a game, at a whistle, hold both gloves together in front of your mask. Your five come to your net, the coach says two things, and then they play calmer for a minute: fewer shots against you. Once they stand with you, do it again to send them back early. The others take theirs when they are behind near the end. On a computer: the button, or T.
+- **Signature saves:** twelve saves with a name, such as Windmill, Robbery and Paddle down. The scoreboard says it when you make one, and it goes in an album with how often and how hard. Under Extras.
+- **Goal song and lights:** when your team scores the hall plays your song and the lights change. Five songs of our own, three light shows, or only the horn. Under Extras. The goal is shown again after it.
+- **Awards night:** when a season is over there is an evening for the save, the player and the goalie of the season. Win one, walk up to the stage and lift it; it stands on your shelf. In a career it also pays.
+- **Playoff beards:** nobody in your team shaves in the playoffs. The beards get longer with every round.
+- **Through the shooter's eyes:** some of the replays show you as he saw you. What is open in the net is green, with how much of it and where most.
+- **Ghost goalie** (Settings, In drills): a see-through goalie shows where to stand for each shot, and is gone once you stand there. After the round you hear how often you did.
+
 ## 0.37.0 (preview), 2027-01-01
 
 - **Overtime is fair:** when a penalty ended in overtime your man came back, but another one of yours had to leave, so the others kept a man more. Now it is four against four until the next whistle, and then three against three again.

@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { buildHead } from './head.js';
 import { ON_ANGLE, GOAL_Z } from './logic.js';
+import { GRID, CELL, spotOf } from './gap.js';
 
 // Where the camera can hang. from: where the shot left. Left and right are the goalie's. top: the shooters at the top of the picture, so left is your left.
 const near = (v, k) => Math.max(-k, Math.min(k, v)), across = from => (from.x > 0 ? -1 : 1); // across: the side the shot did not come from
@@ -17,6 +18,8 @@ export const VIEWS = {
   close: { name: 'close up', fov: 44, at: from => [across(from) * 1.2, 1.75, -2.5], look: [0, 0.95, 0] },
   shooter: { name: 'over the shooter', fov: from => 2 * Math.atan(1.7 / (Math.hypot(from.x, from.z) + 2.4)) * 180 / Math.PI, at: from => { const l = Math.hypot(from.x, from.z) || 1, x = from.x / l, z = from.z / l; return [from.x + x * 2.4 + z * 0.9, 2.3, from.z + z * 2.4 - x * 0.9]; }, look: [0, 0.75, 0] },
 };
+// Through the eyes of the man who shot: main.js moves this one with him. The parts of the net that were open light up (gap.js).
+const EYES = { name: 'through his eyes', fov: from => Math.max(24, Math.min(58, 2 * Math.atan(1.3 / Math.hypot(from.x, from.z - GOAL_Z)) * 180 / Math.PI)), at: from => [from.x, 1.6, from.z], look: [0, 0.62, GOAL_Z] };
 // Does a player stand between this camera and the goalie? men: where they are at the moments that count.
 export function hidden(id, from, men) {
   const V = VIEWS[id], [cx, cy, cz] = V.at(from), [lx, , lz] = V.look, dx = lx - cx, dz = lz - cz, l = Math.hypot(dx, dz) || 1;
@@ -33,6 +36,7 @@ export function buildReplay(scene) {
   const trail = new T.InstancedMesh(new T.SphereGeometry(0.026, 8, 6), new T.MeshBasicMaterial({ color: 0xffd447, fog: false }), DOTS); trail.frustumCulled = false; trail.visible = false; scene.add(trail);
   const band = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x1d8cff, transparent: true, opacity: 0.6, depthWrite: false, fog: false })); band.visible = false; scene.add(band);
   const M = new T.Matrix4(), head = buildHead(scene); let said = null, dots = 0;
+  const gap = new T.InstancedMesh(new T.PlaneGeometry(CELL.w * 0.88, CELL.h * 0.88).rotateY(Math.PI), new T.MeshBasicMaterial({ color: 0x35e07c, transparent: true, opacity: 0.55, depthWrite: false, fog: false, side: T.DoubleSide }), GRID.x * GRID.y); gap.frustumCulled = false; gap.visible = false; gap.count = 0; gap.renderOrder = 4; scene.add(gap);
   const say = (what, stop, more, other) => { // what is shown, the button that ends it and the other one, if there is one: { text, done }
     const all = [what, stop, more, other?.text, other?.done].join(); if (said === all) return; said = all; const g = c.getContext('2d'), fit = (s, x, w, y = 52, size = 42) => { g.font = `600 ${size}px system-ui, sans-serif`; const k = Math.min(1, w / g.measureText(s).width); g.font = `600 ${size * k}px system-ui, sans-serif`; g.fillText(s, x, y); };
     const key = (s, x, color) => { g.fillStyle = color; g.beginPath(); g.roundRect(x, 76, 498, 84, 16); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; fit(s, x + 249, 460, 120); };
@@ -47,8 +51,12 @@ export function buildReplay(scene) {
     },
     label(...a) { say(...a); }, press: uv => (uv.y > 0.58 ? null : uv.x < 0.5 ? 'other' : 'stop'), // which button is there
     turn(view, from, what, stop, more = '', other = null) { // to another camera
-      const V = VIEWS[this.view = view]; eye.fov = typeof V.fov === 'function' ? V.fov(from) : V.fov; eye.up.set(...V.up ?? [0, 1, 0]); eye.position.set(...V.at(from)); eye.lookAt(...V.look); eye.updateProjectionMatrix(); eye.updateMatrixWorld(); say(this.what = `${what}, ${V.name}`, stop, more, other);
+      const V = VIEWS[this.view = view] ?? EYES; gap.show = false; eye.fov = typeof V.fov === 'function' ? V.fov(from) : V.fov; eye.up.set(...V.up ?? [0, 1, 0]); eye.position.set(...V.at(from)); eye.lookAt(...V.look); eye.updateProjectionMatrix(); eye.updateMatrixWorld(); say(this.what = `${what}, ${V.name}`, stop, more, other);
     },
+    // His eyes: where they are now.
+    from(p) { eye.position.set(p.x, p.y, p.z); eye.lookAt(...EYES.look); eye.updateMatrixWorld(); },
+    // The open parts of the net: cells from gap.js, or null.
+    gaps(cells) { gap.show = !!cells; if (!cells || cells === gap.was) return; gap.was = cells; let n = 0; cells.forEach((v, i) => { if (!v) return; const p = spotOf(i); gap.setMatrixAt(n++, M.makeTranslation(p.x, p.y, p.z - 0.03)); }); gap.count = n; gap.instanceMatrix.needsUpdate = true; },
     along(k) { trail.count = Math.round(dots * Math.min(1, Math.max(0, k))); }, // how much of the trail is there: 0..1
     close() { wall.visible = trail.visible = band.visible = false; },
     // What is on the screen now, as a photo for the newspaper: black and white, a little harder.
@@ -58,7 +66,7 @@ export function buildReplay(scene) {
     // The frame loop calls this before the rink is drawn, with the gear where it was. The screen itself is not in the picture: it cannot show itself.
     draw(renderer, headless = false) { // headless: the goalie was on the bench
       const was = renderer.getRenderTarget(), xr = renderer.xr.enabled;
-      try { wall.visible = false; head.show(!headless); renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eye); } finally { wall.visible = true; head.show(false); renderer.xr.enabled = xr; renderer.setRenderTarget(was); }
+      try { wall.visible = false; gap.visible = !!gap.show; head.show(!headless); renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eye); } finally { wall.visible = true; gap.visible = false; head.show(false); renderer.xr.enabled = xr; renderer.setRenderTarget(was); }
     },
   };
 }

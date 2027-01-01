@@ -27,6 +27,8 @@ Runs in the headset's own browser (WebXR). Nothing to compile, no store.
 
 ![New in 0.32: a star with his golden helmet, the goalie coach with his rings, two pucks, your own mask, a furnished dressing room, and the shop](docs/money.jpg)
 
+![New in 0.38: a goal through the shooter's eyes, the ghost goalie, signature saves, a time-out, the lights after a goal, a playoff beard, and awards night](docs/seven.jpg)
+
 ![New in 0.37: teammates bump your fist after a save](docs/fists.jpg)
 
 ![New in 0.36: the cup, draft day, fans at the glass, the ice machine, every shot in the air, and the plan for four weeks](docs/nine.jpg)
@@ -196,6 +198,8 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
 - Keep a save to watch it again later: A or X while it is shown, or Saves in the results, where the six best of the round are. Saves in
   the menu has all you kept (up to 24): watch one, watch all, or delete. They stay in this browser.
 - Settings > Picture: how sharp the picture is in the headset. Automatic finds what yours can keep up with; choose Smooth if it stutters.
+- Some replays are seen through the shooter's eyes: green is where the net was open, and the line under it says how much and where most.
+- Settings > In drills: a ghost shows where to stand for each shot, and is gone once you stand there.
 - Settings > Speeds: how fast they shoot, skate and pass, in km/h, on average. Each league brings its own.
 - Settings > Feedback: write down what is wrong or missing, without taking the headset off.
 - Same shot again: A or X while a goal of a drill is shown. It is for practice and does not count. In the results, B or Y (Enter on screen) starts the same again.
@@ -257,6 +261,8 @@ the fingerprint of the signing key. `npm run app` writes that file to `.app/`. T
   What you did before a win becomes your lucky ritual. On a computer: W.
 - **One of the three stars?** A reporter asks two questions. Your answers change the crowd and the other team in your next game, your coach's trust and the paper.
 - **Fist bumps:** after a save a teammate comes by and holds out his fist, two of them after a big one. Touch it with a glove. Settings > After a save.
+- **Time-out:** once a game, at a whistle, hold both gloves together in front of your mask. Your five come to you, and for a minute they play calmer. On a computer: the button, or T.
+- **Your team scores:** the hall plays your goal song and the lights change. Choose both under Extras > Goal song.
 - **Shorter stops:** Settings > At a whistle > Get on with it.
 - **Leave and carry on:** a game is kept at every whistle. "Carry on" on the same page goes on from the last one, also after you closed the browser. Its highlights begin
   where you came back. A new game replaces it; its shots still count in Stats.
@@ -279,6 +285,11 @@ Before each game, also in a career:
   Settings > Your gear > Mask. You need not win the game for it.
 
 After each game, also in a career, **the morning paper** says what they think of you, with a picture from the game.
+
+**Awards night:** when the season is over, "Tonight: awards night" on its page. The save, the player and the goalie of the season. Your best save counts, and your save percentage against the other goalies. What you win stands
+on the shelf in your dressing room.
+
+**Playoff beards:** in the playoffs nobody in your team shaves.
 
 **All-Star weekend:** in a season of ten games or more, three stars from the scouts by the middle get you an invitation on the season's page. Three contests against three other goalies, then a semifinal and a final, five minutes each, three on
 three against the league's best scorers. It does not count for the season. Winning on Sunday gives a mask and a trophy.
@@ -328,6 +339,8 @@ shots: your angle, being still, high shots, low shots. On a screen he judges onl
 - **Shot of the day:** ten shots, the same for everyone on that date, at the same speed. One try; when you leave you may go on later the same day with the shot you had come to. A save is worth 100 points and its speed, a catch 50 more.
 - **Goals to fix:** the goals you let in, in drills and games, wait in a list, up to 30. The same shots come back, at most ten in a round and three times each, until you have
   stopped each one twice. A goal from a game comes back with the shooter and the man who passed to him. Rebounds, and tips in games, are not kept.
+- **Signature saves:** twelve saves with a name, such as Windmill, No-look and Paddle down. Make one in a drill or a game and it goes in the album, with how often and the hardest shot.
+- **Goal song:** five songs and three light shows for when your team scores. Press one to hear it.
 - **Puck storm:** every shot a little faster, and every 8 saves from somewhere new. Saves in a row count up to five times. Three goals and it is over.
 - **Skills night:** eight breakaways, the hardest shot you can stop, and as many saves as you can in 60 seconds. Bronze, silver and gold in each league.
 - **Ice machine:** clean your end of the ice in 100 seconds. Hold the wheel with both hands, trigger to go, side button to go back. 60, 78 and 92 percent for the medals. Also between two periods.

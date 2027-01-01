@@ -8,6 +8,8 @@ import { euro } from './money.js';
 import { owns, howToGet } from './tasks.js';
 import { trophiesOf } from './trophies.js';
 import { titleOf, touchOf } from './keeps.js';
+import { SAVES as CARDS } from './signature.js';
+import { SONGS } from './songs.js';
 import { DAYS, whenOf } from './week.js';
 import { rankOf } from './fame.js';
 import { css, hex } from './paint.js';
@@ -22,10 +24,12 @@ export function buildFunPages({ text, fit, button, back, hovered, end }) {
   const left = (g, s, x, y, size, w, color = '#fff', weight = 600) => { text(g, '', 0, 0, size, color, 'left', weight); text(g, s, x, y, Math.min(size, size * w / g.measureText(s).width), color, 'left', weight); };
   const medal = (g, x, y, r, m) => { g.beginPath(); g.arc(x, y, r, 0, 7); if (!m) { g.lineWidth = 3; g.strokeStyle = '#3f6480'; return g.stroke(); } g.fillStyle = METAL[m - 1]; g.fill(); g.lineWidth = r * 0.16; g.strokeStyle = 'rgba(11,34,51,.45)'; g.beginPath(); g.arc(x, y, r * 0.74, 0, 7); g.stroke(); };
 
-  // The ten tiles.
+  // The tiles.
   function extras(g, s) {
-    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length, big = Object.values(s.arcade.moments), today = dayIn(s.daily, s.today), given = s.given ?? { given: 0 }, ice = s.icejob ?? { best: 0 }, some = l => l.some(Boolean), W = s.week.length, F = s.fame.length; text(g, 'Extras', 50, 58, 54);
+    const n = s.fix.list.length, best = s.arcade.storm[0], m = medalsOf(s.arcade), all = trophiesOf(s.shelf).length, big = Object.values(s.arcade.moments), today = dayIn(s.daily, s.today), given = s.given ?? { given: 0 }, ice = s.icejob ?? { best: 0 }, some = l => l.some(Boolean), W = s.week.length, F = s.fame.length, A = Object.keys(s.album).length; text(g, 'Extras', 50, 58, 54);
     [['page:week', 'Plays of the week', 'Your five best saves, as a show', W ? `${W} ${W === 1 ? 'save' : 'saves'} so far` : 'Your next great save is the first', W ? YEL : SOFT],
+      ['page:album', 'Signature saves', 'Windmill, paddle down, no-look...', A ? `${A} of ${CARDS.length} cards` : 'Twelve cards to collect', A ? YEL : SOFT],
+      ['page:songs', 'Goal song', 'Song and lights when you score', SONGS.find(o => o.id === s.song)?.name ?? '', SOFT],
       ['page:moments', 'Big moments', 'One goal up, 60 seconds left', big.length ? `${big.length} ${big.length === 1 ? 'medal' : 'medals'}, ${big.filter(v => v === 3).length} gold` : 'Six of them wait for you', big.length ? YEL : SOFT],
       ['page:daily', 'Shot of the day', 'Ten shots, the same for everyone', today ? today.marks.length === TEN ? `Today: ${today.points} points` : `${TEN - today.marks.length} shots to go` : 'Today’s ten are waiting', today?.marks.length === TEN ? SOFT : YEL],
       ['page:storm', 'Puck storm', 'Faster and faster. Three goals: over', best ? `Best: ${best[0]} points` : 'No record yet', best ? YEL : SOFT],
@@ -35,7 +39,7 @@ export function buildFunPages({ text, fit, button, back, hovered, end }) {
       ['page:fame', 'Hall of Fame', 'The careers you have finished', F ? `${F} ${F === 1 ? 'number hangs' : 'numbers hang'} in the roof` : 'Your number could hang there', F ? YEL : SOFT],
       ['ice:go', 'Ice machine', 'Clean your end of the ice', ice.best ? `Best: ${ice.best}% clean` : 'Never driven yet', ice.best ? YEL : SOFT],
       ['kids:go', 'Fans at the glass', 'Also after every game you win', given.given ? `${given.given} ${given.given === 1 ? 'puck' : 'pucks'} given away` : 'They wait for a puck', given.given ? YEL : SOFT]].forEach(([id, name, about, say, c], i) => {
-      const x = 50 + i % 2 * 468, y = 100 + Math.floor(i / 2) * 149; button(id, x, y, 456, 141); left(g, name, x + 24, y + 36, 37, 408, '#fff', 800); left(g, about, x + 24, y + 75, 26, 408, SOFT, 400); left(g, say, x + 24, y + 112, 27, 408, c);
+      const x = 50 + i % 2 * 468, y = 98 + Math.floor(i / 2) * 128; button(id, x, y, 456, 120); left(g, name, x + 24, y + 30, 34, 408, '#fff', 800); left(g, about, x + 24, y + 64, 25, 408, SOFT, 400); left(g, say, x + 24, y + 96, 26, 408, c);
     }); back(g);
   }
 

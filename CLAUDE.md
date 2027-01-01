@@ -112,3 +112,10 @@ WebXR ice hockey goalie trainer, target device Meta Quest 2 with Touch controlle
 - `src/fresh.js` is what the menu says once after an update: write it with every version that is shared, for somebody who plays, at most five lines. A test checks its number.
 - A career that is over keeps its trophies in `shelf` (`src/fame.js`).
 - How smooth the places outside a game are: `watchPlace` in `src/main.js` (needs `name` in `toScene`), shown on the page Picture.
+- The shooter's eyes (since 0.38): `openings` in `src/gap.js` (pure) says what is open in the net from where the puck left, with the goalie's shapes as they were then (`asThen` in `src/main.js`, from the tape); `EYES` in `src/replay.js` is the view. The shooter himself is hidden in it.
+- The ghost goalie: `makeGhost` in `src/ghost.js` is pure, `buildGhost` draws it. It is never solid: no puck may bounce off it.
+- Signature saves (`src/signature.js`, pure): `judge` reads the tape of the save `WAIT` seconds later. The ids in `SAVES` are keys in the saved album: never rename one. An ordinary save must get no name; a test guards it.
+- Time-out: `REST`, `M.timeout`, `M.rest`, `M.calm` in `src/match.js`; the gesture is `TEE` in `src/main.js`. The faceoff waits. A calm minute should be worth about a third fewer shots against, no more.
+- Goal songs and light shows are in `src/songs.js`, written for the instruments of `src/anthem.js`. The lights never change faster than twice a second (flashes can hurt people); a test guards it.
+- Playoff beards: `growthOf` in `src/beards.js` says how long, `beard` in `src/player.js` draws them, only close by.
+- Awards night: `src/awards.js` (pure) says who wins, the same every time for the same season; `openAwards` in `src/main.js` stages it in the hall of draft day. What you win is saved before the evening begins (`goalie-trainer-awards`, only ever add at the end), and `gala` in the season says it has been.

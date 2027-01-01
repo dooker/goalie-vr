@@ -85,7 +85,8 @@ export function buildIntro({ scene, hall, bodies, rig, camera, renderer, score }
 
   let low = false; // the ceremony (ceremony.js) only wants the lights
   const api = {
-    dim(k) { if (on) return; if (!was) { was = keep(); low = true; } for (const { m, color, mirror } of was.list) { m.color.copy(color).multiplyScalar(k); if (mirror != null) m.reflectivity = mirror * Math.min(1, k * 1.4); } for (const [l, i] of was.lights) l.intensity = i * Math.max(0.45, k); }, undim() { if (low) { low = false; back(); } },
+    // tint: a colour the hall gets on top of that, much: how much of it
+    dim(k, tint = null, much = 0) { if (on) return; if (!was) { was = keep(); low = true; } for (const { m, color, mirror } of was.list) { m.color.copy(color).multiplyScalar(k); if (tint) { const g = (m.color.r + m.color.g + m.color.b) / 3, q = much; m.color.setRGB(m.color.r + (g * tint.r * 2.2 - m.color.r) * q, m.color.g + (g * tint.g * 2.2 - m.color.g) * q, m.color.b + (g * tint.b * 2.2 - m.color.b) * q); } if (mirror != null) m.reflectivity = mirror * Math.min(1, k * 1.4); } for (const [l, i] of was.lights) l.intensity = i * Math.max(0.45, k); }, undim() { if (low) { low = false; back(); } },
     get on() { return on; }, get t() { return t; }, get homing() { return O.bars(t) > O.AT.lights; }, get inNet() { return O.bars(t) >= O.AT.arena; }, // you stand in your goal: in the headset yourself, on a screen the cameras see you there
     // clubs: [the others, you]; men: [number, slot] of your five in the order they are called; nos: the numbers of all bodies; what: which game it is
     open(o) { if (on) api.close(); set ??= make(); info = o; xr = o.vr; on = true; told = ''; t = o.short ? O.SHORT * BAR : 0; heard = O.HEARD.filter(h => h.t >= t); draw(o); was = keep(); stage.visible = true; bodies.forEach(b => b.show(false)); o.nos.forEach((no, i) => bodies[i].wear(no)); if (!xr) camera.position.set(0, 0, 0); api.step(0); told = ''; },
